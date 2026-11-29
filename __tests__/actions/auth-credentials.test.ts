@@ -86,4 +86,18 @@ describe("credentials authorization", () => {
       }),
     ).rejects.toThrow(INACTIVE_ACCOUNT_MESSAGE);
   });
+
+  it("rejects a non-existent account without revealing it (SEC-02)", async () => {
+    findUser.mockResolvedValue(null);
+
+    // Mesmo retorno (null) que uma senha errada de conta existente. A
+    // implementacao ainda roda um bcrypt compare contra um hash descartavel,
+    // para o tempo de resposta nao denunciar que o e-mail nao esta cadastrado.
+    await expect(
+      authorizeCredentials({
+        email: "ninguem@example.com",
+        password: "qualquer-senha",
+      }),
+    ).resolves.toBeNull();
+  });
 });
