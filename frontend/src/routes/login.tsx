@@ -1,7 +1,9 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
+import { Check, Copy, LogIn } from "lucide-react";
 import {
   GlassCard,
   GlassCardHeader,
@@ -21,6 +23,26 @@ import { loginSchema, type LoginInput } from "@/lib/schemas/cadastro";
 
 const searchSchema = z.object({ next: z.string().optional() });
 
+// Senha compartilhada pelas contas de demonstração (ver prisma/seed.ts).
+const SENHA_DEMO = "AdoptPlace@2026";
+
+// Contas semeadas no banco para a apresentação. Cada perfil abre uma área
+// diferente do sistema; o botão "Entrar" preenche e envia o login na hora,
+// para não digitar credencial de cabeça no telão.
+const CONTAS_DEMO = [
+  { email: "admin.teste@example.com", papel: "Administrador", area: "Painel administrativo" },
+  { email: "organizacao.teste@example.com", papel: "Organização", area: "Volta Redonda" },
+  {
+    email: "organizacao.resende@example.com",
+    papel: "Organização",
+    area: "Abrigo Serra da Bocaina · Resende",
+  },
+  { email: "acolhedor.teste@example.com", papel: "Acolhedor", area: "Barra Mansa" },
+  { email: "acolhedor.angra@example.com", papel: "Acolhedor", area: "Angra dos Reis" },
+  { email: "adotante.aprovado@example.com", papel: "Adotante", area: "Triagem concluída" },
+  { email: "adotante.pendente@example.com", papel: "Adotante", area: "Triagem pendente" },
+] as const;
+
 export const Route = createFileRoute("/login")({
   validateSearch: searchSchema,
   head: () => ({
@@ -30,8 +52,7 @@ export const Route = createFileRoute("/login")({
       { property: "og:title", content: "Entrar — AdoptPlace" },
       {
         property: "og:description",
-        content:
-          "Acesse sua conta para adotar, gerenciar animais ou revisar solicitações.",
+        content: "Acesse sua conta para adotar, gerenciar animais ou revisar solicitações.",
       },
       { name: "twitter:card", content: "summary" },
     ],
@@ -55,14 +76,45 @@ function LoginPage() {
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", senha: "" },
   });
+  // E-mail da conta demo em processo de login, para travar os botões e mostrar
+  // o estado "Entrando…" só naquela linha.
+  const [entrandoComo, setEntrandoComo] = useState<string | null>(null);
+  const [copiado, setCopiado] = useState<string | null>(null);
+
+  const fazerLogin = async (email: string, senha: string) => {
+    await login(email, senha);
+    toast.success("Bem-vindo(a)!");
+    navigate({ to: (search.next as string) ?? "/" });
+  };
 
   const onSubmit = async (data: LoginInput) => {
     try {
-      await login(data.email, data.senha);
-      toast.success("Bem-vindo(a)!");
-      navigate({ to: (search.next as string) ?? "/" });
+      await fazerLogin(data.email, data.senha);
     } catch (e) {
       toast.error(e instanceof Error ? e.message : "Erro no login");
+    }
+  };
+
+  const entrarComo = async (email: string) => {
+    if (entrandoComo) return;
+    setEntrandoComo(email);
+    form.setValue("email", email);
+    form.setValue("senha", SENHA_DEMO);
+    try {
+      await fazerLogin(email, SENHA_DEMO);
+    } catch (e) {
+      toast.error(e instanceof Error ? e.message : "Erro no login");
+      setEntrandoComo(null);
+    }
+  };
+
+  const copiar = async (texto: string, chave: string) => {
+    try {
+      await navigator.clipboard.writeText(texto);
+      setCopiado(chave);
+      window.setTimeout(() => setCopiado((atual) => (atual === chave ? null : atual)), 1500);
+    } catch {
+      toast.message(`Copie manualmente: ${texto}`);
     }
   };
 
@@ -78,9 +130,7 @@ function LoginPage() {
       />
       <GlassCard className="w-full max-w-sm">
         <GlassCardHeader>
-          <GlassCardTitle className="text-xl">
-            Entrar na sua conta
-          </GlassCardTitle>
+          <GlassCardTitle className="text-xl">Entrar na sua conta</GlassCardTitle>
           <GlassCardDescription className="text-white/70">
             Informe seu e-mail e senha para acessar o AdoptPlace.
           </GlassCardDescription>
@@ -112,9 +162,7 @@ function LoginPage() {
                   {...form.register("email")}
                 />
                 {form.formState.errors.email && (
-                  <p className="text-xs text-red-200">
-                    {form.formState.errors.email.message}
-                  </p>
+                  <p className="text-xs text-red-200">{form.formState.errors.email.message}</p>
                 )}
               </div>
               <div className="grid gap-2">
@@ -131,9 +179,7 @@ function LoginPage() {
                   {...form.register("senha")}
                 />
                 {form.formState.errors.senha && (
-                  <p className="text-xs text-red-200">
-                    {form.formState.errors.senha.message}
-                  </p>
+                  <p className="text-xs text-red-200">{form.formState.errors.senha.message}</p>
                 )}
               </div>
             </div>
@@ -152,16 +198,62 @@ function LoginPage() {
         </form>
       </GlassCard>
 
-      <div className="w-full max-w-sm rounded-xl border border-white/20 bg-white/10 p-4 text-xs text-white/80 backdrop-blur-md">
-        <p className="mb-2 font-medium text-white">
-          Contas de teste (senha: <code>AdoptPlace@2026</code>)
-        </p>
-        <ul className="space-y-0.5">
-          <li>admin.teste@example.com — administrador</li>
-          <li>organizacao.teste@example.com — organização</li>
-          <li>acolhedor.teste@example.com — acolhedor independente</li>
-          <li>adotante.aprovado@example.com — adotante com triagem concluída</li>
-          <li>adotante.pendente@example.com — adotante com triagem pendente</li>
+      <div className="w-full max-w-sm rounded-xl border border-white/20 bg-white/10 p-4 text-white/85 backdrop-blur-md">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <p className="text-sm font-medium text-white">Contas de demonstração</p>
+          <button
+            type="button"
+            onClick={() => copiar(SENHA_DEMO, "senha")}
+            className="inline-flex items-center gap-1.5 rounded-md border border-white/25 bg-white/10 px-2 py-1 text-xs text-white/90 transition hover:bg-white/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+            aria-label="Copiar a senha das contas de demonstração"
+          >
+            {copiado === "senha" ? (
+              <Check className="size-3.5" aria-hidden />
+            ) : (
+              <Copy className="size-3.5" aria-hidden />
+            )}
+            Senha: <code className="font-mono">{SENHA_DEMO}</code>
+          </button>
+        </div>
+        <ul className="flex flex-col gap-1.5">
+          {CONTAS_DEMO.map((conta) => (
+            <li
+              key={conta.email}
+              className="flex items-center gap-2 rounded-lg border border-white/15 bg-white/5 p-2"
+            >
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-xs font-medium text-white">
+                  {conta.papel}
+                  <span className="font-normal text-white/60"> · {conta.area}</span>
+                </p>
+                <p className="truncate font-mono text-[11px] text-white/70">{conta.email}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => copiar(conta.email, conta.email)}
+                className="inline-flex size-7 shrink-0 items-center justify-center rounded-md text-white/70 transition hover:bg-white/15 hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/60"
+                aria-label={`Copiar o e-mail ${conta.email}`}
+                title="Copiar e-mail"
+              >
+                {copiado === conta.email ? (
+                  <Check className="size-4" aria-hidden />
+                ) : (
+                  <Copy className="size-4" aria-hidden />
+                )}
+              </button>
+              <Button
+                type="button"
+                size="sm"
+                variant="secondary"
+                className="h-7 shrink-0 gap-1.5 px-2.5 text-xs"
+                disabled={entrandoComo !== null}
+                onClick={() => entrarComo(conta.email)}
+              >
+                <LogIn className="size-3.5" aria-hidden />
+                {entrandoComo === conta.email ? "Entrando…" : "Entrar"}
+              </Button>
+            </li>
+          ))}
         </ul>
       </div>
     </div>
