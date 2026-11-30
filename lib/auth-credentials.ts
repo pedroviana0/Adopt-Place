@@ -1,6 +1,7 @@
 import { compare } from "bcryptjs";
 import { z } from "zod";
 
+import { limparFalhas, loginBloqueado, registrarFalha } from "@/lib/login-rate-limit";
 import { prisma } from "@/lib/prisma";
 
 export const INACTIVE_ACCOUNT_MESSAGE =
@@ -26,8 +27,18 @@ export async function authorizeCredentials(rawCredentials: unknown) {
     return null;
   }
 
+  const email = parsed.data.email;
+
+  // Limite de tentativas: depois de MAX_FALHAS senhas erradas na janela, o
+  // e-mail fica travado e responde igual a credencial invalida. O bcrypt roda
+  // assim mesmo, para o bloqueio nao ser percebido pelo tempo de resposta.
+  if (loginBloqueado(email)) {
+    await compare(parsed.data.password, DUMMY_HASH);
+    return null;
+  }
+
   const usuario = await prisma.usuario.findUnique({
-    where: { email: parsed.data.email },
+    where: { email },
     include: {
       adotante: { select: { id: true } },
       organizacao: { select: { id: true } },
@@ -42,16 +53,17 @@ export async function authorizeCredentials(rawCredentials: unknown) {
     usuario?.senhaHash ?? DUMMY_HASH,
   );
 
-  if (!usuario) {
+  if (!usuario || !passwordMatches) {
+    registrarFalha(email);
     return null;
   }
 
+  limparFalhas(email);
+
+  // So depois da senha certa: assim a conta desativada nao confirma, para quem
+  // nao sabe a senha, que aquele e-mail esta cadastrado.
   if (!usuario.ativo) {
     throw new Error(INACTIVE_ACCOUNT_MESSAGE);
-  }
-
-  if (!passwordMatches) {
-    return null;
   }
 
   return {

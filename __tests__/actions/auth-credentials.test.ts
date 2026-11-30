@@ -6,6 +6,7 @@ import {
   authorizeCredentials,
   INACTIVE_ACCOUNT_MESSAGE,
 } from "@/lib/auth-credentials";
+import { JANELA_MS, MAX_FALHAS, resetarLimiteDeLogin } from "@/lib/login-rate-limit";
 import { prisma } from "@/lib/prisma";
 
 type CredentialUser = {
@@ -38,6 +39,8 @@ const activeOrganization: CredentialUser = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  vi.restoreAllMocks();
+  resetarLimiteDeLogin();
 });
 
 describe("credentials authorization", () => {
@@ -73,7 +76,49 @@ describe("credentials authorization", () => {
     ).resolves.toBeNull();
   });
 
-  it("blocks an inactive account before comparing its password", async () => {
+  it("answers an inactive account with a wrong password like any invalid login", async () => {
+    findUser.mockResolvedValue({ ...activeOrganization, ativo: false });
+
+    // Sem a senha certa, a conta desativada nao pode confirmar que o e-mail existe.
+    await expect(
+      authorizeCredentials({ email: "org@example.com", password: "wrong-password" }),
+    ).resolves.toBeNull();
+  });
+
+  it("locks an e-mail after repeated failures and unlocks after the window", async () => {
+    findUser.mockResolvedValue(activeOrganization);
+    const agora = Date.now();
+    vi.spyOn(Date, "now").mockReturnValue(agora);
+
+    for (let i = 0; i < MAX_FALHAS; i++) {
+      await authorizeCredentials({ email: "org@example.com", password: "wrong-password" });
+    }
+
+    // Travado: nem a senha certa entra, e a resposta e a mesma da senha errada.
+    await expect(
+      authorizeCredentials({ email: "org@example.com", password: "valid-password" }),
+    ).resolves.toBeNull();
+
+    vi.spyOn(Date, "now").mockReturnValue(agora + JANELA_MS + 1);
+    await expect(
+      authorizeCredentials({ email: "org@example.com", password: "valid-password" }),
+    ).resolves.toMatchObject({ id: "user-1" });
+  });
+
+  it("resets the failure count after a successful login", async () => {
+    findUser.mockResolvedValue(activeOrganization);
+    for (let i = 0; i < MAX_FALHAS - 1; i++) {
+      await authorizeCredentials({ email: "org@example.com", password: "wrong-password" });
+    }
+    await authorizeCredentials({ email: "org@example.com", password: "valid-password" });
+    await authorizeCredentials({ email: "org@example.com", password: "wrong-password" });
+
+    await expect(
+      authorizeCredentials({ email: "org@example.com", password: "valid-password" }),
+    ).resolves.toMatchObject({ id: "user-1" });
+  });
+
+  it("blocks an inactive account after the correct password", async () => {
     findUser.mockResolvedValue({
       ...activeOrganization,
       ativo: false,

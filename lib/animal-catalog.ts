@@ -124,7 +124,24 @@ export function isCanonicalBreedForSpecies(
   return canonicalBreedsForSpecies(speciesName).includes(breedName);
 }
 
-export async function ensureAnimalCatalog(): Promise<void> {
+// O catalogo canonico e fixo no codigo: depois da primeira sincronizacao bem
+// sucedida nesta instancia, nao ha o que gravar. Sem isso, cada GET de
+// /api/catalogos fazia tres idas ao banco so para confirmar o que ja existe.
+let catalogoGarantido: Promise<void> | null = null;
+
+export function ensureAnimalCatalog(): Promise<void> {
+  catalogoGarantido ??= sincronizarCatalogo().catch((erro: unknown) => {
+    catalogoGarantido = null;
+    throw erro;
+  });
+  return catalogoGarantido;
+}
+
+export function resetAnimalCatalogCache(): void {
+  catalogoGarantido = null;
+}
+
+async function sincronizarCatalogo(): Promise<void> {
   await prisma.especie.createMany({
     data: CANONICAL_SPECIES_NAMES.map((nome) => ({ nome })),
     skipDuplicates: true,

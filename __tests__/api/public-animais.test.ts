@@ -4,6 +4,7 @@ import { GET as getAnimais } from "@/app/api/animais/route";
 import { GET as getAnimalDetail } from "@/app/api/animais/[id]/route";
 import { GET as getMetrics } from "@/app/api/metrics/route";
 import { GET as getCatalogos } from "@/app/api/catalogos/route";
+import { resetAnimalCatalogCache } from "@/lib/animal-catalog";
 import { prisma } from "@/lib/prisma";
 
 const showcaseAnimal = {
@@ -78,6 +79,7 @@ const forbiddenPublicKeys = [
 describe("public showcase API", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetAnimalCatalogCache();
   });
 
   it("GET /api/animais returns allowlisted summaries with tags", async () => {
