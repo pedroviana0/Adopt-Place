@@ -5,12 +5,15 @@ import { Label } from "@/components/ui/label";
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { porteLabel, sexoLabel } from "@/lib/domain/enums";
+import { especieDaRaca, opcoesDeRaca, type EspecieDoCatalogo } from "@/lib/opcoes-raca";
 
 export interface FilterState {
   especieId?: string;
@@ -27,11 +30,7 @@ export function emptyFilters(): FilterState {
 
 const TAG_OPTS = ["Castrado", "Vacinado", "Vermifugado", "Testado"];
 
-interface CatalogEspecie {
-  id: string;
-  nome: string;
-  racas: { id: string; nome: string; especieId: string }[];
-}
+type CatalogEspecie = EspecieDoCatalogo;
 
 const EMPTY_ESPECIES: CatalogEspecie[] = [];
 
@@ -53,15 +52,22 @@ export function AnimalFilters({
 }) {
   const id = useId();
   const especies = especiesProp ?? EMPTY_ESPECIES;
-  const racas = useMemo(() => {
-    return especies.find((e) => e.id === value.especieId)?.racas ?? [];
-  }, [especies, value.especieId]);
+  // A raca pode ser escolhida sem escolher a especie antes: sem especie, a
+  // lista traz as racas de todas, agrupadas, com o total disponivel de cada.
+  const gruposDeRaca = useMemo(
+    () => opcoesDeRaca(especies, value.especieId),
+    [especies, value.especieId],
+  );
+  const temRacas = gruposDeRaca.some((grupo) => grupo.racas.length > 0);
 
   useEffect(() => {
-    if (value.racaId && !racas.some((raca) => raca.id === value.racaId)) {
+    if (
+      value.racaId &&
+      !gruposDeRaca.some((grupo) => grupo.racas.some((raca) => raca.id === value.racaId))
+    ) {
       onChange({ ...value, racaId: undefined });
     }
-  }, [onChange, racas, value]);
+  }, [onChange, gruposDeRaca, value]);
 
   const toggleTag = (t: string) => {
     onChange({
@@ -157,18 +163,31 @@ export function AnimalFilters({
           </Label>
           <Select
             value={value.racaId ?? "__all"}
-            onValueChange={(v) => onChange({ ...value, racaId: v === "__all" ? undefined : v })}
-            disabled={!value.especieId || racas.length === 0 || isCatalogLoading || isCatalogError}
+            onValueChange={(v) => {
+              if (v === "__all") {
+                onChange({ ...value, racaId: undefined });
+                return;
+              }
+              // Escolher a raca tambem fixa a especie dela, para os dois
+              // filtros contarem a mesma historia.
+              onChange({ ...value, racaId: v, especieId: especieDaRaca(especies, v) });
+            }}
+            disabled={!temRacas || isCatalogLoading || isCatalogError}
           >
             <SelectTrigger id={`${id}-raca`}>
-              <SelectValue placeholder={!value.especieId ? "Selecione uma espécie" : racas.length === 0 ? "Nenhuma raça disponível" : "Todas"} />
+              <SelectValue placeholder={temRacas ? "Todas" : "Nenhuma raça disponível"} />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="__all">Todas</SelectItem>
-              {racas.map((r) => (
-                <SelectItem key={r.id} value={r.id}>
-                  {r.nome}
-                </SelectItem>
+              {gruposDeRaca.map((grupo) => (
+                <SelectGroup key={grupo.especie}>
+                  {gruposDeRaca.length > 1 && <SelectLabel>{grupo.especie}</SelectLabel>}
+                  {grupo.racas.map((raca) => (
+                    <SelectItem key={raca.id} value={raca.id}>
+                      {raca.rotulo}
+                    </SelectItem>
+                  ))}
+                </SelectGroup>
               ))}
             </SelectContent>
           </Select>

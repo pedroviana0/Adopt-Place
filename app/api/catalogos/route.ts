@@ -26,6 +26,7 @@ export async function GET(request: Request) {
         id: raca.id,
         nome: raca.nome,
         especieId: raca.especieId,
+        disponiveis: raca._count.animais,
       })),
     })),
     cidades: cities,
