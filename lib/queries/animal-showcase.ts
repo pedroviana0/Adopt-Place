@@ -100,7 +100,14 @@ export async function getShowcaseFilterOptions() {
         racas: {
           where: { animais: { some: { status: StatusAnimal.DISPONIVEL } } },
           orderBy: { nome: "asc" },
-          select: { id: true, nome: true, especieId: true },
+          select: {
+            id: true,
+            nome: true,
+            especieId: true,
+            // Quantos animais disponiveis a raca tem: a vitrine mostra o numero
+            // ao lado da raca, para quem filtra saber o que vai encontrar.
+            _count: { select: { animais: { where: { status: StatusAnimal.DISPONIVEL } } } },
+          },
         },
       },
     }),

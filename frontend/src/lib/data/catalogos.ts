@@ -4,7 +4,8 @@ export interface PublicCatalog {
   especies: {
     id: string;
     nome: string;
-    racas: { id: string; nome: string; especieId: string }[];
+    // `disponiveis` so vem no catalogo da vitrine (animais DISPONIVEL da raca).
+    racas: { id: string; nome: string; especieId: string; disponiveis?: number }[];
   }[];
   cidades: string[];
 }

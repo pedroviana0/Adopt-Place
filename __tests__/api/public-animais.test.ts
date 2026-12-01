@@ -167,14 +167,14 @@ describe("public showcase API", () => {
         {
           id: "e2",
           nome: "Gato",
-          racas: [{ id: "r2", nome: "Sem raça definida (SRD)", especieId: "e2" }],
+          racas: [{ id: "r2", nome: "Sem raça definida (SRD)", especieId: "e2", _count: { animais: 1 } }],
         },
         {
           id: "e1",
           nome: "Cachorro",
           racas: [
-            { id: "legacy", nome: "SRD", especieId: "e1" },
-            { id: "r1", nome: "Sem raça definida (SRD)", especieId: "e1" },
+            { id: "legacy", nome: "SRD", especieId: "e1", _count: { animais: 1 } },
+            { id: "r1", nome: "Sem raça definida (SRD)", especieId: "e1", _count: { animais: 1 } },
           ],
         },
       ] as never);
@@ -204,6 +204,45 @@ describe("public showcase API", () => {
     );
     expect(body.cidades).toContain("Volta Redonda");
     expect(body.cidades).toContain("Barra Mansa");
+  });
+
+  it("GET /api/catalogos informa quantos animais disponíveis cada raça tem", async () => {
+    vi.mocked(prisma.especie.findMany)
+      .mockResolvedValueOnce([
+        { id: "e1", nome: "Cachorro" },
+        { id: "e2", nome: "Gato" },
+      ] as never)
+      .mockResolvedValueOnce([
+        {
+          id: "e1",
+          nome: "Cachorro",
+          racas: [
+            { id: "r1", nome: "Golden Retriever", especieId: "e1", _count: { animais: 2 } },
+            { id: "r2", nome: "Sem raça definida (SRD)", especieId: "e1", _count: { animais: 9 } },
+          ],
+        },
+      ] as never);
+    vi.mocked(prisma.organizacao.findMany).mockResolvedValue([] as never);
+    vi.mocked(prisma.acolhedorIndependente.findMany).mockResolvedValue([] as never);
+
+    const res = await getCatalogos(new Request("http://localhost/api/catalogos"));
+    const body = await res.json();
+
+    expect(body.especies[0].racas).toEqual([
+      { id: "r1", nome: "Golden Retriever", especieId: "e1", disponiveis: 2 },
+      { id: "r2", nome: "Sem raça definida (SRD)", especieId: "e1", disponiveis: 9 },
+    ]);
+    expect(prisma.especie.findMany).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        select: expect.objectContaining({
+          racas: expect.objectContaining({
+            select: expect.objectContaining({
+              _count: { select: { animais: { where: { status: "DISPONIVEL" } } } },
+            }),
+          }),
+        }),
+      }),
+    );
   });
 
   it("GET /api/catalogos?context=management mantém raças ainda sem animal disponível", async () => {
