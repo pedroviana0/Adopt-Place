@@ -2,22 +2,45 @@
 
 O AdoptPlace conecta animais resgatados a famílias interessadas em adoção responsável na região
 de Volta Redonda/RJ. A plataforma atende adotantes, organizações protetoras, acolhedores
-independentes e administradores durante todo o ciclo da adoção.
+independentes e administradores durante todo o ciclo da adoção: da vitrine ao novo lar.
 
-Projeto de Trabalho de Conclusão de Curso do IFRJ Campus Pinheiral, com apresentação prevista para 2026.
+**Sistema no ar:** [adoptplace-demo.vercel.app](https://adoptplace-demo.vercel.app), com dados de
+demonstração.
+
+Trabalho de Conclusão de Curso do IFRJ Campus Pinheiral, apresentado à banca em dezembro de 2026.
+Construído com duas organizações reais da região, a Cia Animal VR e a SPA-VR. A base de municípios
+cobre todo o Brasil, então qualquer ONG ou protetor independente pode usar.
 
 ## Funcionalidades
 
-- Vitrine pública com filtros, paginação e detalhes dos animais disponíveis.
-- Feels: descoberta de animais por cartões, favoritos e distância entre municípios.
-- Cadastro de adotantes, organizações e acolhedores independentes.
-- Triagem do adotante e acompanhamento de solicitações de adoção.
-- Perfis públicos de organizações e acolhedores, com catálogo próprio filtrável.
-- Busca de organizações por nome, ignorando caixa e acentuação.
-- Perfis restritos de adotantes para responsáveis com vínculo de solicitação.
-- Gestão de animais, fotografias, saúde, documentos e adoções concluídas.
-- Mensagens após aprovação, notificações internas e administração de contas.
-- Temas claro e escuro, layout responsivo e suporte a movimento reduzido.
+**Para quem quer adotar**
+
+- Vitrine pública com filtros por espécie, porte, sexo, cidade e saúde, com paginação.
+- Ficha do animal com fotos, dados, resumo de saúde, animais relacionados e responsável.
+- Feels: descoberta de animais em cartões, um de cada vez, ordenados por distância real entre
+  municípios, com raio opcional e as cidades alcançadas.
+- Cadastro com validação de CPF, e-mail e telefone; cidade e UF derivadas do CEP.
+- Triagem adaptativa preenchida uma vez e vista por todas as ONGs, com declaração de veracidade.
+- Favoritos, solicitação de adoção, acompanhamento por status, avisos e mensagens.
+
+**Para quem cuida dos animais**
+
+- Painel operacional com o que precisa de atenção hoje, indicadores de adoção e de saúde, funil de
+  adoção dos últimos 30 dias, atividade recente e ações rápidas.
+- Gestão de animais com fotos e vínculos. Um animal só vai para a vitrine com pelo menos duas fotos.
+- Central de Saúde: agenda de cuidados, atrasados, próximos 7 dias, animais em tratamento, testes
+  positivos e conclusão de cuidado que vira registro no histórico.
+- Documentos de saúde (exames, receitas, laudos) ligados ao animal.
+- Lares temporários: tutores, animais vinculados e animais procurando lar. Visível só para a ONG.
+- Análise de solicitações com a triagem em modo leitura, aprovação, recusa automática dos outros
+  pedidos do mesmo animal, mensagens com o adotante e conclusão da adoção.
+- Perfil público da organização, com catálogo próprio filtrável, e busca por nome que ignora caixa
+  e acento.
+
+**Geral**
+
+- Notificações internas, administração de contas e temas claro e escuro.
+- Layout responsivo, foco visível, skip-link e suporte a movimento reduzido.
 
 ### Privacidade por perfil
 
@@ -26,7 +49,17 @@ completo existe somente para organizações. Acolhedores e adotantes exibem apen
 
 A triagem e o endereço completo do adotante são selecionados pelo servidor somente para o próprio
 adotante, para a administração ou para um responsável que tenha ou tenha tido uma solicitação
-daquele adotante.
+daquele adotante. Dados de lar temporário e tratamentos nunca saem nas consultas públicas.
+
+### Segurança
+
+- Senhas com bcrypt e comparação em tempo constante, para o login não revelar quais e-mails existem.
+- Limite de tentativas de login.
+- Todo corpo de requisição passa por schema Zod estrito; nenhuma consulta SQL crua.
+- Cabeçalhos de segurança no frontend e na API (`X-Frame-Options`, CSP `frame-ancestors`,
+  `nosniff`, HSTS, `Referrer-Policy`, `Permissions-Policy`).
+
+Detalhes em [`docs/seguranca/revisao-banca-2026-11-29.md`](./docs/seguranca/revisao-banca-2026-11-29.md).
 
 ## Arquitetura
 
@@ -34,12 +67,19 @@ O repositório contém dois aplicativos TypeScript independentes:
 
 | Camada           | Diretório                            | Tecnologias                                                           |
 | ---------------- | ------------------------------------ | --------------------------------------------------------------------- |
-| Backend e API    | raiz, `app/api/`, `lib/` e `prisma/` | Next.js 15, NextAuth, Prisma, PostgreSQL e Zod                        |
+| Backend e API    | raiz, `app/api/`, `lib/` e `prisma/` | Next.js 15, NextAuth, Prisma 5, PostgreSQL e Zod                      |
 | Frontend oficial | `frontend/`                          | TanStack Start, React 19, Vite, React Query, Tailwind CSS e shadcn/ui |
 
 Em desenvolvimento, o Vite encaminha `/api/*` para o backend em `http://localhost:3000`. O
 frontend fica disponível em `http://localhost:8080`, preservando a autenticação por cookie na
 mesma origem vista pelo navegador.
+
+Em produção são dois projetos na Vercel, na região de São Paulo (`gru1`), e o banco é o Neon em
+`sa-east-1`. O frontend reescreve `/api/*` para o backend, e o cookie continua first-party.
+
+A coordenada de cada pessoa vem do centroide do município (tabela com os 5.571 municípios do IBGE).
+O provedor de CEP só valida o CEP e devolve o código IBGE; nenhuma tela chama serviço externo para
+calcular distância.
 
 > `legacy/` contém uma interface histórica e não faz parte da aplicação atual.
 
@@ -72,6 +112,9 @@ cp .env.example .env
 | `NEXTAUTH_URL`      | Em desenvolvimento, `http://localhost:3000`; em produção, a origem pública do frontend |
 | `UPLOADTHING_TOKEN` | Token da aplicação no Uploadthing                                                      |
 
+> Use um banco próprio para desenvolvimento (no Neon, um branch como o `dev`). A `DATABASE_URL` do
+> `.env` local **não** é a de produção.
+
 3. Prepare o Prisma e aplique as migrations:
 
 ```bash
@@ -79,14 +122,11 @@ npm run prisma:generate
 npx prisma migrate deploy
 ```
 
-4. Opcionalmente, carregue os dados de demonstração:
+4. Carregue os dados de demonstração:
 
 ```bash
 npm run prisma:seed
 ```
-
-> O seed recria as contas e os dados de teste. Executá-lo novamente invalida as sessões abertas.
-> Não execute seed, reset ou migrations destrutivas contra o banco de produção.
 
 ## Executando localmente
 
@@ -109,22 +149,41 @@ Acesse [http://localhost:8080](http://localhost:8080).
 Os scripts `predev` verificam as portas 3000 e 8080 e interrompem a inicialização quando já existe
 outro servidor ativo. Isso evita executar instâncias concorrentes e servir código desatualizado.
 
+## Dados de demonstração
+
+O seed (`prisma/seed.ts`) **apaga e recria** todos os dados, menos a tabela de municípios. Ele deixa
+o sistema pronto para a demonstração da banca:
+
+- 37 animais com duas fotos reais do mesmo indivíduo cada (Wikimedia Commons, autor e licença em
+  `prisma/demo-animais.ts`), espalhados por Volta Redonda, Barra Mansa, Resende e Angra dos Reis.
+- Histórico de saúde para as etiquetas Vacinado, Vermifugado e Testado da vitrine.
+- Na Organização de Teste: cuidados atrasados e da semana, um animal em tratamento, um teste
+  positivo, dois lares temporários com animais, animais relacionados, documentos e duas adoções
+  concluídas (`prisma/demo-banca.ts`).
+- O adotante aprovado com a triagem respondida. O animal sugerido para a demonstração ao vivo é o
+  **Thor**.
+
+Cada ensaio completo da demonstração aprova e conclui uma adoção de verdade. Para voltar ao estado
+inicial, rode o seed de novo. Isso desloga todo mundo e troca os ids dos animais.
+
+> **Seed na produção:** o ambiente publicado só tem contas de demonstração, então o seed é a forma
+> de reiniciá-lo. Antes, confirme o host da `DATABASE_URL`, confira que só existem contas
+> `@example.com` e faça backup. Nunca rode `migrate reset` contra a produção.
+
 ## Contas de demonstração
 
-O seed atual cria sete contas. A senha compartilhada é `AdoptPlace@2026`.
+A senha compartilhada é `AdoptPlace@2026`. A tela de login lista as contas com o botão
+**Entrar como**.
 
-| E-mail                            | Perfil        | Estado de demonstração       |
-| --------------------------------- | ------------- | ---------------------------- |
-| `admin.teste@example.com`         | Administração | Gestão de contas             |
-| `organizacao.teste@example.com`   | Organização   | Organização de Volta Redonda |
-| `organizacao.resende@example.com` | Organização   | Organização de Resende       |
-| `acolhedor.teste@example.com`     | Acolhedor     | Acolhedor de Volta Redonda   |
-| `acolhedor.angra@example.com`     | Acolhedor     | Acolhedor de Angra dos Reis  |
-| `adotante.aprovado@example.com`   | Adotante      | Triagem concluída            |
-| `adotante.pendente@example.com`   | Adotante      | Triagem pendente             |
-
-O conjunto inclui organizações com nomes acentuados, animais disponíveis e responsáveis em
-municípios diferentes para validar busca normalizada, filtros e ordenação por distância.
+| E-mail                            | Perfil        | Estado de demonstração                  |
+| --------------------------------- | ------------- | --------------------------------------- |
+| `admin.teste@example.com`         | Administração | Gestão de contas                        |
+| `organizacao.teste@example.com`   | Organização   | Organização de Volta Redonda (da demo)  |
+| `organizacao.resende@example.com` | Organização   | Organização de Resende                  |
+| `acolhedor.teste@example.com`     | Acolhedor     | Acolhedor de Barra Mansa                |
+| `acolhedor.angra@example.com`     | Acolhedor     | Acolhedor de Angra dos Reis             |
+| `adotante.aprovado@example.com`   | Adotante      | Triagem concluída, duas adoções antigas |
+| `adotante.pendente@example.com`   | Adotante      | Triagem pendente                        |
 
 ## Qualidade e testes
 
@@ -152,18 +211,15 @@ escrevem nos mesmos diretórios de saída.
 app/api/                 endpoints HTTP do backend
 lib/                     autenticação, queries, schemas e integrações
 prisma/                  schema, migrations, seed e dados municipais
-__tests__/               testes Vitest do backend e contratos
+__tests__/               testes Vitest do backend, contratos e seed
 frontend/src/routes/     páginas do frontend TanStack
 frontend/src/components/ componentes de interface e produto
 frontend/src/lib/data/   clientes tipados para /api
 specs/                   especificações, planos e registros de entrega
+docs/                    revisões (segurança)
 ```
 
 ## Deploy
-
-A arquitetura de produção usa PostgreSQL no Neon e dois projetos na Vercel: um para o backend
-Next.js e outro para o frontend TanStack. O frontend encaminha `/api/*` para o backend, mantendo a
-autenticação na mesma origem pública.
 
 O roteiro completo, incluindo variáveis, rewrite e checklist pós-deploy, está em
 [`DEPLOY.md`](./DEPLOY.md).
@@ -171,7 +227,15 @@ O roteiro completo, incluindo variáveis, rewrite e checklist pós-deploy, está
 ## Documentação do projeto
 
 - [`CLAUDE.md`](./CLAUDE.md): contexto canônico, arquitetura e guardrails.
-- [`specs/README.md`](./specs/README.md): índice das funcionalidades especificadas.
-- [`specs/006-perfis-publicos/ENTREGA.md`](./specs/006-perfis-publicos/ENTREGA.md): entrega mais
-  recente, decisões de privacidade e evidências.
+- [`specs/README.md`](./specs/README.md): índice das funcionalidades especificadas (001 a 011).
+- [`specs/011-reforma-visual-painel/ENTREGA.md`](./specs/011-reforma-visual-painel/ENTREGA.md):
+  entrega mais recente.
+- [`docs/seguranca/revisao-banca-2026-11-29.md`](./docs/seguranca/revisao-banca-2026-11-29.md):
+  revisão de segurança.
 - [`DEPLOY.md`](./DEPLOY.md): publicação do sistema.
+
+## Equipe
+
+Arthur Reis, Gustavo Ferreira, Igor Gomes, Matheus Fortes, Pedro Sales, Pedro Viana e Petrus
+Dalbosco. Com agradecimento aos professores Daniel Martins e Rosenclever Gazoni, à Cia Animal VR e
+à SPA-VR.

@@ -15,6 +15,7 @@ import bcrypt from "bcryptjs";
 
 import { normalizarNomeMunicipio } from "../lib/municipios";
 import { ANIMAIS_DEMO, SENINHA, type AnimalDemo } from "./demo-animais";
+import { createDemoBanca } from "./demo-banca";
 import { seedMunicipios } from "./seed-municipios";
 
 const prisma = new PrismaClient();
@@ -421,6 +422,9 @@ async function main(): Promise<void> {
   await createDemoUsers();
   const lares = await createDemoLaresTemporarios();
   await createDemoAnimals(lares);
+  // Estado que o roteiro da banca final precisa (saude, vinculos, triagem,
+  // adocoes antigas). Rodar o seed de novo reinicia a demo depois de um ensaio.
+  await createDemoBanca(prisma);
 }
 
 main()
