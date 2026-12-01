@@ -4,8 +4,8 @@ import { toast } from "sonner";
 import { fetchFavoritos, limparFavoritos, setFavorito } from "@/lib/data/favoritos";
 import { PublicAnimalCard } from "@/components/app/PublicAnimalCard";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -17,14 +17,15 @@ import { AsyncState } from "@/components/app/AsyncState";
 import { AnimalShowcaseSkeleton } from "@/components/app/AnimalShowcaseSkeleton";
 import { ConfirmDestructiveAction } from "@/components/app/ConfirmDestructiveAction";
 import { useId, useMemo, useState } from "react";
-import { HeartOff, LoaderCircle, Search, Trash2, X } from "lucide-react";
+import { HeartOff, LoaderCircle, SlidersHorizontal, Trash2, X } from "lucide-react";
 import { removerPulado } from "@/lib/data/feels";
-import { porteLabel, sexoLabel } from "@/lib/domain/enums";
+import { porteLabel } from "@/lib/domain/enums";
 import {
   filtrarFavoritos,
   filtroAtivo,
   filtroVazio,
   opcoesDosFavoritos,
+  quantosFiltros,
   type FiltroFavoritos,
 } from "@/lib/favoritos-filtro";
 
@@ -70,6 +71,7 @@ function Page() {
   const opcoes = useMemo(() => opcoesDosFavoritos(items), [items]);
   const visiveis = useMemo(() => filtrarFavoritos(items, filtro), [items, filtro]);
   const filtrando = filtroAtivo(filtro);
+  const ativos = quantosFiltros(filtro);
 
   // Erro aqui sobe para o ConfirmDestructiveAction, que mostra a mensagem
   // dentro do proprio card de confirmacao.
@@ -83,12 +85,12 @@ function Page() {
   };
 
   const selectDe = (
-    campo: "especie" | "porte" | "sexo",
+    campo: "porte" | "raca" | "cidade",
     rotulo: string,
     valores: string[],
     nomeDe: (valor: string) => string,
   ) => (
-    <div className="min-w-[9rem] flex-1 sm:flex-none">
+    <div>
       <Label htmlFor={`${id}-${campo}`} className="mb-1 block text-xs">
         {rotulo}
       </Label>
@@ -114,7 +116,50 @@ function Page() {
   return (
     <div className="mx-auto max-w-6xl px-4 py-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="font-serif text-3xl font-semibold">Meus favoritos</h1>
+        <div className="flex flex-wrap items-center gap-3">
+          <h1 className="font-serif text-3xl font-semibold">Meus favoritos</h1>
+          {items.length > 0 && (
+            <Popover>
+              <PopoverTrigger asChild>
+                <Button
+                  type="button"
+                  variant={filtrando ? "default" : "outline"}
+                  size="sm"
+                  className="gap-1.5 rounded-full"
+                >
+                  <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
+                  Filtrar
+                  {ativos > 0 && (
+                    <span className="rounded-full bg-background/25 px-1.5 text-xs">{ativos}</span>
+                  )}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent align="start" className="w-72 space-y-3">
+                <p className="text-sm font-semibold">Filtrar favoritos</p>
+                {selectDe(
+                  "porte",
+                  "Porte",
+                  opcoes.portes,
+                  (v) => porteLabel[v as keyof typeof porteLabel] ?? v,
+                )}
+                {selectDe("raca", "Raça", opcoes.racas, (v) => v)}
+                {selectDe("cidade", "Cidade", opcoes.cidades, (v) => v)}
+                {filtrando && (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="w-full gap-1"
+                    onClick={() => setFiltro(filtroVazio())}
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                    Limpar filtros
+                  </Button>
+                )}
+              </PopoverContent>
+            </Popover>
+          )}
+        </div>
         {items.length > 0 && (
           <ConfirmDestructiveAction
             trigger={
@@ -155,74 +200,17 @@ function Page() {
           action: { label: "Ver vitrine", to: "/vitrine" },
         }}
       >
-        <section
-          aria-label="Buscar e filtrar favoritos"
-          className="mt-6 rounded-xl border border-border bg-card p-4"
-        >
-          <div className="flex flex-wrap items-end gap-3">
-            <div className="min-w-[14rem] flex-[2]">
-              <Label htmlFor={`${id}-busca`} className="mb-1 block text-xs">
-                Buscar
-              </Label>
-              <div className="relative">
-                <Search
-                  className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                  aria-hidden="true"
-                />
-                <Input
-                  id={`${id}-busca`}
-                  type="search"
-                  placeholder="Nome, raça ou cidade"
-                  maxLength={80}
-                  className="pl-9"
-                  value={filtro.busca}
-                  onChange={(e) => setFiltro({ ...filtro, busca: e.target.value })}
-                />
-              </div>
-            </div>
-            {opcoes.especies.length > 1 &&
-              selectDe("especie", "Espécie", opcoes.especies, (v) => v)}
-            {opcoes.portes.length > 1 &&
-              selectDe(
-                "porte",
-                "Porte",
-                opcoes.portes,
-                (v) => porteLabel[v as keyof typeof porteLabel] ?? v,
-              )}
-            {opcoes.sexos.length > 1 &&
-              selectDe(
-                "sexo",
-                "Sexo",
-                opcoes.sexos,
-                (v) => sexoLabel[v as keyof typeof sexoLabel] ?? v,
-              )}
-            {filtrando && (
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="gap-1"
-                onClick={() => setFiltro(filtroVazio())}
-              >
-                <X className="h-4 w-4" aria-hidden="true" />
-                Limpar filtros
-              </Button>
-            )}
-          </div>
-          <p className="mt-3 text-xs text-muted-foreground" aria-live="polite">
-            {filtrando
-              ? `Mostrando ${visiveis.length} de ${items.length} favoritos`
-              : items.length === 1
-                ? "1 favorito"
-                : `${items.length} favoritos`}
+        {filtrando && (
+          <p className="mt-2 text-sm text-muted-foreground" aria-live="polite">
+            Mostrando {visiveis.length} de {items.length} favoritos
           </p>
-        </section>
+        )}
 
         {visiveis.length === 0 ? (
           <div className="mt-6 rounded-xl border border-dashed border-border p-10 text-center">
             <p className="font-medium">Nenhum favorito com esses filtros</p>
             <p className="mt-1 text-sm text-muted-foreground">
-              Tente outro termo de busca ou limpe os filtros.
+              Tente outra combinação ou limpe os filtros.
             </p>
             <Button
               type="button"
