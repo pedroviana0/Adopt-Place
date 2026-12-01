@@ -41,3 +41,9 @@ export async function fetchFavoritos(): Promise<FavoritoDTO[]> {
 export async function setFavorito(animalId: string, favorited: boolean): Promise<void> {
   await apiRequest(`/api/favoritos/${animalId}`, { method: favorited ? "PUT" : "DELETE" });
 }
+
+// Limpar favoritos: remove todos de uma vez; devolve quantos sairam.
+export async function limparFavoritos(): Promise<number> {
+  const data = await apiRequest<{ removed: number }>("/api/favoritos", { method: "DELETE" });
+  return data.removed;
+}

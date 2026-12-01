@@ -7,7 +7,10 @@ import type { Session } from "next-auth";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GET as getDashboard } from "@/app/api/dashboard/adotante/route";
-import { GET as getFavorites } from "@/app/api/favoritos/route";
+import {
+  DELETE as clearFavorites,
+  GET as getFavorites,
+} from "@/app/api/favoritos/route";
 import {
   DELETE as deleteFavorite,
   PUT as putFavorite,
@@ -220,6 +223,27 @@ describe("favorites contracts", () => {
     expect(deleteFavorites).toHaveBeenCalledWith({
       where: { adotanteId: adopterId, animalId },
     });
+  });
+
+  it("clears every favorite of the session adopter only", async () => {
+    mockedGetServerSession.mockResolvedValue(session());
+    findUser.mockResolvedValue(activeAdopter as never);
+    deleteFavorites.mockResolvedValue({ count: 7 });
+
+    const response = await clearFavorites();
+
+    expect(response.status).toBe(200);
+    expect(deleteFavorites).toHaveBeenCalledWith({ where: { adotanteId: adopterId } });
+    await expect(response.json()).resolves.toEqual({ removed: 7 });
+  });
+
+  it("returns 401 before clearing favorites without a session", async () => {
+    mockedGetServerSession.mockResolvedValue(null);
+
+    const response = await clearFavorites();
+
+    expect(response.status).toBe(401);
+    expect(deleteFavorites).not.toHaveBeenCalled();
   });
 });
 
