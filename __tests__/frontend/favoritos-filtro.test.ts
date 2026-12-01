@@ -51,26 +51,30 @@ describe("filtro dos favoritos", () => {
     expect(filtroAtivo(filtroVazio())).toBe(false);
   });
 
-  it("busca pelo nome sem diferenciar acento nem maiuscula", () => {
-    expect(ids(filtrarFavoritos(lista, { ...filtroVazio(), busca: "  AMELIE " }))).toEqual(["2"]);
+  it("filtra pela raca", () => {
+    expect(ids(filtrarFavoritos(lista, { raca: "Pastor Alemão" }))).toEqual(["3"]);
   });
 
-  it("busca tambem pela raca e pela cidade", () => {
-    expect(ids(filtrarFavoritos(lista, { ...filtroVazio(), busca: "pastor alemao" }))).toEqual(["3"]);
-    expect(ids(filtrarFavoritos(lista, { ...filtroVazio(), busca: "volta" }))).toEqual(["1", "4"]);
+  it("filtra pela cidade", () => {
+    expect(ids(filtrarFavoritos(lista, { cidade: "Volta Redonda" }))).toEqual(["1", "4"]);
   });
 
-  it("filtra por especie, porte e sexo combinados", () => {
-    const filtro = { ...filtroVazio(), especie: "Cachorro", porte: "G", sexo: "F" };
+  it("filtra pelo porte", () => {
+    expect(ids(filtrarFavoritos(lista, { porte: "G" }))).toEqual(["1", "3"]);
+  });
+
+  it("combina porte, raca e cidade", () => {
+    const filtro = { porte: "G", cidade: "Resende" };
     expect(ids(filtrarFavoritos(lista, filtro))).toEqual(["3"]);
     expect(filtroAtivo(filtro)).toBe(true);
+    expect(ids(filtrarFavoritos(lista, { ...filtro, raca: "Labrador Retriever" }))).toEqual([]);
   });
 
   it("monta as opcoes so com o que existe nos favoritos", () => {
     expect(opcoesDosFavoritos(lista)).toEqual({
-      especies: ["Cachorro", "Gato"],
       portes: ["P", "M", "G"],
-      sexos: ["M", "F"],
+      racas: ["Bengal", "Labrador Retriever", "Pastor Alemão", "Sem raça definida (SRD)"],
+      cidades: ["Barra Mansa", "Resende", "Volta Redonda"],
     });
   });
 });

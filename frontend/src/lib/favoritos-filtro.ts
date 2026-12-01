@@ -1,58 +1,46 @@
 import type { FavoritoDTO } from "./data/favoritos";
 
-// Busca e filtros da tela "Meus favoritos". Roda no navegador sobre a lista
-// ja carregada: quem curtiu muitos animais no Feels acha um deles sem nova
-// ida ao servidor.
+// Filtros da tela "Meus favoritos". Quem curtiu muitos animais no Feels
+// muitas vezes nao lembra o nome do animal, entao a tela filtra pelo que se
+// lembra dele: porte, raca e cidade. Roda no navegador sobre a lista ja
+// carregada, sem nova ida ao servidor.
 
-export interface FiltroFavoritos {
-  busca: string;
-  especie?: string;
-  porte?: string;
-  sexo?: string;
-}
+const CAMPOS = ["porte", "raca", "cidade"] as const;
+type Campo = (typeof CAMPOS)[number];
+
+export type FiltroFavoritos = Partial<Record<Campo, string>>;
 
 export function filtroVazio(): FiltroFavoritos {
-  return { busca: "" };
+  return {};
 }
 
 export function filtroAtivo(filtro: FiltroFavoritos): boolean {
-  return Boolean(filtro.busca.trim() || filtro.especie || filtro.porte || filtro.sexo);
+  return CAMPOS.some((campo) => Boolean(filtro[campo]));
 }
 
-function normalizar(texto: string): string {
-  return texto
-    .normalize("NFD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .trim();
+export function quantosFiltros(filtro: FiltroFavoritos): number {
+  return CAMPOS.filter((campo) => Boolean(filtro[campo])).length;
 }
 
 export function filtrarFavoritos(itens: FavoritoDTO[], filtro: FiltroFavoritos): FavoritoDTO[] {
-  const termo = normalizar(filtro.busca);
-  return itens.filter(({ animal }) => {
-    if (filtro.especie && animal.especie !== filtro.especie) return false;
-    if (filtro.porte && animal.porte !== filtro.porte) return false;
-    if (filtro.sexo && animal.sexo !== filtro.sexo) return false;
-    if (!termo) return true;
-    return [animal.nome, animal.raca, animal.cidade, animal.responsavel].some(
-      (campo) => campo && normalizar(campo).includes(termo),
-    );
-  });
+  return itens.filter(({ animal }) =>
+    CAMPOS.every((campo) => !filtro[campo] || animal[campo] === filtro[campo]),
+  );
 }
 
 const ORDEM_PORTE = ["P", "M", "G"];
-const ORDEM_SEXO = ["M", "F"];
 
 // So oferece no filtro o que existe nos favoritos, para nenhuma opcao
 // devolver lista vazia.
 export function opcoesDosFavoritos(itens: FavoritoDTO[]) {
-  const presentes = (campo: "especie" | "porte" | "sexo") =>
+  const presentes = (campo: Campo) =>
     new Set(itens.map(({ animal }) => animal[campo]).filter((v): v is string => Boolean(v)));
+  const emOrdemAlfabetica = (campo: Campo) =>
+    [...presentes(campo)].sort((a, b) => a.localeCompare(b, "pt-BR"));
   const portes = presentes("porte");
-  const sexos = presentes("sexo");
   return {
-    especies: [...presentes("especie")].sort((a, b) => a.localeCompare(b, "pt-BR")),
     portes: ORDEM_PORTE.filter((p) => portes.has(p)),
-    sexos: ORDEM_SEXO.filter((s) => sexos.has(s)),
+    racas: emOrdemAlfabetica("raca"),
+    cidades: emOrdemAlfabetica("cidade"),
   };
 }
