@@ -139,7 +139,10 @@ function FeelsPage() {
 
   const cartoes = feels.data?.cartoes ?? [];
   const cidades = feels.data?.cidades ?? [];
-  const comFoto = cartoes.filter((c) => c.fotos.length > 0);
+  // A API devolve do mais perto para o mais longe, e a pilha mostra o ÚLTIMO
+  // item no topo. Invertida, o mais perto é o primeiro cartão. Todo índice da
+  // pilha lê desta lista, então a inversão acontece só aqui.
+  const comFoto = cartoes.filter((c) => c.fotos.length > 0).reverse();
 
   const decidir = (direcao: "left" | "right", index: number) => {
     const cartao = comFoto[index];

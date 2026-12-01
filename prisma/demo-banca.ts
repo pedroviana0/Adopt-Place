@@ -98,7 +98,7 @@ export const HISTORICO_ORGANIZACAO: Record<string, Registro[]> = {
     { tipo: "CONTROLE_PARASITAS", ha: 86, proxima: 4, nome: VERMIFUGO, frequencia: "A cada 3 meses" },
     { tipo: "TESTE_DOENCA", ha: 125, nome: "Leishmaniose", resultado: "NEGATIVO" },
     { tipo: "TESTE_DOENCA", ha: 125, nome: "Cinomose", resultado: "NEGATIVO" },
-    { tipo: "MEDICAMENTO_TRATAMENTO", ha: 110, nome: "Anti-inflamatório (meloxicam) por 5 dias, após a castração" },
+    { tipo: "MEDICAMENTO_TRATAMENTO", ha: 110, nome: "Antibiótico (cefalexina) por 7 dias, para otite" },
   ],
   Cacau: [
     { tipo: "VACINA", ha: 200, proxima: 165, nome: "V10" },
@@ -361,6 +361,10 @@ export async function createDemoBanca(prisma: PrismaClient, hoje = new Date()): 
         situacaoLT: SituacaoLT.NAO_SE_APLICA,
         larTemporarioId: null,
       },
+    });
+    // Animal adotado saiu da ONG: dose futura dele nao pode ficar na agenda.
+    await prisma.cuidadoPlanejado.deleteMany({
+      where: { animalId, status: StatusCuidadoPlanejado.PENDENTE },
     });
     await prisma.solicitacaoAdocao.create({
       data: {
