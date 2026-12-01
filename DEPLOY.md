@@ -14,7 +14,9 @@ São **dois projetos Vercel** a partir do **mesmo repositório**:
 | `adoptplace` (frontend) | `frontend/` | TanStack Start/Vite (SSR) |
 
 O frontend reescreve `/api/*` → backend (mesma origem no navegador) → o cookie de login funciona.
-O banco é o **Neon** já criado (a mesma `DATABASE_URL` de dev serve produção).
+O banco é o **Neon** já criado. **Produção e desenvolvimento usam branches diferentes:** a produção é o
+endpoint `ep-lucky-mode`; o `.env` local aponta para o branch `dev` (`ep-wandering-cake`). Antes de
+qualquer comando "na produção", imprima só o host da URL e confira.
 
 Preparado no repo:
 - ✅ `package.json` com `postinstall: prisma generate` (Prisma no build da Vercel).
@@ -49,8 +51,9 @@ Preparado no repo:
 
 ## Passo 4 — Banco em produção ✅ (já feito) / 👤 (se banco novo)
 
-A `DATABASE_URL` aponta pro Neon que **já tem as tabelas e o seed** (migrations + 6 animais + contas
-de teste). Se algum dia trocar de banco: `npx prisma migrate deploy` e `npm run prisma:seed`
+A `DATABASE_URL` aponta pro Neon que **já tem as tabelas e o seed** (migrations, 37 animais, contas de
+teste e os dados da demonstração). Para reiniciar a demo depois de um ensaio, rode o seed com a URL de
+produção (ver "Dados de demonstração" no README: conferir host, contas e fazer backup antes). Se algum dia trocar de banco: `npx prisma migrate deploy` e `npm run prisma:seed`
 apontando a `DATABASE_URL` nova.
 
 ## Passo 5 — Verificar
@@ -67,7 +70,7 @@ apontando a `DATABASE_URL` nova.
 
 | Chave | Valor / onde pegar |
 |---|---|
-| `DATABASE_URL` | a connection string do Neon (a MESMA do seu `.env` local) |
+| `DATABASE_URL` | a connection string do branch de **produção** do Neon (não a do `.env` local, que é o `dev`) |
 | `NEXTAUTH_SECRET` | a MESMA do `.env` (ou gere outra: `openssl rand -base64 32`) |
 | `NEXTAUTH_URL` | a URL pública do **frontend** (ex.: `https://adoptplace.vercel.app`) |
 | `UPLOADTHING_TOKEN` | token **V7** completo do painel UploadThing (obrigatório; uma chave antiga `sk_...` é inválida) |
