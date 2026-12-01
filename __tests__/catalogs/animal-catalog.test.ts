@@ -4,6 +4,7 @@ import {
   ANIMAL_CATALOG,
   CANONICAL_SPECIES_NAMES,
   ensureAnimalCatalog,
+  resetAnimalCatalogCache,
 } from "@/lib/animal-catalog";
 import { prisma } from "@/lib/prisma";
 
@@ -12,6 +13,23 @@ const collator = new Intl.Collator("pt-BR", { sensitivity: "base" });
 describe("canonical animal catalog", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    resetAnimalCatalogCache();
+  });
+
+  it("syncs the catalog once per instance and retries after a failure", async () => {
+    vi.mocked(prisma.especie.findMany).mockResolvedValue([
+      { id: "dog-id", nome: "Cachorro" },
+      { id: "cat-id", nome: "Gato" },
+    ] as never);
+    vi.mocked(prisma.especie.createMany).mockRejectedValueOnce(new Error("db fora"));
+
+    await expect(ensureAnimalCatalog()).rejects.toThrow("db fora");
+    await ensureAnimalCatalog();
+    await ensureAnimalCatalog();
+
+    // 1 falha + 1 sucesso; a terceira chamada reaproveita a sincronizacao.
+    expect(prisma.especie.createMany).toHaveBeenCalledTimes(2);
+    expect(prisma.raca.createMany).toHaveBeenCalledTimes(1);
   });
 
   it("contains exactly dog and cat with sorted, unique breed lists", () => {

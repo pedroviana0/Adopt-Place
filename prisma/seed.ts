@@ -9,10 +9,12 @@ import {
   TipoCuidadoPlanejado,
   TipoRegistroSaude,
   PrecisaoCoordenada,
+  Prisma,
 } from "@prisma/client";
 import bcrypt from "bcryptjs";
 
 import { normalizarNomeMunicipio } from "../lib/municipios";
+import { ANIMAIS_DEMO, SENINHA, type AnimalDemo } from "./demo-animais";
 import { seedMunicipios } from "./seed-municipios";
 
 const prisma = new PrismaClient();
@@ -220,58 +222,6 @@ async function createDemoUsers(): Promise<void> {
   });
 }
 
-const IMG = (id: string) => `https://images.unsplash.com/photo-${id}?w=800&q=80&auto=format&fit=crop`;
-
-const DOG_PHOTOS = [
-  "1552053831-71594a27632d",
-  "1587300003388-59208cc962cb",
-  "1583512603805-3cc6b41f3edb",
-  "1517849845537-4d257902454a",
-  "1543466835-00a7907e9de1",
-  "1561037404-61cd46aa615b",
-  "1548199973-03cce0bbc87b",
-  "1534361960057-19889db9621e",
-  "1601758228041-f3b2795255f1",
-  "1518717758536-85ae29035b6d",
-].map(IMG);
-
-const CAT_PHOTOS = [
-  "1514888286974-6c03e2ca1dba",
-  "1533738363-b7f9aef128ce",
-  "1495360010541-f48722b34f7d",
-  "1518791841217-8f162f1e1131",
-  "1513245543132-31f507417b26",
-  "1592194996308-7b43878e84a6",
-  "1573865526739-10659fec78a5",
-  "1478098711619-5ab0b478d6e6",
-].map(IMG);
-
-// Nomes separados por genero: o sexo do animal e derivado da lista de onde o
-// nome saiu, senao aparecem cartoes como "Thor — Cachorra pequena".
-const DOG_NAMES_M = [
-  "Thor", "Bidu", "Rex", "Max", "Luke", "Fred", "Bob", "Zeca", "Toby", "Bento",
-  "Simba", "Duque",
-];
-const DOG_NAMES_F = [
-  "Bela", "Nina", "Amora", "Mel", "Cacau", "Pipoca", "Aurora", "Frida",
-  "Maia", "Lua",
-];
-const CAT_NAMES_M = [
-  "Nino", "Salem", "Maru", "Oliver", "Otto", "Tom", "Félix", "Pipo",
-  "Nick",
-];
-const CAT_NAMES_F = [
-  "Luna", "Mia", "Fiona", "Amélie", "Pandora", "Nala", "Jade", "Chiara",
-  "Gaia", "Íris", "Pérola", "Zoe", "Pretinha",
-];
-const CORES = [
-  "Caramelo", "Preto", "Branco", "Preto e branco", "Tricolor",
-  "Cinza", "Rajado", "Marrom", "Dourado", "Malhado",
-];
-const IDADES = [
-  "2 meses", "4 meses", "6 meses", "8 meses", "1 ano", "2 anos", "3 anos", "5 anos", "7 anos",
-];
-const PORTES = [Porte.P, Porte.M, Porte.G];
 const DESCRICOES = [
   "Dócil e cheio de energia, adora companhia.",
   "Carinhoso e tranquilo, ideal para apartamento.",
@@ -338,9 +288,39 @@ async function createDemoAnimals(lares: LaresDemo): Promise<void> {
 
   const cachorro = await prisma.especie.create({ data: { nome: "Cachorro" } });
   const gato = await prisma.especie.create({ data: { nome: "Gato" } });
+  const especieIds = { Cachorro: cachorro.id, Gato: gato.id };
 
-  const TOTAL = 36;
-  const contadores = new Map<string, number>();
+  // So as racas usadas pelos animais de demonstracao; o restante do catalogo
+  // canonico entra pelo ensureAnimalCatalog na primeira consulta da API.
+  const racaIds = new Map<string, string>();
+  for (const animal of [...ANIMAIS_DEMO, SENINHA]) {
+    const chave = `${animal.especie}|${animal.raca}`;
+    if (racaIds.has(chave)) continue;
+    const raca = await prisma.raca.create({
+      data: { especieId: especieIds[animal.especie], nome: animal.raca },
+      select: { id: true },
+    });
+    racaIds.set(chave, raca.id);
+  }
+  const dadosDoAnimal = (animal: AnimalDemo) => ({
+    nome: animal.nome,
+    especieId: especieIds[animal.especie],
+    racaId: racaIds.get(`${animal.especie}|${animal.raca}`) ?? null,
+    porte: Porte[animal.porte],
+    sexo: Sexo[animal.sexo],
+    cor: animal.cor,
+    idadeEstimada: animal.idadeEstimada,
+    // Duas fotos do mesmo individuo: um animal anunciado precisa do minimo
+    // da regra de publicacao, senao o proprio dado de teste viola o produto.
+    fotos: {
+      create: animal.fotos.map((foto, ordem) => ({
+        urlFoto: foto.url,
+        principal: ordem === 0,
+        ordem,
+      })),
+    },
+  });
+
   // Spec 009: situacao de LT em ciclo de periodo 3, que nao se alinha com
   // especie (2), sexo (4) nem responsavel (16). Os EM_LT da organizacao de
   // teste rodam entre LT1, LT2 e "sem registro", para os tres badges e o card
@@ -349,23 +329,11 @@ async function createDemoAnimals(lares: LaresDemo): Promise<void> {
   const vinculos = [...(lares?.ids ?? []), null];
   let proximoVinculo = 0;
 
-  for (let i = 0; i < TOTAL; i++) {
+  for (const [i, animal] of ANIMAIS_DEMO.entries()) {
     // Tres eixos independentes, por periodos que nao se alinham: especie troca
-    // a cada 1, sexo a cada 2, responsavel a cada 4. Assim cada responsavel
-    // recebe as quatro combinacoes — com periodos alinhados, uma cidade acabava
-    // so com machos, ou so com gatos.
-    const isDog = i % 2 === 0;
-    const macho = (i >> 1) % 2 === 0;
+    // a cada 1, sexo a cada 2 (ambos ja na ordem de ANIMAIS_DEMO), responsavel
+    // a cada 4. Assim cada responsavel recebe as quatro combinacoes.
     const responsavel = responsaveis[(i >> 2) % responsaveis.length];
-
-    const nomes = isDog
-      ? (macho ? DOG_NAMES_M : DOG_NAMES_F)
-      : (macho ? CAT_NAMES_M : CAT_NAMES_F);
-    // Um contador por balde: sem isso os nomes se repetem antes da lista acabar.
-    const chaveBalde = `${isDog ? "dog" : "cat"}-${macho ? "m" : "f"}`;
-    const idx = contadores.get(chaveBalde) ?? 0;
-    contadores.set(chaveBalde, idx + 1);
-    const fotos = isDog ? DOG_PHOTOS : CAT_PHOTOS;
 
     // Acolhedor nao tem LT (D6).
     const situacaoLT = responsavel.organizacaoId
@@ -382,61 +350,40 @@ async function createDemoAnimals(lares: LaresDemo): Promise<void> {
 
     await prisma.animal.create({
       data: {
+        ...dadosDoAnimal(animal),
         situacaoLT,
         larTemporarioId,
-        nome: nomes[idx % nomes.length],
-        especieId: isDog ? cachorro.id : gato.id,
-        porte: isDog ? PORTES[i % 3] : i % 4 === 0 ? Porte.M : Porte.P,
-        sexo: macho ? Sexo.M : Sexo.F,
-        cor: CORES[i % CORES.length],
-        idadeEstimada: IDADES[i % IDADES.length],
         castrado: i % 4 !== 0,
         descricao: DESCRICOES[i % DESCRICOES.length],
         status: StatusAnimal.DISPONIVEL,
         ...responsavel,
-        // Duas fotos: um animal anunciado precisa do minimo da regra de
-        // publicacao, senao o proprio dado de teste viola o produto.
-        fotos: {
-          create: [
-            { urlFoto: fotos[idx % fotos.length], principal: true, ordem: 0 },
-            { urlFoto: fotos[(idx + 1) % fotos.length], principal: false, ordem: 1 },
-          ],
-        },
       },
     });
   }
 
-  if (lares) await createSeninha(lares.organizacaoId, gato.id);
+  if (lares) await createSeninha(lares.organizacaoId, dadosDoAnimal(SENINHA));
 }
 
 // Caso que originou a spec 009: anunciada (DISPONIVEL), em tratamento com
 // antibiotico e procurando LT. Na vitrine aparece como qualquer disponivel; no
 // painel, com os badges "Em tratamento" e "Procurando LT" (CA-01).
-async function createSeninha(organizacaoId: string, gatoId: string): Promise<void> {
+async function createSeninha(
+  organizacaoId: string,
+  dados: Prisma.AnimalUncheckedCreateInput,
+): Promise<void> {
   const hoje = new Date();
   const proximaDose = new Date(hoje);
   proximaDose.setDate(proximaDose.getDate() + 2);
 
   const seninha = await prisma.animal.create({
     data: {
-      nome: "Seninha",
-      especieId: gatoId,
-      porte: Porte.P,
-      sexo: Sexo.F,
-      cor: "Tricolor",
-      idadeEstimada: "2 anos",
+      ...dados,
       castrado: true,
       descricao:
         "Está terminando um antibiótico, que pode continuar em casa. Já pode ser adotada.",
       status: StatusAnimal.DISPONIVEL,
       situacaoLT: SituacaoLT.PROCURANDO,
       organizacaoId,
-      fotos: {
-        create: [
-          { urlFoto: CAT_PHOTOS[0], principal: true, ordem: 0 },
-          { urlFoto: CAT_PHOTOS[1 % CAT_PHOTOS.length], principal: false, ordem: 1 },
-        ],
-      },
     },
     select: { id: true },
   });
