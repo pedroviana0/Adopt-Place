@@ -112,6 +112,15 @@ describe("getServerSession", () => {
     expect((await getServerSession())?.user.ativo).toBe(false);
   });
 
+  it("o perfil vem do banco, e nao do cookie", async () => {
+    entrarComo(TipoPerfil.ADMIN, { ativo: true });
+    vi.mocked(prisma.usuario.findUnique).mockResolvedValue({
+      ativo: true,
+      tipoPerfil: TipoPerfil.ADOTANTE,
+    } as never);
+    expect((await getServerSession())?.user.tipoPerfil).toBe(TipoPerfil.ADOTANTE);
+  });
+
   it("conta que nao existe mais fica sem sessao", async () => {
     entrarComo(TipoPerfil.ADOTANTE, null);
     expect(await getServerSession()).toBeNull();
