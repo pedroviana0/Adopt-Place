@@ -2,14 +2,15 @@ import { TipoPerfil } from "@prisma/client";
 import { NextResponse } from "next/server";
 
 import { getServerSession } from "@/lib/auth";
-import { prisma } from "@/lib/prisma";
+import { isActiveSession, type AppSession } from "@/lib/permissions";
 
 export function chatApiError(status: number, code: string, message: string) {
   return NextResponse.json({ error: { code, message } }, { status });
 }
 
+/** Devolve a sessao ja conferida: passe-a adiante para nao consultar a conta de novo. */
 export async function requireActiveChatParticipant(): Promise<
-  { userId: string } | { response: NextResponse }
+  { userId: string; session: AppSession } | { response: NextResponse }
 > {
   const session = await getServerSession();
   if (!session?.user?.id) {
@@ -18,24 +19,20 @@ export async function requireActiveChatParticipant(): Promise<
     };
   }
 
-  const user = await prisma.usuario.findUnique({
-    where: { id: session.user.id },
-    select: { ativo: true, tipoPerfil: true },
-  });
-  if (!user?.ativo) {
+  if (!isActiveSession(session)) {
     return {
       response: chatApiError(403, "INACTIVE_ACCOUNT", "Conta desativada"),
     };
   }
   if (
-    user.tipoPerfil !== TipoPerfil.ADOTANTE &&
-    user.tipoPerfil !== TipoPerfil.ORGANIZACAO &&
-    user.tipoPerfil !== TipoPerfil.ACOLHEDOR
+    session.user.tipoPerfil !== TipoPerfil.ADOTANTE &&
+    session.user.tipoPerfil !== TipoPerfil.ORGANIZACAO &&
+    session.user.tipoPerfil !== TipoPerfil.ACOLHEDOR
   ) {
     return { response: chatApiError(403, "FORBIDDEN", "Acesso negado") };
   }
 
-  return { userId: session.user.id };
+  return { userId: session.user.id, session };
 }
 
 export function chatActionError(error: string) {

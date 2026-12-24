@@ -23,6 +23,6 @@ export async function GET(request: Request) {
     );
   }
 
-  const items = await getHealthAgenda(filters.data);
+  const items = await getHealthAgenda(filters.data, undefined, current.context);
   return NextResponse.json({ items });
 }

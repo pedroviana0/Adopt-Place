@@ -10,6 +10,6 @@ export async function GET() {
   const current = await requireActiveResponsible();
   if ("response" in current) return current.response;
 
-  const overview = await getHealthOverview();
+  const overview = await getHealthOverview(undefined, current.context);
   return NextResponse.json({ overview });
 }
