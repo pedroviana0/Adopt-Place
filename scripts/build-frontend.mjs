@@ -100,6 +100,7 @@ const limite = setTimeout(() => {
 build.stdout.on("data", acompanhar(process.stdout));
 build.stderr.on("data", acompanhar(process.stderr));
 build.on("error", (erro) => concluir(1, `Build nao iniciou: ${erro.message}`));
-build.on("exit", (codigo) =>
+// `close`, e nao `exit`: espera a saida inteira ser lida, para o erro nao sumir do log.
+build.on("close", (codigo) =>
   concluir(codigo ?? 1, codigo === 0 ? "Build concluido." : `Build falhou (codigo ${codigo}).`),
 );
