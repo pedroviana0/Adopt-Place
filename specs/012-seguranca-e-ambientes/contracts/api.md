@@ -15,8 +15,9 @@ Fonte comum para `backend`, `frontend` e `infra`. Mudou aqui, avise os três.
 | Certo | 200, corpo em streaming |
 
 - Erros no formato atual de `responsibleApiError`: `{ "error": { "code", "message" } }`.
-- Cabeçalhos do 200: `Content-Type` do registro (só imagem ou PDF), `Content-Disposition: inline` com
-  o nome do arquivo escapado, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`.
+- Cabeçalhos do 200: `Content-Type` do registro e `Content-Disposition: inline` para PDF e imagens
+  da lista aceita no envio. Outro tipo sai como `application/octet-stream` e `attachment`: é baixado,
+  nunca aberto no site. Nome do arquivo escapado, `Cache-Control: private, no-store`, `X-Content-Type-Options: nosniff`.
 - O corpo é repassado em streaming, sem juntar o arquivo na memória. Na Vercel, o limite de 4,5 MB
   vale para resposta sem streaming, e o documento vai até 10 MB.
 - O servidor só busca o endereço gravado no banco, e só se o host for do UploadThing.
