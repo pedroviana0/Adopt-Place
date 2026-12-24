@@ -53,13 +53,56 @@ export async function excluirDocumento(id: string): Promise<void> {
   await apiRequest(`/api/saude/documentos/${id}`, { method: "DELETE" });
 }
 
+// Mesma lista de `healthDocumentMimeSchema` em lib/schemas/documento-saude.ts.
+export const HEALTH_DOCUMENT_MIME_TYPES = [
+  "application/pdf",
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+  "image/heic",
+  "image/heif",
+];
+
+// As extensões vão junto porque alguns navegadores não reconhecem esses dois tipos.
+export const HEALTH_DOCUMENT_ACCEPT = [...HEALTH_DOCUMENT_MIME_TYPES, ".heic", ".heif"].join(",");
+
+const MIME_BY_EXTENSION = new Map([
+  ["pdf", "application/pdf"],
+  ["jpg", "image/jpeg"],
+  ["jpeg", "image/jpeg"],
+  ["png", "image/png"],
+  ["webp", "image/webp"],
+  ["gif", "image/gif"],
+  ["avif", "image/avif"],
+  ["heic", "image/heic"],
+  ["heif", "image/heif"],
+]);
+
+const mimeByName = (name: string) =>
+  MIME_BY_EXTENSION.get(name.toLowerCase().split(".").pop() ?? "");
+
+// Alguns navegadores não informam o tipo de HEIC e HEIF. O servidor confere o tipo
+// enviado, então ele é completado pela extensão. Tipo informado nunca é trocado.
+export function withDocumentType(file: File): File {
+  const type = file.type ? undefined : mimeByName(file.name);
+  return type ? new File([file], file.name, { type, lastModified: file.lastModified }) : file;
+}
+
 export function validateDocumentFile(file: File): void {
-  const isPdf = file.type === "application/pdf";
-  const isImage = file.type.startsWith("image/");
-  const extension = file.name.toLowerCase().split(".").pop() ?? "";
-  const imageExtension = ["jpg", "jpeg", "png", "webp", "gif", "avif", "heic", "heif"].includes(extension);
-  if ((!isPdf && !isImage) || (isPdf && extension !== "pdf") || (isImage && !imageExtension)) {
-    throw new Error("Envie uma imagem ou arquivo PDF.");
+  const type = file.type || mimeByName(file.name) || "";
+  const isAllowed = HEALTH_DOCUMENT_MIME_TYPES.includes(type);
+  const typeByName = mimeByName(file.name);
+  const extensionMatches =
+    type === "application/pdf"
+      ? typeByName === "application/pdf"
+      : typeByName?.startsWith("image/") === true;
+  if (!isAllowed || !extensionMatches) {
+    throw new Error(
+      "Formato não aceito. Envie PDF ou imagem JPG, PNG, WEBP, GIF, AVIF, HEIC ou HEIF.",
+    );
   }
   if (file.size > MAX_HEALTH_DOCUMENT_BYTES) {
     throw new Error("O arquivo deve ter no máximo 10 MB.");
@@ -98,7 +141,7 @@ export async function uploadDocumento(
   validateDocumentFile(input.file);
   try {
     const uploaded = await uploader.uploadFiles("healthDocument", {
-      files: [input.file],
+      files: [withDocumentType(input.file)],
       input: {
         animalId: input.animalId,
         tipoDocumento: input.tipoDocumento,

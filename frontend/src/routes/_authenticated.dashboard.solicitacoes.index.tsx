@@ -91,7 +91,7 @@ function Page() {
                     <p className="font-medium">
                       {s.adotante.nomeCompleto} →{" "}
                       <Link
-                        to="/animais/$animalId"
+                        to="/dashboard/animais/$animalId"
                         params={{ animalId: s.animal.id }}
                         className="hover:underline"
                       >

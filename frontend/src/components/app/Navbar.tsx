@@ -65,7 +65,7 @@ export function Navbar() {
     queryKey: ["mensagens-unread"],
     queryFn: fetchUnreadCount,
     enabled: isAdopter,
-    refetchInterval: 30_000,
+    refetchInterval: 60_000,
   });
   const unread = unreadQuery.data ?? 0;
 

@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
+  HEALTH_DOCUMENT_ACCEPT,
   fetchDocumentos,
   excluirDocumento,
   uploadDocumento,
@@ -278,7 +279,7 @@ function UploadForm({
             ref={fileInputRef}
             id="doc-file"
             type="file"
-            accept="image/*,application/pdf"
+            accept={HEALTH_DOCUMENT_ACCEPT}
             className="sr-only"
             aria-describedby="doc-file-help doc-file-status"
             onChange={(e) => setFile(e.target.files?.[0] ?? null)}
