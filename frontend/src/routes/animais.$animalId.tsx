@@ -105,7 +105,7 @@ function AnimalDetail() {
       <div className="mx-auto max-w-4xl px-4 py-16">
         <EmptyState
           title="Animal não encontrado"
-          description="Este perfil não existe ou não está anunciado no momento."
+          description="Este animal não está anunciado no momento, ou o endereço está incorreto."
           action={{ label: "Ver animais para adoção", to: "/vitrine" }}
         />
       </div>
