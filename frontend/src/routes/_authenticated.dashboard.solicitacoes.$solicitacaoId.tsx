@@ -11,8 +11,9 @@ import {
   concluirAdocao,
 } from "@/lib/data/solicitacoes";
 import { StatusSolicitacaoBadge } from "@/components/app/StatusBadge";
-import { TriagemReadOnly } from "@/components/app/TriagemReadOnly";
+import { DadosDoAdotante } from "@/components/app/DadosDoAdotante";
 import { AsyncState } from "@/components/app/AsyncState";
+import { ConcluirAdocao } from "@/components/app/ConcluirAdocao";
 import { ConfirmDestructiveAction } from "@/components/app/ConfirmDestructiveAction";
 import { formatarData } from "@/lib/date";
 
@@ -120,10 +121,13 @@ function Page() {
       </div>
 
       <div className="mt-6">
-        <h2 className="font-serif text-lg font-semibold">Triagem do adotante</h2>
-        <p className="text-sm text-muted-foreground">Todas as respostas em modo somente leitura.</p>
+        <h2 className="font-serif text-lg font-semibold">Dados do adotante</h2>
         <div className="mt-3">
-          <TriagemReadOnly adotante={solic.adotante} />
+          <DadosDoAdotante
+            acesso={solic.adotante.acesso}
+            adotante={solic.adotante}
+            endereco={solic.adotante}
+          />
         </div>
       </div>
 
@@ -152,14 +156,11 @@ function Page() {
       )}
       {solic.status === "APROVADA" && (
         <div className="mt-6 rounded-xl border bg-card p-4">
-          <ConfirmDestructiveAction
-            title="Concluir esta adoção?"
-            item={`${solic.adotante.nomeCompleto} → ${solic.animal.nome}`}
-            consequence="O animal e a solicitação passarão ao estado final de adoção conforme as regras atuais."
-            confirmLabel="Concluir adoção"
+          <ConcluirAdocao
+            adotante={solic.adotante.nomeCompleto}
+            animal={solic.animal.nome}
             disabled={saving !== null}
-            onConfirm={concluir}
-            trigger={<Button>Concluir adoção</Button>}
+            onConcluir={concluir}
           />
         </div>
       )}

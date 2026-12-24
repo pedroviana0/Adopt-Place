@@ -1,14 +1,16 @@
-import type { OwnerRequestAdotante } from "@/lib/data/solicitacoes";
+import type { TriagemAdotante } from "@/lib/data/solicitacoes";
 import { tipoMoradiaLabel } from "@/lib/domain/enums";
 
 interface Props {
-  adotante: Omit<OwnerRequestAdotante, "telefone"> & { telefone?: string };
+  adotante: TriagemAdotante & { telefone?: string | null };
+  /** Fora do acesso atual, as respostas sobre saúde somem em vez de virar "—". */
+  semSaude?: boolean;
 }
 
 const yn = (v: boolean | null | undefined) => (v === true ? "Sim" : v === false ? "Não" : "—");
 const tx = (v: string | null | undefined) => (v && v.trim() ? v : "—");
 
-export function TriagemReadOnly({ adotante }: Props) {
+export function TriagemReadOnly({ adotante, semSaude = false }: Props) {
   if (!adotante.triagemConcluida) {
     return (
       <div className="rounded-xl border border-dashed p-4 text-sm text-muted-foreground">
@@ -52,10 +54,14 @@ export function TriagemReadOnly({ adotante }: Props) {
       <Section title="Rotina">
         <Row label="Horas sozinho por dia" value={tx(adotante.horasSozinho)} />
         <Row label="Responsável em caso de viagem" value={tx(adotante.responsavelViagem)} />
-        <Row label="Plano em caso de gravidez" value={tx(adotante.planoEmGravidez)} />
+        {!semSaude && (
+          <Row label="Plano em caso de gravidez" value={tx(adotante.planoEmGravidez)} />
+        )}
         <Row label="Plano em caso de mudança" value={tx(adotante.planoMudanca)} />
-        <Row label="Alguém alérgico na casa" value={yn(adotante.alergicosNaCasa)} />
-        {adotante.alergicosNaCasa && (
+        {!semSaude && (
+          <Row label="Alguém alérgico na casa" value={yn(adotante.alergicosNaCasa)} />
+        )}
+        {!semSaude && adotante.alergicosNaCasa && (
           <Row label="Detalhes alergias" value={tx(adotante.alergicosNaCasaDetalhe)} />
         )}
       </Section>
