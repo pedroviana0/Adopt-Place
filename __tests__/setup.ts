@@ -156,6 +156,10 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
+// `after` do Next so existe dentro de um pedido real. Quem testa o trabalho
+// agendado pega a tarefa em vi.mocked(depoisDaResposta).mock.calls e a executa.
+vi.mock("@/lib/depois-da-resposta", () => ({ depoisDaResposta: vi.fn() }));
+
 vi.mock("@/lib/auth", () => ({
   INACTIVE_ACCOUNT_MESSAGE: "Conta desativada. Entre em contato com o administrador",
   getServerSession: vi.fn(),

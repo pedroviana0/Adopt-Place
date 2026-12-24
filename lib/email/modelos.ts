@@ -54,3 +54,20 @@ export function emailDeRedefinicao(token: string): ConteudoDeEmail {
     "O link vale por 1 hora e só funciona uma vez. Se não foi você, ignore esta mensagem: sua senha continua a mesma.",
   );
 }
+
+/** Vai para o endereco antigo. Nao diz qual e o novo. */
+export function emailDeAvisoDeTroca(): ConteudoDeEmail {
+  const aviso = [
+    "O e-mail da sua conta no AdoptPlace foi trocado. Este endereço não entra mais na conta.",
+    "Se foi você, não precisa fazer nada. Se não foi, procure a equipe do AdoptPlace o quanto antes.",
+  ];
+  return {
+    assunto: "O e-mail da sua conta foi trocado",
+    texto: `Olá!\n\n${aviso.join("\n\n")}\n\nAdoptPlace`,
+    html: `<!doctype html><html lang="pt-BR"><body style="font-family:Arial,sans-serif;color:#1f2937;line-height:1.5">
+<p>Olá!</p>
+${aviso.map((paragrafo) => `<p>${paragrafo}</p>`).join("\n")}
+<p>AdoptPlace</p>
+</body></html>`,
+  };
+}

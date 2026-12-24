@@ -78,5 +78,6 @@ export async function authorizeCredentials(
     adotanteId: usuario.adotante?.id ?? null,
     organizacaoId: usuario.organizacao?.id ?? null,
     acolhedorId: usuario.acolhedor?.id ?? null,
+    versaoSessao: usuario.versaoSessao,
   };
 }

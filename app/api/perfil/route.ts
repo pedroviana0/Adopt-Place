@@ -2,8 +2,15 @@ import { Prisma, TipoPerfil } from "@prisma/client";
 import { NextResponse } from "next/server";
 import type { z } from "zod";
 
+import { muitasTentativas, senhaErrada } from "@/lib/api/conta-http";
 import { getServerSession, INACTIVE_ACCOUNT_MESSAGE } from "@/lib/auth";
+import { conferirSenha } from "@/lib/conta/conta";
+import { enviarConfirmacao } from "@/lib/conta/tokens";
+import { depoisDaResposta } from "@/lib/depois-da-resposta";
+import { enviarEmail } from "@/lib/email/enviar";
+import { emailDeAvisoDeTroca } from "@/lib/email/modelos";
 import { aplicarLocalizacaoNoPatch, LocationError } from "@/lib/localizacao";
+import { ipDoVisitante, podeEnviar } from "@/lib/login-rate-limit";
 import { normalizarNomeMunicipio } from "@/lib/municipios";
 import { prisma } from "@/lib/prisma";
 import {
@@ -166,6 +173,49 @@ function validationResponse(error: z.ZodError) {
   );
 }
 
+/**
+ * E-mail novo exige a senha atual, volta a ficar sem confirmacao e invalida os
+ * links ja enviados, tudo na mesma escrita do perfil.
+ */
+async function prepararTrocaDeEmail(
+  usuario: { id: string; email: string },
+  email: string | undefined,
+  senhaAtual: string | undefined,
+  request: Request,
+): Promise<
+  | { response: NextResponse }
+  | { novoEmail: string | null; data: Prisma.UsuarioUpdateInput }
+> {
+  if (!email || email === usuario.email) return { novoEmail: null, data: {} };
+  if (!senhaAtual) return { response: senhaErrada() };
+
+  const { senhaHash } = await prisma.usuario.findUniqueOrThrow({
+    where: { id: usuario.id },
+    select: { senhaHash: true },
+  });
+  const senha = await conferirSenha(
+    { email: usuario.email, senhaHash },
+    senhaAtual,
+    ipDoVisitante(request.headers),
+  );
+  if (senha === "errada") return { response: senhaErrada() };
+  // Cada troca manda dois e-mails: vale o mesmo limite por hora do reenvio.
+  if (senha === "bloqueada" || !(await podeEnviar("confirmacao", usuario.id))) {
+    return { response: muitasTentativas() };
+  }
+
+  return {
+    novoEmail: email,
+    data: {
+      email,
+      emailConfirmadoEm: null,
+      tokensConta: {
+        updateMany: { where: { usadoEm: null }, data: { usadoEm: new Date() } },
+      },
+    },
+  };
+}
+
 export async function PATCH(request: Request) {
   const current = await currentProfileUser();
   if ("response" in current) {
@@ -179,15 +229,19 @@ export async function PATCH(request: Request) {
 
   try {
     let updated: ProfileUser;
+    let novoEmail: string | null;
 
     if (current.user.tipoPerfil === TipoPerfil.ADOTANTE) {
       const parsed = adopterProfileUpdateSchema.safeParse(parsedBody.body);
       if (!parsed.success) return validationResponse(parsed.error);
-      const { email, ...profile } = parsed.data;
+      const { email, senhaAtual, ...profile } = parsed.data;
+      const troca = await prepararTrocaDeEmail(current.user, email, senhaAtual, request);
+      if ("response" in troca) return troca.response;
+      novoEmail = troca.novoEmail;
       updated = await prisma.usuario.update({
         where: { id: current.user.id },
         data: {
-          ...(email ? { email } : {}),
+          ...troca.data,
           adotante: { update: await aplicarLocalizacaoNoPatch(profile) },
         },
         select: profileSelect,
@@ -195,7 +249,10 @@ export async function PATCH(request: Request) {
     } else if (current.user.tipoPerfil === TipoPerfil.ORGANIZACAO) {
       const parsed = organizationProfileUpdateSchema.safeParse(parsedBody.body);
       if (!parsed.success) return validationResponse(parsed.error);
-      const { email, ...profile } = parsed.data;
+      const { email, senhaAtual, ...profile } = parsed.data;
+      const troca = await prepararTrocaDeEmail(current.user, email, senhaAtual, request);
+      if ("response" in troca) return troca.response;
+      novoEmail = troca.novoEmail;
       const organizationPatch = {
         ...profile,
         ...(profile.razaoSocial !== undefined
@@ -209,7 +266,7 @@ export async function PATCH(request: Request) {
       updated = await prisma.usuario.update({
         where: { id: current.user.id },
         data: {
-          ...(email ? { email } : {}),
+          ...troca.data,
           organizacao: {
             update: await aplicarLocalizacaoNoPatch(organizationPatch),
           },
@@ -219,11 +276,14 @@ export async function PATCH(request: Request) {
     } else if (current.user.tipoPerfil === TipoPerfil.ACOLHEDOR) {
       const parsed = fosterProfileUpdateSchema.safeParse(parsedBody.body);
       if (!parsed.success) return validationResponse(parsed.error);
-      const { email, ...profile } = parsed.data;
+      const { email, senhaAtual, ...profile } = parsed.data;
+      const troca = await prepararTrocaDeEmail(current.user, email, senhaAtual, request);
+      if ("response" in troca) return troca.response;
+      novoEmail = troca.novoEmail;
       updated = await prisma.usuario.update({
         where: { id: current.user.id },
         data: {
-          ...(email ? { email } : {}),
+          ...troca.data,
           acolhedor: { update: await aplicarLocalizacaoNoPatch(profile) },
         },
         select: profileSelect,
@@ -234,6 +294,14 @@ export async function PATCH(request: Request) {
         "ROLE_NOT_SUPPORTED",
         "Este perfil nao pode ser editado.",
       );
+    }
+
+    if (novoEmail) {
+      const [id, antigo, novo] = [current.user.id, current.user.email, novoEmail];
+      depoisDaResposta(async () => {
+        await enviarEmail({ para: antigo, ...emailDeAvisoDeTroca() });
+        await enviarConfirmacao(id, novo);
+      });
     }
 
     const profile = profileDTO(updated);

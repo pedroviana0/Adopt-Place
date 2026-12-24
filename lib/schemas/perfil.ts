@@ -10,6 +10,7 @@ import {
   phoneSchema,
   requiredTextSchema,
 } from "@/lib/schemas/common";
+import { senhaAtualSchema } from "@/lib/schemas/conta";
 import { cepSchema, municipioIdSchema } from "@/lib/schemas/localizacao";
 
 const capacitySchema = z.number().finite().int("Informe um número inteiro.").min(0).max(10000, "Informe no máximo 10.000.");
@@ -61,6 +62,8 @@ const nonEmptyPatch = <T extends z.ZodRawShape>(schema: z.ZodObject<T>) =>
 export const adopterProfileUpdateSchema = nonEmptyPatch(
   z.object({
     email: emailSchema.optional(),
+    // Exigida so quando o e-mail muda.
+    senhaAtual: senhaAtualSchema.optional().catch(undefined),
     nomeCompleto: personNameSchema.optional(),
     telefone: phoneSchema.optional(),
     instagram: z.string().trim().max(120).nullable().optional(),
@@ -73,6 +76,8 @@ export const adopterProfileUpdateSchema = nonEmptyPatch(
 export const organizationProfileUpdateSchema = nonEmptyPatch(
   z.object({
     email: emailSchema.optional(),
+    // Exigida so quando o e-mail muda.
+    senhaAtual: senhaAtualSchema.optional().catch(undefined),
     razaoSocial: requiredTextSchema.min(3).max(160).optional(),
     descricao: descriptionSchema,
     telefone: phoneSchema.optional(),
@@ -87,6 +92,8 @@ export const organizationProfileUpdateSchema = nonEmptyPatch(
 export const fosterProfileUpdateSchema = nonEmptyPatch(
   z.object({
     email: emailSchema.optional(),
+    // Exigida so quando o e-mail muda.
+    senhaAtual: senhaAtualSchema.optional().catch(undefined),
     nomeCompleto: personNameSchema.optional(),
     descricao: descriptionSchema,
     telefone: phoneSchema.optional(),

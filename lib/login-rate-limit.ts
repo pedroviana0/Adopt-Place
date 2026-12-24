@@ -1,4 +1,5 @@
-// Limite de tentativas de login (spec 012, contrato 4).
+// Limite de tentativas de login (spec 012, contrato 4) e de envio de e-mails de
+// conta (spec 013, contrato A5).
 //
 // A contagem fica no banco, entao vale para todas as instancias do servidor. A
 // tentativa e contada antes de conferir a senha, para que pedidos simultaneos
@@ -22,9 +23,12 @@ const MAX_VOLTAS = 5;
 
 type Escopo = "email" | "ip";
 
+export const MAX_ENVIOS = 3;
+const JANELA_ENVIOS_MS = 60 * 60 * 1000;
+
 // HMAC, e nao hash simples: sem o segredo do servidor, quem ler a tabela nao
 // consegue testar uma lista de e-mails para descobrir quais aparecem nela.
-function chaveDe(escopo: Escopo, valor: string): string {
+function chaveDe(escopo: Escopo | "confirmacao" | "redefinicao", valor: string): string {
   const segredo = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
   if (!segredo) throw new Error("NEXTAUTH_SECRET ausente");
   return createHmac("sha256", segredo).update(`login:${escopo}:${valor}`).digest("hex");
@@ -34,7 +38,7 @@ const erroDoPrisma = (erro: unknown, codigo: string) =>
   erro instanceof Prisma.PrismaClientKnownRequestError && erro.code === codigo;
 
 /** Soma um na contagem da chave e devolve o total da janela, tudo atomico. */
-async function contarNoBanco(chave: string): Promise<number> {
+async function contarNoBanco(chave: string, janelaMs: number): Promise<number> {
   const agora = new Date();
 
   // Apaga todos os vencidos, nao so o desta chave: registro de quem nunca mais
@@ -54,7 +58,7 @@ async function contarNoBanco(chave: string): Promise<number> {
     }
     try {
       await prisma.tentativaLogin.create({
-        data: { chave, falhas: 1, expiraEm: new Date(agora.getTime() + JANELA_MS) },
+        data: { chave, falhas: 1, expiraEm: new Date(agora.getTime() + janelaMs) },
       });
       return 1;
     } catch (erro) {
@@ -70,7 +74,7 @@ async function contarNoBanco(chave: string): Promise<number> {
 const MAX_CHAVES_RESERVA = 5000;
 const reserva = new Map<string, { falhas: number; expiraEm: number }>();
 
-function contarNaReserva(chave: string): number {
+function contarNaReserva(chave: string, janelaMs: number): number {
   const agora = Date.now();
   const atual = reserva.get(chave);
   if (atual && atual.expiraEm > agora) return (atual.falhas += 1);
@@ -80,7 +84,7 @@ function contarNaReserva(chave: string): number {
     const maisAntiga = reserva.keys().next().value;
     if (maisAntiga !== undefined) reserva.delete(maisAntiga);
   }
-  reserva.set(chave, { falhas: 1, expiraEm: agora + JANELA_MS });
+  reserva.set(chave, { falhas: 1, expiraEm: agora + janelaMs });
   return 1;
 }
 
@@ -95,12 +99,12 @@ function registrarFalhaDoBanco(erro: unknown): void {
   );
 }
 
-async function contar(chave: string): Promise<number> {
+async function contar(chave: string, janelaMs = JANELA_MS): Promise<number> {
   try {
-    return await contarNoBanco(chave);
+    return await contarNoBanco(chave, janelaMs);
   } catch (erro) {
     registrarFalhaDoBanco(erro);
-    return contarNaReserva(chave);
+    return contarNaReserva(chave, janelaMs);
   }
 }
 
@@ -168,4 +172,27 @@ export async function iniciarTentativa(
       }
     },
   };
+}
+
+/**
+ * Esquece as falhas de login daquele e-mail. So para quem acabou de provar que
+ * o e-mail e seu, ao redefinir a senha pelo link: sem isso, um terceiro que
+ * errasse a senha de proposito deixaria a pessoa de fora ate o fim da janela.
+ */
+export async function liberarLogin(email: string): Promise<void> {
+  const chave = chaveDe("email", email);
+  reserva.delete(chave);
+  try {
+    await prisma.tentativaLogin.deleteMany({ where: { chave } });
+  } catch (erro) {
+    registrarFalhaDoBanco(erro);
+  }
+}
+
+/** Conta um envio de e-mail e diz se ele ainda cabe no limite por hora. */
+export async function podeEnviar(
+  tipo: "confirmacao" | "redefinicao",
+  valor: string,
+): Promise<boolean> {
+  return (await contar(chaveDe(tipo, valor), JANELA_ENVIOS_MS)) <= MAX_ENVIOS;
 }
