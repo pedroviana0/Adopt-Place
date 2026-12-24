@@ -30,6 +30,7 @@ teal e âmbar.
 | 010 | [Correção de fuso horário nas datas de saúde](010-correcao-fuso-horario/spec.md) | Entregue (2026-10-14) | [ENTREGA](010-correcao-fuso-horario/ENTREGA.md) |
 | 011 | [Reforma visual do painel de gestão](011-reforma-visual-painel/spec.md) | Entregue (2026-10-17) | [ENTREGA](011-reforma-visual-painel/ENTREGA.md) · [BRIEF](011-reforma-visual-painel/GRILLING-BRIEF.md) |
 | 012 | [Segurança e ambientes](012-seguranca-e-ambientes/spec.md) | **Em andamento** | [ENTREGA](012-seguranca-e-ambientes/ENTREGA.md) |
+| 013 | [Contas e confiança](013-contas-e-confianca/spec.md) | **Em andamento** | [ENTREGA](013-contas-e-confianca/ENTREGA.md) |
 
 **Para retomar o projeto numa sessão de IA nova** — inclusive de outro sistema — use
 [`PROMPT-CONTINUIDADE.md`](PROMPT-CONTINUIDADE.md): traz um modelo reutilizável para qualquer spec
