@@ -112,8 +112,8 @@ cp .env.example .env
 | `NEXTAUTH_URL`      | Em desenvolvimento, `http://localhost:3000`; em produção, a origem pública do frontend |
 | `UPLOADTHING_TOKEN` | Token da aplicação no Uploadthing                                                      |
 
-> Use um banco próprio para desenvolvimento (no Neon, um branch como o `dev`). A `DATABASE_URL` do
-> `.env` local **não** é a de produção.
+> Use um banco próprio e vazio para desenvolvimento: um Postgres local ou um projeto separado no Neon.
+> Não use a produção nem uma cópia dela, porque o seed apaga todos os dados.
 
 3. Prepare o Prisma e aplique as migrations:
 

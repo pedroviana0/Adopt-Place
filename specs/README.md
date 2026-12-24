@@ -29,7 +29,7 @@ teal e âmbar.
 | 009 | [Lar temporário e reforma do status](009-lar-temporario-status/spec.md) | Entregue (2026-10-17) | [ENTREGA](009-lar-temporario-status/ENTREGA.md) · [BRIEF](009-lar-temporario-status/GRILLING-BRIEF.md) |
 | 010 | [Correção de fuso horário nas datas de saúde](010-correcao-fuso-horario/spec.md) | Entregue (2026-10-14) | [ENTREGA](010-correcao-fuso-horario/ENTREGA.md) |
 | 011 | [Reforma visual do painel de gestão](011-reforma-visual-painel/spec.md) | Entregue (2026-10-17) | [ENTREGA](011-reforma-visual-painel/ENTREGA.md) · [BRIEF](011-reforma-visual-painel/GRILLING-BRIEF.md) |
-| 012 | [Segurança e ambientes](012-seguranca-e-ambientes/spec.md) | **Em andamento** | [ENTREGA](012-seguranca-e-ambientes/ENTREGA.md) |
+| 012 | [Segurança e ambientes](012-seguranca-e-ambientes/spec.md) | Código entregue (2026-12-24); falta separar os ambientes | [ENTREGA](012-seguranca-e-ambientes/ENTREGA.md) |
 
 **Para retomar o projeto numa sessão de IA nova** — inclusive de outro sistema — use
 [`PROMPT-CONTINUIDADE.md`](PROMPT-CONTINUIDADE.md): traz um modelo reutilizável para qualquer spec

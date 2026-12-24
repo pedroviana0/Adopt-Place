@@ -28,6 +28,7 @@ Contas, pagamentos, segredos e qualquer ação em produção dependem do ok do P
 | `NEXTAUTH_SECRET` | `openssl rand -base64 32`, um diferente por ambiente |
 | `NEXTAUTH_URL` | URL pública do **frontend** daquele ambiente |
 | `UPLOADTHING_TOKEN` | token V7 completo do app do UploadThing daquele ambiente (a chave `sk_...` não serve) |
+| `LOGIN_IP_HEADER` | opcional. Sem ela, vale só o limite de login por e-mail. Antes de criar, prove qual cabeçalho traz o IP do visitante |
 
 **Frontend**, todas lidas no build (mudou, precisa de novo deploy):
 
