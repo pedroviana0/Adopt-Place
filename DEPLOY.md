@@ -152,9 +152,10 @@ Antes do merge do PR que troca `frontend/vercel.json` por `frontend/vercel.ts`:
    - no DevTools, aba Rede, a resposta da página inicial traz `X-Frame-Options: DENY`,
      `Content-Security-Policy`, `Strict-Transport-Security`, `Referrer-Policy` e
      `Permissions-Policy`;
-   - login com uma conta da demo. Se a tela for parar na URL oficial, volte à do preview:
-     `/api/auth/session` precisa mostrar o usuário, e uma tela que exige login precisa abrir;
+   - `/api/auth/session`, sem login, responde JSON (`{}`), e não uma página HTML;
    - no deploy, aba Functions (ou Resources), a região é `gru1`.
+   O preview usa o backend e o banco apontados em `BACKEND_ORIGIN`, já publicados: confira só
+   lendo, sem criar conta, fazer pedido nem enviar arquivo. O login se testa no ambiente local.
 4. Provar a trava: apagar `BACKEND_ORIGIN` só do escopo Preview e fazer Redeploy. O build tem de
    falhar citando a variável. Recriá-la em seguida e repetir o build.
 5. Se o passo 3 falhar, não faça o merge. A alternativa registrada na spec (C1) é a regra de rota do
