@@ -8,6 +8,5 @@ export default defineConfig({
     environment: 'node',
     setupFiles: ['__tests__/setup.ts'],
     include: ['__tests__/**/*.test.ts'],
-    passWithNoTests: true,
   },
 })
