@@ -129,6 +129,31 @@ describe.skipIf(!temBancoLocal)("scripts que escrevem no banco", () => {
     expect(await contagens()).toEqual(antes);
   }, 60_000);
 
+  it("com a marca, recusa se houver cadastro fora do dominio ficticio", async () => {
+    const visitante = "visitante@dominio-real.test";
+    await banco.usuario.create({
+      data: { email: visitante, senhaHash: "x", tipoPerfil: "ADMIN" },
+    });
+    const antes = await contagens();
+    const alvo = new URL(url);
+    const servidorEBanco = `${alvo.host}${alvo.pathname}`;
+
+    // Sem autorizacao, com um "sim" generico e com o endereco incompleto.
+    for (const SEED_APAGAR_CADASTROS of [undefined, "true", servidorEBanco]) {
+      const { codigo, texto } = await seed({ SEED_APAGAR_CADASTROS });
+      expect(codigo).toBe(1);
+      expect(texto).toContain("1 usuario(s)");
+      expect(texto).not.toContain(visitante);
+    }
+    expect(await contagens()).toEqual(antes);
+
+    const { codigo, texto } = await seed({
+      SEED_APAGAR_CADASTROS: `${servidorEBanco}?schema=${schema}`,
+    });
+    expect(codigo, texto).toBe(0);
+    expect(await banco.usuario.count({ where: { email: visitante } })).toBe(0);
+  }, 120_000);
+
   it("autorizado, cria a demo com a senha informada, menos no administrador", async () => {
     const { codigo, texto } = await seed();
     expect(codigo, texto).toBe(0);
