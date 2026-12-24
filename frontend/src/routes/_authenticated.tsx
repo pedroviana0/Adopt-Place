@@ -1,4 +1,12 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
+import { useEffect } from "react";
+import {
+  createFileRoute,
+  Outlet,
+  redirect,
+  useNavigate,
+  useRouterState,
+} from "@tanstack/react-router";
+import { devePedirAceite } from "@/lib/data/conta";
 import { ensureSessaoLoaded } from "@/lib/data/sessao";
 import { useSessao } from "@/lib/data/hooks";
 
@@ -18,7 +26,16 @@ function AuthPending() {
 // since protected leaves no longer render before the session exists.
 function AuthenticatedLayout() {
   const sessao = useSessao();
-  if (!sessao) return <AuthPending />;
+  const navigate = useNavigate();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  // Termos novos pedem aceite no próximo acesso (spec 013, RF-05). Fica aqui, e não
+  // no beforeLoad, porque ele não roda no navegador depois de recarregar a página.
+  const pedirAceite = sessao !== null && path !== "/aceite" && devePedirAceite(sessao);
+  useEffect(() => {
+    if (pedirAceite) navigate({ to: "/aceite", search: { next: path }, replace: true });
+  }, [pedirAceite, path, navigate]);
+
+  if (!sessao || pedirAceite) return <AuthPending />;
   return <Outlet />;
 }
 
