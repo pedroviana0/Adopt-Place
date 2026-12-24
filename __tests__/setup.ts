@@ -116,6 +116,7 @@ vi.mock("@/lib/prisma", () => ({
     },
     usuario: {
       findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
       update: vi.fn(),
       create: vi.fn(),
       findMany: vi.fn(),

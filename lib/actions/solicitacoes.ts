@@ -8,6 +8,7 @@ import {
   type ResponsibleContext,
 } from "@/lib/api/responsible-context";
 import { getServerSession } from "@/lib/auth";
+import { travaDaConta } from "@/lib/conta/travas";
 import { FOSTER_RESET_ON_ADOPTION } from "@/lib/lar-temporario";
 import { notificar } from "@/lib/notificacoes";
 import { prisma } from "@/lib/prisma";
@@ -57,6 +58,9 @@ export async function createAdoptionRequest(
   if (!session.user.adotanteId) {
     return { error: "Perfil de adotante não encontrado." };
   }
+
+  const trava = await travaDaConta(session.user.id);
+  if (trava) return trava;
 
   const adotanteId = session.user.adotanteId;
   const validatedAnimalId = parsed.data.animalId;

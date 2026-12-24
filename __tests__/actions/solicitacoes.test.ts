@@ -2,6 +2,7 @@ import { SituacaoLT, StatusAnimal, StatusSolicitacao, TipoPerfil } from "@prisma
 import type { Session } from "next-auth";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { mockContaEmDia } from "@/__tests__/apoio/conta";
 import { completeAdoption, createAdoptionRequest, decideAdoptionRequest } from "@/lib/actions/solicitacoes";
 import { getServerSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -137,6 +138,7 @@ function mockDecisionTransaction(tx: DecisionTransactionClient): void {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockContaEmDia();
   vi.mocked(prisma.usuario.findUnique).mockResolvedValue({
     ativo: true,
     tipoPerfil: TipoPerfil.ORGANIZACAO,

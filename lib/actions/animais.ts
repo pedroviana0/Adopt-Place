@@ -19,6 +19,7 @@ import {
   getResponsibleContext,
   ownsAnimal,
 } from "@/lib/api/responsible-context";
+import { travaDaConta } from "@/lib/conta/travas";
 import {
   FOSTER_RESET_ON_ADOPTION,
   resolveFosterState,
@@ -191,6 +192,8 @@ export async function updateAnimal(
   }
 
   if (isPublishTransition(animal.status, parsed.data.status)) {
+    const trava = await travaDaConta(contextResult.context.userId);
+    if (trava) return trava;
     const photos = await countAnimalPhotos(parsedId.data);
     if (photos < MIN_PHOTOS_TO_PUBLISH) {
       return {
@@ -254,6 +257,8 @@ export async function updateAnimalStatus(
   }
 
   if (isPublishTransition(animal.status, parsedStatus.data)) {
+    const trava = await travaDaConta(contextResult.context.userId);
+    if (trava) return trava;
     const photos = await countAnimalPhotos(parsedId.data);
     if (photos < MIN_PHOTOS_TO_PUBLISH) {
       return {

@@ -9,6 +9,7 @@ import {
   apiError,
   requireActiveAdopter,
 } from "@/lib/api/adopter-context";
+import { travaDaConta } from "@/lib/conta/travas";
 import { notificar } from "@/lib/notificacoes";
 import { prisma } from "@/lib/prisma";
 import {
@@ -50,6 +51,9 @@ export async function POST(request: Request) {
       parsed.error.flatten().fieldErrors,
     );
   }
+
+  const trava = await travaDaConta(current.userId);
+  if (trava) return apiError(403, trava.code, trava.error);
 
   const adopter = await prisma.adotante.findUnique({
     where: { id: current.adotanteId },

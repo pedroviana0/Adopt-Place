@@ -23,6 +23,7 @@ vi.mock("next-auth", () => ({
   AuthError: class extends Error {},
 }));
 
+import { mockContaEmDia } from "@/__tests__/apoio/conta";
 import { GET as authGet, POST as authPost } from "@/app/api/auth/[...nextauth]/route";
 import { DELETE as deleteAnimalRoute } from "@/app/api/animais/gerenciados/[id]/route";
 import { GET as listAnimals } from "@/app/api/animais/gerenciados/route";
@@ -100,6 +101,7 @@ const nadaFoiTocado = () => {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mockContaEmDia();
 });
 
 describe("getServerSession", () => {
