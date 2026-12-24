@@ -147,12 +147,17 @@ describe("GET /api/saude/documentos/[id]/arquivo: entrega", () => {
   });
 
   it.each(["text/html", "image/svg+xml", "application/octet-stream"])(
-    "nao entrega conteudo do tipo %s",
+    "tipo %s e baixado como binario, nunca aberto no site",
     async (mimeType) => {
       signIn();
       storedDocument({ mimeType });
-      await expectError(await open(), 502, "STORAGE_ERROR");
-      expect(fetchMock).not.toHaveBeenCalled();
+      fetchMock.mockResolvedValue(new Response("ok"));
+
+      const response = await open();
+      expect(response.status).toBe(200);
+      expect(response.headers.get("content-type")).toBe("application/octet-stream");
+      expect(response.headers.get("content-disposition")).toMatch(/^attachment; /);
+      expect(response.headers.get("x-content-type-options")).toBe("nosniff");
     },
   );
 
@@ -205,7 +210,56 @@ describe("GET /api/saude/documentos/[id]/arquivo: entrega", () => {
     await expectError(await open(), 502, "STORAGE_ERROR");
     fetchMock.mockResolvedValueOnce(new Response("nao existe", { status: 404 }));
     await expectError(await open(), 502, "STORAGE_ERROR");
-    fetchMock.mockRejectedValueOnce(new TypeError("fetch failed"));
+    fetchMock.mockRejectedValueOnce(new TypeError(`fetch failed: ${storageUrl}`));
     await expectError(await open(), 502, "STORAGE_ERROR");
+
+    expect(console.error).toHaveBeenCalledTimes(3);
+    const logged = vi.mocked(console.error).mock.calls.flat().map(String).join(" ");
+    expect(logged).not.toMatch(/ufs\.sh|utfs\.io|chave-do-arquivo/);
+  });
+
+  // Como o fetch real: fica pendente ate o sinal abortar.
+  const waitForAbort = (_url: URL, init: RequestInit) =>
+    new Promise<Response>((_resolve, reject) => {
+      init.signal?.addEventListener("abort", () => reject(init.signal?.reason));
+    });
+
+  it("desiste em 15 segundos quando o armazenamento nao comeca a responder", async () => {
+    vi.useFakeTimers();
+    try {
+      signIn();
+      storedDocument();
+      fetchMock.mockImplementation(waitForAbort);
+      let settled = false;
+      const pending = open().finally(() => {
+        settled = true;
+      });
+
+      await vi.advanceTimersByTimeAsync(14_000);
+      expect(settled).toBe(false);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(settled).toBe(true);
+      await expectError(await pending, 502, "STORAGE_ERROR");
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("cancela a busca quando quem pediu fecha a pagina", async () => {
+    signIn();
+    storedDocument();
+    fetchMock.mockImplementation(waitForAbort);
+    const page = new AbortController();
+    const pending = GET(
+      new Request(`http://localhost/api/saude/documentos/${documentId}/arquivo`, {
+        signal: page.signal,
+      }),
+      { params: Promise.resolve({ id: documentId }) },
+    );
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalled());
+
+    page.abort();
+    await pending;
+    expect(fetchMock.mock.calls[0]?.[1].signal.aborted).toBe(true);
   });
 });

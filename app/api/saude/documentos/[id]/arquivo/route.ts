@@ -13,6 +13,10 @@ type RouteContext = { params: Promise<{ id: string }> };
 
 const PRIVATE_CACHE = "private, no-store";
 
+// Teto da transferencia inteira. O prazo de 15 s do armazenamento so cobre o
+// comeco da resposta.
+export const maxDuration = 60;
+
 function withoutCache(response: NextResponse): NextResponse {
   response.headers.set("Cache-Control", PRIVATE_CACHE);
   return response;
@@ -23,7 +27,7 @@ const fileError = (status: number, code: string, message: string) =>
 
 // O nome vem de quem enviou o arquivo. `filename` leva so ASCII sem aspas nem
 // barra; `filename*` (RFC 5987) leva o nome completo codificado.
-function inlineDisposition(fileName: string): string {
+function contentDisposition(type: "inline" | "attachment", fileName: string): string {
   const ascii = fileName
     .normalize("NFD")
     .replace(/[\u0300-\u036f]/g, "")
@@ -32,7 +36,7 @@ function inlineDisposition(fileName: string): string {
     /['()*]/g,
     (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`,
   );
-  return `inline; filename="${ascii}"; filename*=UTF-8''${encoded}`;
+  return `${type}; filename="${ascii}"; filename*=UTF-8''${encoded}`;
 }
 
 // Contrato 1 da spec 012: entrega o arquivo do documento so ao responsavel pelo
@@ -52,18 +56,19 @@ export async function GET(request: Request, context: RouteContext) {
   }
 
   try {
-    // O navegador abre isto na origem do site: tipo que executa script (HTML,
-    // SVG) nao pode sair daqui, nem que esteja gravado assim.
-    if (!healthDocumentMimeSchema.safeParse(document.mimeType).success) {
-      throw new StorageError("Tipo de arquivo nao permitido");
-    }
+    // O navegador abre isto na origem do site: so tipo da lista abre na tela.
+    // Qualquer outro (HTML, SVG, registro antigo) e so baixado, como binario.
+    const opensInline = healthDocumentMimeSchema.safeParse(document.mimeType).success;
     const body = await openStoredFile(document.urlArquivo, request.signal);
 
     // Sem Content-Length: o corpo segue em partes, conforme chega.
     return new Response(body, {
       headers: {
-        "Content-Type": document.mimeType,
-        "Content-Disposition": inlineDisposition(document.nomeArquivo),
+        "Content-Type": opensInline ? document.mimeType : "application/octet-stream",
+        "Content-Disposition": contentDisposition(
+          opensInline ? "inline" : "attachment",
+          document.nomeArquivo,
+        ),
         "Cache-Control": PRIVATE_CACHE,
         "X-Content-Type-Options": "nosniff",
       },
