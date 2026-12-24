@@ -6,7 +6,9 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { TrocarSenha } from "@/components/app/conta/TrocarSenha";
 import { useSessao } from "@/lib/data/hooks";
+import { revalidarSessao } from "@/lib/data/sessao";
 import { fetchPerfil, atualizarPerfil, type ApiError, type PerfilDTO } from "@/lib/data/usuarios";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -73,9 +75,19 @@ function Page() {
   if (perfil.isError || !perfil.data) {
     return <p className="text-muted-foreground">Não foi possível carregar o perfil.</p>;
   }
-  if (perfil.data.tipoPerfil === "ORGANIZACAO") return <OrgProfile perfil={perfil.data} />;
-  if (perfil.data.tipoPerfil === "ACOLHEDOR") return <AcoProfile perfil={perfil.data} />;
-  return null;
+  if (perfil.data.tipoPerfil !== "ORGANIZACAO" && perfil.data.tipoPerfil !== "ACOLHEDOR") {
+    return null;
+  }
+  return (
+    <>
+      {perfil.data.tipoPerfil === "ORGANIZACAO" ? (
+        <OrgProfile perfil={perfil.data} />
+      ) : (
+        <AcoProfile perfil={perfil.data} />
+      )}
+      <TrocarSenha />
+    </>
+  );
 }
 
 function Field({
@@ -179,6 +191,8 @@ function OrgProfile({ perfil }: { perfil: PerfilDTO }) {
       await atualizarPerfil(patch);
       await queryClient.invalidateQueries({ queryKey: ["perfil"] });
       toast.success("Perfil atualizado");
+      // Trocar o e-mail pede nova confirmação: a faixa precisa saber.
+      void revalidarSessao();
       form.reset(values);
     } catch (e) {
       for (const [field, messages] of Object.entries((e as ApiError).fieldErrors ?? {})) {
@@ -206,7 +220,7 @@ function OrgProfile({ perfil }: { perfil: PerfilDTO }) {
             <Input id="razaoSocial" maxLength={160} {...form.register("razaoSocial")} />
           </Field>
           <Field id="cnpj" label="CNPJ (identificador da conta)">
-            <Input id="cnpj" value={perfil.cnpj ?? ""} readOnly disabled />
+            <Input id="cnpj" value={perfil.cnpj ?? "Não informado"} readOnly disabled />
           </Field>
           <Field
             id="responsavelNome"
@@ -295,6 +309,8 @@ function AcoProfile({ perfil }: { perfil: PerfilDTO }) {
       await atualizarPerfil(patch);
       await queryClient.invalidateQueries({ queryKey: ["perfil"] });
       toast.success("Perfil atualizado");
+      // Trocar o e-mail pede nova confirmação: a faixa precisa saber.
+      void revalidarSessao();
       form.reset(values);
     } catch (e) {
       for (const [field, messages] of Object.entries((e as ApiError).fieldErrors ?? {})) {
