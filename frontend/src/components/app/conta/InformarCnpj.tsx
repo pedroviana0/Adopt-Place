@@ -51,7 +51,13 @@ export function InformarCnpj() {
       // Com o CNPJ gravado, a tela de perfil deixa de mostrar esta seção.
       await queryClient.invalidateQueries({ queryKey: ["perfil"] });
     } catch (e) {
-      f.setError("cnpj", { type: "server", message: erroDoCnpj(e) });
+      const message = erroDoCnpj(e);
+      f.setError("cnpj", { type: "server", message });
+      toast.error(message);
+      // Se o CNPJ já tinha sido gravado em outra aba, a tela passa a mostrá-lo.
+      if (codigoDoErro(e) === "VALIDATION_ERROR") {
+        void queryClient.invalidateQueries({ queryKey: ["perfil"] });
+      }
     } finally {
       setSalvando(false);
       setParaConfirmar(null);
