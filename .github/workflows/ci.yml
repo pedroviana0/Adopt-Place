@@ -136,3 +136,23 @@ jobs:
             echo "::error file=frontend/src/routeTree.gen.ts::O build regenerou este arquivo. Se ha rota nova, versione-o; se nao ha, reverta."
             exit 1
           fi
+
+      # O build acima prova que BACKEND_ORIGIN nao e exigida fora da Vercel. Estes
+      # imitam a Vercel: sem a variavel falha; com ela, /api vai para o backend.
+      - name: Build como na Vercel, sem BACKEND_ORIGIN
+        env:
+          VERCEL: "1"
+        run: |
+          if node scripts/build-frontend.mjs > "$RUNNER_TEMP/build.log" 2>&1; then
+            echo "::error::O build da Vercel passou sem BACKEND_ORIGIN."
+            exit 1
+          fi
+          grep "BACKEND_ORIGIN ausente ou invalida" "$RUNNER_TEMP/build.log"
+
+      - name: Build como na Vercel, com BACKEND_ORIGIN
+        env:
+          VERCEL: "1"
+          BACKEND_ORIGIN: https://api.exemplo.com
+        run: |
+          node scripts/build-frontend.mjs
+          node scripts/conferir-rotas-vercel.mjs
