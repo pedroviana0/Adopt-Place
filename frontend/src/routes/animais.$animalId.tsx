@@ -19,7 +19,7 @@ export const Route = createFileRoute("/animais/$animalId")({
   head: () => ({
     meta: [
       { title: "Animal — AdoptPlace" },
-      { name: "description", content: "Conheça este animal disponível para adoção no AdoptPlace." },
+      { name: "description", content: "Conheça a história deste animal no AdoptPlace." },
       { property: "og:title", content: "Animal — AdoptPlace" },
       { property: "og:type", content: "article" },
       { name: "twitter:card", content: "summary_large_image" },
