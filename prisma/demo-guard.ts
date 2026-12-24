@@ -1,5 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 
+import { descreverBanco } from "./endereco-do-banco";
+
 /*
  * Trava dos scripts que apagam ou criam dado ficticio (spec 012, contratos 5 e
  * 6). Sao duas chaves independentes: a variavel de quem executa e a marca
@@ -28,7 +30,22 @@ export function lerAutorizacaoDoSeed(env: NodeJS.ProcessEnv): string {
   return senha;
 }
 
-export async function exigirBancoDemo(prisma: PrismaClient): Promise<void> {
+const contarReais = (prisma: PrismaClient) =>
+  prisma.usuario.count({
+    where: { NOT: { email: { endsWith: DOMINIO_DEMO, mode: "insensitive" } } },
+  });
+
+/**
+ * A marca diz o que o banco era quando foi marcado; a contagem diz o que ele e
+ * agora. Cadastro feito por visitante da demo so e apagado se quem executa
+ * escrever, em SEED_APAGAR_CADASTROS, de qual banco esta falando. Vai servidor e
+ * banco, porque o nome do banco sozinho costuma se repetir entre servidores.
+ */
+export async function exigirBancoDemo(
+  prisma: PrismaClient,
+  env: Partial<NodeJS.ProcessEnv> = process.env,
+): Promise<void> {
+  const banco = descreverBanco(env.DATABASE_URL);
   const ambiente = await prisma.configuracaoAmbiente.findUnique({
     where: { id: ID_AMBIENTE },
     select: { demo: true },
@@ -38,13 +55,17 @@ export async function exigirBancoDemo(prisma: PrismaClient): Promise<void> {
       "Seed recusado: este banco nao esta marcado como demonstracao. Se for mesmo o banco da demo, rode npm run demo:marcar.",
     );
   }
+  const reais = await contarReais(prisma);
+  if (reais > 0 && env.SEED_APAGAR_CADASTROS !== banco) {
+    throw new SeedRecusadoError(
+      `Seed recusado: ha ${reais} usuario(s) com e-mail fora de ${DOMINIO_DEMO} em ${banco}. Se forem so cadastros de visitantes da demo e puderem ser APAGADOS, defina SEED_APAGAR_CADASTROS com esse mesmo endereco.`,
+    );
+  }
 }
 
 /** Marca o banco como demo. Recusa se houver usuario que nao seja ficticio. */
 export async function marcarBancoDemo(prisma: PrismaClient): Promise<void> {
-  const reais = await prisma.usuario.count({
-    where: { NOT: { email: { endsWith: DOMINIO_DEMO, mode: "insensitive" } } },
-  });
+  const reais = await contarReais(prisma);
   if (reais > 0) {
     throw new Error(
       `Marca recusada: ha ${reais} usuario(s) com e-mail fora de ${DOMINIO_DEMO}. Este banco pode ter dados reais.`,

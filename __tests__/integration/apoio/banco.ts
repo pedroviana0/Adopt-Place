@@ -1,5 +1,7 @@
 import { spawn } from "node:child_process";
 
+import { descreverBanco } from "../../../prisma/endereco-do-banco";
+
 /*
  * Apoio dos testes que ESCREVEM num Postgres de verdade. So rodam em banco
  * desta maquina: o .env de quem desenvolve pode apontar para outro lugar. No CI
@@ -14,8 +16,10 @@ try {
 
 const HOSTS_LOCAIS = ["localhost", "127.0.0.1", "[::1]"];
 
-function ehLocal(url: string | undefined): boolean {
+export function ehLocal(url: string | undefined): boolean {
   try {
+    // Recusa `?host=`, que levaria a conexao para outro servidor.
+    descreverBanco(url);
     return HOSTS_LOCAIS.includes(new URL(url ?? "").hostname);
   } catch {
     return false;
