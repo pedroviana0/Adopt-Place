@@ -24,7 +24,7 @@ jobs:
     timeout-minutes: 20
     services:
       postgres:
-        image: postgres:17-alpine
+        image: postgres:16
         env:
           POSTGRES_DB: adoptplace_ci
           # Banco descartavel, acessivel so de dentro do runner: sem senha.
