@@ -4,7 +4,7 @@
 |---|---|
 | **Período** | 2026-12-24 → |
 | **Branch** | `012-seguranca-e-ambientes` e uma branch por PR de `tasks.md` |
-| **PRs** | #149, #150, #151, #152, #153, #154, #155, #156, #157, #158 |
+| **PRs** | #149, #150, #151, #152, #153, #154, #155, #156, #158 |
 | **Status** | CÓDIGO ENTREGUE. Falta criar o ambiente de produção separado (seção 4) |
 | **Spec** | [`spec.md`](spec.md) |
 
@@ -30,7 +30,6 @@
 | #152 | `2bca201` | Limite de login no banco, trava do seed e os scripts `demo:marcar`, `dados:referencia` e `admin:criar` |
 | #151 | `52da471` | `BACKEND_ORIGIN`, comandos `backup:*`, `DEPLOY.md` e `README.md` revisados |
 | #155 | `24399eb` | `getServerSession` lê o estado e o perfil da conta no banco, a cada chamada |
-| #157 | ver histórico | Falha ao ler a sessão com nova tentativa; página logada sem sessão vai ao login; capacidade da ONG opcional |
 | #156 | `133c178` | Seed confere de novo os usuários antes de apagar; endereço do banco com parâmetros restritos |
 
 **Migration:** `20261224120000_ambiente_e_limite_de_login`, aplicada na produção em 2026-12-24, antes
@@ -63,6 +62,7 @@ C1 a C5 da `spec.md`, e mais:
 - **Cópia diária.** Há o modelo em `docs/operacao/backup-diario.modelo.yml`. Ligá-la depende de decidir
   onde a cópia fica.
 - **Limite por IP.** Ligar só depois de provar, no ambiente publicado, qual cabeçalho traz o IP do visitante.
+- **Consertos de tela no PR #157**, aberto ao escrever: leitura da sessão, ida ao login e capacidade da ONG.
 - **Provas que faltam:** documento aberto com conta de ONG no site publicado, arquivo perto de 10 MB,
   iPhone e envio real de HEIC.
 
