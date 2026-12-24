@@ -18,10 +18,11 @@ Fonte comum de `backend` e `frontend`. Erros no formato atual: `{ "error": { "co
 - Campos novos nos três: `aceitaTermos`, `cientePrivacidade`, `maiorDeIdade` (só `true` passa), `versaoTermos`, `versaoPrivacidade`.
 - Organização: `semCnpj` (padrão `false`). `false`: `cnpj` obrigatório, `responsavelCpf` recusado. `true`: `responsavelCpf` e `instagram` obrigatórios, `cnpj` recusado.
 - CPF de responsável repetido: 409 `CPF_ALREADY_EXISTS`, campo `responsavelCpf`. Conta e aceites na mesma transação.
+- Versão diferente da atual: 409 `TERMS_OUTDATED`, igual a A2. Nada é gravado.
 - Resposta 201 sem mudança. O e-mail de confirmação sai depois da resposta.
 
 ### A4. `GET /api/session`
-`user` ganha `emailConfirmado: boolean` e `aceitePendente: boolean`.
+`user` ganha `emailConfirmado: boolean` e `aceitePendente: boolean`. Para administrador, `aceitePendente` é sempre `false`.
 
 ### A5. Conta
 | Rota | Entrada | Resposta |
@@ -30,11 +31,20 @@ Fonte comum de `backend` e `frontend`. Erros no formato atual: `{ "error": { "co
 | `POST /api/conta/reenviar-confirmacao` | logado | 202; acima de 3 por hora: 429 `TOO_MANY_REQUESTS`; já confirmado: 409 `ALREADY_CONFIRMED` |
 | `POST /api/conta/esqueci-senha` | `{ email }` | **sempre** 202 com o mesmo corpo, também acima do limite. O trabalho roda depois da resposta |
 | `POST /api/conta/redefinir-senha` | `{ token, password }` | 200; 400 `TOKEN_INVALID`. Confirma também o e-mail |
-| `POST /api/conta/trocar-senha` | `{ senhaAtual, novaSenha }`, logado | 200; 400 `WRONG_PASSWORD`. Mesmo limite de tentativas do login. A pessoa entra de novo |
+| `POST /api/conta/trocar-senha` | `{ senhaAtual, novaSenha }`, logado | 200; 400 `WRONG_PASSWORD`. Mesmo limite de tentativas do login: 429 `TOO_MANY_REQUESTS`. A pessoa entra de novo |
 
 - Prazos: confirmação 24 horas, senha 1 hora. Token novo invalida os anteriores do mesmo tipo.
 - Links: `/confirmar-email#token=…` e `/redefinir-senha#token=…`. O token vai depois do `#`, que não chega a log nem a `Referer`.
 - A base do link vem de variável (`APP_URL`), nunca do cabeçalho `Host`.
+- Administrador troca a senha por `/esqueci-senha`; não ganha tela de perfil nesta fatia.
+
+### A5b. `GET` e `PATCH /api/perfil`
+- **E-mail diferente do atual** (três perfis): exige `senhaAtual`; ausente ou errada, 400 `WRONG_PASSWORD`, com o limite de A5.
+  A troca zera `emailConfirmadoEm`, invalida os tokens abertos e envia a confirmação ao endereço novo. O endereço antigo recebe
+  um aviso da troca, sem o endereço novo. E-mail igual ao atual não pede senha.
+- **Organização, leitura**: `cnpj` pode ser `null`; entram `responsavelCpf` e `instagram`. O CPF só aparece aqui, para a própria conta.
+- **Organização, edição**: `instagram` é editável. `cnpj` pode ser informado uma vez, quando for `null`; repetido, 409
+  `CNPJ_ALREADY_EXISTS`; já preenchido, é recusado. `responsavelCpf` não se edita. Incluir o CNPJ mantém o CPF gravado.
 
 ### A6. Travas
 Publicar animal (transição para `DISPONIVEL`) e `POST /api/solicitacoes`: 403 `EMAIL_NOT_CONFIRMED` ou 403 `TERMS_PENDING`. Vale na rota e na action.
