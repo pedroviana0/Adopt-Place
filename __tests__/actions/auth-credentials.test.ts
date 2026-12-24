@@ -134,6 +134,28 @@ describe("credentials authorization", () => {
     ).resolves.toMatchObject({ id: "user-1" });
   });
 
+  it("conta tambem o IP que vem no cabecalho configurado", async () => {
+    findUser.mockResolvedValue(null);
+    vi.mocked(prisma.tentativaLogin.deleteMany).mockResolvedValue({ count: 0 });
+    vi.mocked(prisma.tentativaLogin.update).mockResolvedValue({ falhas: 1 } as never);
+    const chaves = async (email: string, ip?: string) => {
+      vi.mocked(prisma.tentativaLogin.update).mockClear();
+      await authorizeCredentials(
+        { email, password: "x" },
+        { headers: new Headers(ip ? { "x-ip-de-teste": ip } : {}) },
+      );
+      return vi.mocked(prisma.tentativaLogin.update).mock.calls.map(([args]) => args.where.chave);
+    };
+
+    vi.stubEnv("LOGIN_IP_HEADER", "x-ip-de-teste");
+    const [ipDaPrimeira, emailDaPrimeira] = await chaves("a@example.com", "203.0.113.9");
+    const [ipDaSegunda, emailDaSegunda] = await chaves("b@example.com", "203.0.113.9");
+    expect(ipDaSegunda).toBe(ipDaPrimeira);
+    expect(emailDaSegunda).not.toBe(emailDaPrimeira);
+    expect((await chaves("a@example.com", "203.0.113.10"))[0]).not.toBe(ipDaPrimeira);
+    expect(await chaves("a@example.com")).toEqual([emailDaPrimeira]);
+  });
+
   it("blocks an inactive account after the correct password", async () => {
     findUser.mockResolvedValue({
       ...activeOrganization,
