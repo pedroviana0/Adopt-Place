@@ -1,0 +1,111 @@
+import { useState } from "react";
+import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
+import { useForm } from "react-hook-form";
+import { zodResolver } from "@hookform/resolvers/zod";
+import { ScrollText } from "lucide-react";
+import { z } from "zod";
+import { Button } from "@/components/ui/button";
+import { AsyncState } from "@/components/app/AsyncState";
+import { MarcacoesLegais } from "@/components/app/conta/MarcacoesLegais";
+import { MensagemConta } from "@/components/app/conta/MensagemConta";
+import { PaginaConta } from "@/components/app/conta/PaginaConta";
+import { caminhoInterno } from "@/lib/caminho-interno";
+import { adiarAceite, codigoDoErro, registrarAceite, versoesLegaisQuery } from "@/lib/data/conta";
+import { useSessao } from "@/lib/data/hooks";
+import { revalidarSessao } from "@/lib/data/sessao";
+import { ACEITES_VAZIOS, aceitesSchema, type AceitesInput } from "@/lib/schemas/cadastro";
+
+export const Route = createFileRoute("/_authenticated/aceite")({
+  validateSearch: z.object({ next: z.string().optional() }),
+  head: () => ({
+    meta: [
+      { title: "Aceite dos termos — AdoptPlace" },
+      { name: "description", content: "Leia e aceite os textos atuais do AdoptPlace." },
+    ],
+  }),
+  component: Page,
+});
+
+function Page() {
+  const sessao = useSessao();
+  const navigate = useNavigate();
+  const destino = caminhoInterno(Route.useSearch().next);
+  const versoes = useQuery(versoesLegaisQuery);
+  const [erro, setErro] = useState<string | null>(null);
+  const f = useForm<AceitesInput>({
+    resolver: zodResolver(aceitesSchema),
+    defaultValues: ACEITES_VAZIOS,
+  });
+
+  if (!sessao) return null;
+  const seguir = () => {
+    adiarAceite(sessao.usuarioId);
+    navigate({ to: destino, replace: true });
+  };
+
+  if (!sessao.aceitePendente) {
+    return (
+      <PaginaConta
+        icon={ScrollText}
+        title="Seu aceite está em dia"
+        description="Você já aceitou a versão atual dos textos."
+      >
+        <Button type="button" className="min-h-11 w-full" onClick={seguir}>
+          Continuar
+        </Button>
+      </PaginaConta>
+    );
+  }
+
+  const onSubmit = f.handleSubmit(async () => {
+    if (!versoes.data) return;
+    setErro(null);
+    try {
+      await registrarAceite(versoes.data);
+    } catch (e) {
+      if (codigoDoErro(e) === "TERMS_OUTDATED") {
+        // O aceite vale para o texto que estava na tela: com texto novo, marca de novo.
+        f.reset(ACEITES_VAZIOS);
+        await versoes.refetch();
+        setErro("Os textos mudaram agora há pouco. Leia a versão nova e marque de novo.");
+      } else {
+        setErro("Não foi possível registrar o aceite agora. Tente de novo.");
+      }
+      return;
+    }
+    await revalidarSessao();
+    seguir();
+  });
+
+  return (
+    <PaginaConta
+      icon={ScrollText}
+      title="Leia e aceite os termos"
+      description="Falta o seu aceite da versão atual. Sem ele você continua navegando, mas não anuncia animal nem pede adoção."
+    >
+      <AsyncState
+        isLoading={versoes.isPending}
+        isError={versoes.isError}
+        error={new Error("Não foi possível carregar a versão atual dos textos.")}
+        onRetry={() => void versoes.refetch()}
+        className=""
+      >
+        <form noValidate onSubmit={onSubmit} className="space-y-4">
+          <MarcacoesLegais
+            valores={f.watch()}
+            erros={f.formState.errors}
+            onMudar={(campo, valor) => f.setValue(campo, valor, { shouldValidate: true })}
+          />
+          {erro && <MensagemConta tipo="erro">{erro}</MensagemConta>}
+          <Button type="submit" className="min-h-11 w-full" disabled={f.formState.isSubmitting}>
+            {f.formState.isSubmitting ? "Registrando…" : "Aceitar e continuar"}
+          </Button>
+        </form>
+      </AsyncState>
+      <Button type="button" variant="ghost" className="min-h-11 w-full" onClick={seguir}>
+        Agora não
+      </Button>
+    </PaginaConta>
+  );
+}
