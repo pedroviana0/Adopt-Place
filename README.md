@@ -130,7 +130,8 @@ PERMITIR_SEED_DEMO=true SEED_DEMO_PASSWORD='<escolha uma, com 12 caracteres ou m
 ```
 
 No PowerShell, defina antes as variáveis com `$env:PERMITIR_SEED_DEMO = "true"` e
-`$env:SEED_DEMO_PASSWORD = "..."`. O `.env` também serve, porque não é versionado.
+`$env:SEED_DEMO_PASSWORD = "..."`. As duas ficam só no terminal: não grave `PERMITIR_SEED_DEMO` em
+arquivo nenhum, nem no `.env`, porque ela autoriza apagar todos os dados do banco.
 
 Para um banco sem dados fictícios, só com espécies, raças e municípios, use
 `npm run dados:referencia`. Para criar um administrador, `npm run admin:criar`.

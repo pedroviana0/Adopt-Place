@@ -17,13 +17,17 @@ concurrency:
 
 jobs:
   copiar:
+    # Trava: copiado por engano para o repositorio publico, nao roda.
+    if: github.repository != 'pedroviana0/Adopt-Place'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     services:
       # Banco vazio e descartavel, so para provar que a copia do dia restaura.
       # Mesma versao principal da producao: mude aqui quando ela mudar la.
       ensaio:
-        image: postgres:16
+        # Fixada por digest, como as actions. Para atualizar, copie o digest da tag
+        # `16` em hub.docker.com/_/postgres.
+        image: postgres:16@sha256:8c56a5f8982cf54400049fdfa1887ac6c3894f9a3c2e1c96646a69a7b9751084
         env:
           POSTGRES_DB: ensaio
           POSTGRES_HOST_AUTH_METHOD: trust

@@ -21,9 +21,10 @@ A cifra é AES-256-GCM: com a chave errada, ou se o arquivo tiver sido alterado,
 
 | Comando | O que faz | Variáveis |
 |---|---|---|
+| `npm run backup:host` | Mostra host e nome do banco para onde o terminal aponta, sem conectar | `DATABASE_URL`, `RESTORE_DATABASE_URL` |
 | `npm run backup:criar -- [pasta]` | Copia, cifra e relê o arquivo gravado. Só lê o banco. `--sem-arquivos` dispensa a lista do UploadThing | `DATABASE_URL`, `BACKUP_ENCRYPTION_KEY`, `UPLOADTHING_TOKEN` |
 | `npm run backup:restaurar -- <arquivo>` | Restaura **só em banco vazio** e compara total e conteúdo de cada tabela antes de confirmar | `RESTORE_DATABASE_URL`, `BACKUP_ENCRYPTION_KEY` |
-| `npm run backup:conferir -- <arquivo>` | Mostra os totais da cópia. Com `RESTORE_DATABASE_URL`, compara com aquele banco. `--lista <destino.json>` grava a lista de arquivos **sem cifra** | `BACKUP_ENCRYPTION_KEY` |
+| `npm run backup:conferir -- <arquivo>` | Mostra os totais da cópia. Com `RESTORE_DATABASE_URL`, compara com aquele banco e falha se total ou conteúdo de alguma tabela diferir. `--lista <destino.json>` grava a lista de arquivos **sem cifra** | `BACKUP_ENCRYPTION_KEY` |
 
 - As variáveis precisam estar definidas no terminal: estes scripts ignoram o `.env`, para ninguém copiar
   ou restaurar o banco errado sem perceber. Antes de começar, mostram o host e o nome do banco.
@@ -31,6 +32,9 @@ A cifra é AES-256-GCM: com a chave errada, ou se o arquivo tiver sido alterado,
 - Se o destino não tem tabelas, a restauração aplica as migrations antes de inserir. Se tem tabelas
   vazias, exige as mesmas migrations e colunas da cópia. Se tem qualquer linha, recusa.
 - É tudo ou nada: erro ou diferença no meio desfaz as linhas inseridas.
+- Limites do formato, que o esquema atual não usa: num campo JSON, o valor `null` do próprio JSON volta
+  como campo vazio; e o contador das sequências (numeração automática) é restaurado, mas não entra na
+  comparação.
 - A cópia inteira passa pela memória. Serve para o tamanho atual; perto de centenas de MB de dados,
   trocar por `pg_dump`.
 
@@ -71,6 +75,14 @@ O prazo não alcança o que alguém baixar. Quem baixar uma cópia apaga o arqui
 
 Se as cópias diárias pararem, as antigas continuam vencendo: 30 dias depois não resta nenhuma. Trate
 execução vermelha no mesmo dia.
+
+## Quem tem acesso
+
+Quem pode alterar o workflow do repositório privado, ou qualquer branch dele, consegue fazer o
+workflow entregar a chave, o acesso de leitura ao banco e o token do UploadThing. Quem só lê o
+repositório já consegue baixar as cópias cifradas. Por isso: só os sócios, com verificação em duas
+etapas, e nenhum aplicativo ou colaborador extra. Ao tirar alguém, troque a chave, a senha do papel
+de leitura e o token.
 
 ## Ativar o workflow diário
 

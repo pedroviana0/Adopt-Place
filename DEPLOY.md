@@ -55,7 +55,8 @@ caracteres ou mais), `PERMITIR_SEED_DEMO`, `RESTORE_DATABASE_URL` e `BACKUP_ENCR
 
 ## Scripts do banco
 
-Rodam na raiz, contra a `DATABASE_URL` da sessão.
+Rodam na raiz, contra a `DATABASE_URL` do terminal. **Se ela não estiver definida ali, o Prisma usa a
+do `.env` sem avisar**: defina e confira o host antes de cada comando desta tabela.
 
 | Comando | Produção | Demo | O que faz |
 |---|---|---|---|
@@ -71,7 +72,7 @@ Não edite o `.env` para isso. Numa janela nova do PowerShell, na raiz do reposi
 
 ```powershell
 $env:DATABASE_URL = Read-Host "Cole a conexao"
-node -e "const u=new URL(process.env.DATABASE_URL); console.log(u.host+u.pathname)"
+npm run backup:host
 ```
 
 **Confira o host antes de seguir.** `Read-Host` evita que a conexão fique no histórico do terminal.
@@ -79,7 +80,8 @@ Ao terminar, feche a janela.
 
 ## Criar a produção
 
-1. **Banco.** Criar um projeto novo no Neon, em `sa-east-1`, com Postgres 16 (a versão do CI). Não copie nem ramifique o da demo.
+1. **Banco.** Criar um projeto novo no Neon, em `sa-east-1`. No campo da versão, **escolher Postgres
+   16**: o Neon pode sugerir outra, e o CI testa na 16. Não copie nem ramifique o da demo.
 2. **Tabelas e referência.** Com o terminal apontado para ele e o host conferido:
 
    ```powershell
@@ -116,8 +118,9 @@ O seed desloga todo mundo e troca os ids dos animais. Se a senha mudou, atualize
 ## Publicar uma mudança
 
 1. PR com o CI verde.
-2. **Migration antes do merge.** Se o PR traz migration, aplique com `migrate deploy` na demo,
-   confira, e depois na produção. Só então faça o merge. Na ordem inversa, o site sobe lendo coluna
+2. **Migration antes do merge.** Se o PR traz migration, aplique na demo com
+   `npx prisma migrate deploy`, confira, e depois na produção, cada uma numa janela apontada para o
+   seu banco e com o host conferido. Só então faça o merge. Na ordem inversa, o site sobe lendo coluna
    que ainda não existe.
 3. Se a migration altera ou apaga algo que já existe, faça antes uma cópia manual da produção
    (`npm run backup:criar`) e ensaie a migration nessa cópia restaurada.
@@ -167,11 +170,13 @@ Antes do merge do PR que troca `frontend/vercel.json` por `frontend/vercel.ts`:
 
 ## Plano de volta
 
-**O site quebrou depois de um merge.** Na Vercel, no projeto afetado: Deployments → o último que
-funcionava → Instant Rollback. Vale para backend e frontend, e cada deploy carrega o próprio
+**O site quebrou depois de um merge.** Na Vercel, no projeto afetado: Deployments → o deploy
+anterior → Instant Rollback. **No plano Hobby só dá para voltar ao deploy de produção imediatamente
+anterior** ([documentação](https://vercel.com/docs/instant-rollback)); se o defeito entrou antes dele,
+o caminho é reverter o PR no GitHub e esperar o novo deploy. Vale para backend e frontend, e cada deploy carrega o próprio
 encaminhamento de `/api`, então voltar o frontend também desfaz a troca por `vercel.ts`. Depois,
 reverta o PR no GitHub: enquanto a volta estiver ativa, novos merges não vão ao ar sozinhos. Com o
-revert publicado, promova-o.
+revert publicado, promova-o: isso religa a publicação automática.
 
 **Variável errada.** Corrija e faça Redeploy: o deploy no ar continua com o valor antigo.
 
@@ -201,8 +206,19 @@ até o fim.
 
    Ele mostra o host de destino, cria as tabelas, insere, compara total e conteúdo de cada tabela e
    só então confirma.
-5. Voltar à `main` e aplicar no banco restaurado as migrations posteriores à cópia, com
-   `npx prisma migrate deploy`.
+5. Voltar à `main` e aplicar no banco restaurado as migrations posteriores à cópia, na mesma janela:
+
+   ```powershell
+   git checkout main
+   git pull
+   npm ci
+   $env:DATABASE_URL = $env:RESTORE_DATABASE_URL
+   npm run backup:host
+   npx prisma migrate deploy
+   ```
+
+   `backup:host` tem de mostrar o **mesmo** banco nas duas linhas antes do último comando. O
+   `migrate deploy` só olha para `DATABASE_URL`; sem ela no terminal, migraria o banco do `.env`.
 6. **Reaplicar as exclusões de conta feitas depois da cópia.** A cópia traz de volta quem pediu para
    sair, e isso precisa ser refeito antes de o banco receber acesso. _Passo reservado: a lista de
    exclusões e o comando nascem na spec 013. Até lá, confira à mão os pedidos recebidos desde a data
