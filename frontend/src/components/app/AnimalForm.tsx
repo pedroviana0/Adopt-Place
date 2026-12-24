@@ -494,7 +494,10 @@ export function AnimalForm({ animal, mode }: Props) {
               ? "Salvando e enviando fotos..."
               : "Salvando..."
             : mode === "create"
-              ? "Cadastrar animal"
+              ? // Depois da recusa, o cadastro já existe: o que falta é só anunciar.
+                trava && createdAnimalId
+                ? "Tentar anunciar de novo"
+                : "Cadastrar animal"
               : "Salvar alterações"}
         </Button>
       </div>
