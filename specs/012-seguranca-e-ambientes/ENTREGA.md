@@ -30,7 +30,7 @@
 | #152 | `2bca201` | Limite de login no banco, trava do seed e os scripts `demo:marcar`, `dados:referencia` e `admin:criar` |
 | #151 | `52da471` | `BACKEND_ORIGIN`, comandos `backup:*`, `DEPLOY.md` e `README.md` revisados |
 | #155 | `24399eb` | `getServerSession` lê o estado e o perfil da conta no banco, a cada chamada |
-| #156 | PR aberto ao escrever | Seed confere de novo os usuários antes de apagar; endereço do banco com parâmetros restritos |
+| #156 | `133c178` | Seed confere de novo os usuários antes de apagar; endereço do banco com parâmetros restritos |
 
 **Migration:** `20261224120000_ambiente_e_limite_de_login`, aplicada na produção em 2026-12-24, antes
 do merge do #152. Só cria duas tabelas e um índice.
@@ -52,6 +52,7 @@ C1 a C5 da `spec.md`, e mais:
 
 - **Sessão num ponto só.** `auth` não é exportado por `lib/auth.ts`; código novo usa `getServerSession`.
 - **Seed exige três coisas:** a variável de autorização, a senha e a marca gravada no banco.
+  Se houver usuário fora de `@example.com`, exige também o endereço do banco em `SEED_APAGAR_CADASTROS`.
 - **`VITE_MODO_DEMO` só em projeto ligado a um banco de demonstração.** Nunca num que use dados reais.
 
 ## 4. O que a spec previa e não foi entregue
@@ -81,6 +82,9 @@ C1 a C5 da `spec.md`, e mais:
 - **Teste verde não prova a regra.** Nas revisões, a regra foi retirada de propósito para ver o teste
   falhar; assim apareceram proteções sem cobertura.
 
+- **Visitante que se cadastra durante o seed da demo pode interrompê-lo** entre as duas conferências. Basta
+  rodar de novo.
+
 ## 6. Onde o código vive
 
 | Assunto | Lugar |
@@ -88,7 +92,7 @@ C1 a C5 da `spec.md`, e mais:
 | CI | `.github/workflows/ci.yml`, `scripts/build-frontend.mjs`, `scripts/conferir-rotas-vercel.mjs` |
 | Documento de saúde | `app/api/saude/documentos/[id]/arquivo/route.ts`, `lib/uploadthing-storage.ts` |
 | Login e sessão | `lib/login-rate-limit.ts`, `lib/auth-credentials.ts`, `lib/auth.ts` |
-| Travas de banco | `prisma/demo-guard.ts`, `scripts/executar.ts` |
+| Travas de banco | `prisma/demo-guard.ts`, `prisma/endereco-do-banco.ts`, `scripts/executar.ts` |
 | Cópia de segurança | `scripts/backup/`, `docs/operacao/` |
 | Encaminhamento de `/api` | `frontend/nitro.config.ts`, `frontend/backend-origin.ts` |
 | Demonstração | `frontend/src/components/app/demo/`, `frontend/scripts/verificar-pacote.mjs` |
