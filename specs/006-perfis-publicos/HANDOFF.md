@@ -59,7 +59,7 @@ cd "…\adopt-place-git"; npm run dev                    # backend  :3000
 cd "…\adopt-place-git"; npm --prefix frontend run dev  # frontend :8080
 ```
 
-O `.env` local é git-ignored e já está configurado. Contas de teste, senha `AdoptPlace@2026`:
+O `.env` local é git-ignored e já está configurado. Contas de teste, senha `(peça ao mantenedor)`:
 
 ```
 adotante.aprovado@example.com     adotante.pendente@example.com

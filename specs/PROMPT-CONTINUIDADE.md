@@ -54,7 +54,7 @@ AMBIENTE (roda sem Docker — o banco é Neon, na nuvem)
 Dois terminais na raiz do clone. É PowerShell 5.1: o separador é ";", não "&&".
   cd "<caminho>"; npm run dev                    # backend  :3000
   cd "<caminho>"; npm --prefix frontend run dev  # frontend :8080
-O .env local já está configurado. Contas de teste, senha AdoptPlace@2026:
+O .env local já está configurado. Contas de teste, senha (peça ao mantenedor):
   adotante.aprovado@   adotante.pendente@   organizacao.teste@   organizacao.resende@
   acolhedor.teste@     acolhedor.angra@     admin.teste@         (todas @example.com)
 

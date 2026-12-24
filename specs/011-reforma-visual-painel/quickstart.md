@@ -55,7 +55,7 @@ npm run dev                         # backend :3000 — esperar responder
 npm --prefix frontend run dev       # front   :8080
 ```
 
-Senha das contas do seed: `AdoptPlace@2026`.
+Senha das contas do seed: `(peça ao mantenedor)`.
 
 ## 5. Roteiro H1–H12
 

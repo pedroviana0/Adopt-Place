@@ -3,57 +3,49 @@
 > **Este é o arquivo-fonte de contexto do projeto.** Leia-o inteiro antes de qualquer tarefa.
 > Ele define o produto, a arquitetura, as fronteiras de escopo e os guardrails que a IA
 > deve respeitar. Substitui o modelo de governança antigo (`ARTHUR-CONTEXT.md`, histórico).
-> _Atualizado: 2026-08-09._
+> _Atualizado: 2026-12-24._
 
 ---
 
 ## 1. O produto
 
-**AdoptPlace** conecta animais resgatados a famílias que querem adotar, na região de
+**AdoptPlace** conecta animais resgatados a famílias que querem adotar, a partir da região de
 **Volta Redonda/RJ**. Três públicos: **adotantes**, **ONGs/organizações** e **acolhedores
-independentes**. Funções já prontas: vitrine pública de animais, cadastro/triagem do adotante,
-favoritos, solicitações de adoção, gestão de animais (CRUD + fotos), central de saúde,
-documentos, dashboard e chat. É um **TCC (IFRJ Pinheiral, 2026)** — apresentação em ~dez/2026.
+independentes**. Funções prontas: vitrine pública, Feels, cadastro e triagem do adotante, favoritos,
+solicitações, gestão de animais, central de saúde, documentos, lar temporário, painel, perfis
+públicos e chat.
 
-**Meta de produto:** sistema **funcionando e no ar** (deploy real), não só rodando local.
+Nasceu como **TCC (IFRJ Pinheiral, 2026)**, apresentado em 02/12/2026. Desde então é um **produto
+real**: o trabalho atual prepara o sistema para as primeiras ONGs e para dados de pessoas de verdade.
 
 ---
 
 ## 2. Papel, dono e governança
 
-- **Direção: o mantenedor** (conta GitHub `thurreis7`). O antigo split "Arthur=frontend /
-  Pedro=backend" acabou; a IA atua em **frontend e backend**, sempre sob direção no chat.
-- **Delegação da spec 006 (2026-08-09):** a **execução** da 006 passou ao `pedroviana0`, que voltou
-  ao projeto e trabalha com outro sistema de IA. Ele é colaborador e dono do remote. A direção do
-  produto segue com o mantenedor. Quem for executar a 006 começa por
-  **`specs/006-perfis-publicos/HANDOFF.md`**, que traz o mapa de fontes, as medições e o plano em
-  ondas. (Este bullet substitui a nota anterior de "dono único / o Pedro saiu".)
-- **Fluxo de merge: branch + PR** (decisão de 2026-08-09). Todo trabalho nasce em branch própria,
-  nunca na `main`, e entra por PR. O portão da seção 5 continua obrigatório — ele roda antes de
-  cada commit, na branch.
-  - **Por que mudou:** com commit direto, a `main` fica quebrada no meio de uma feature. Aconteceu
-    nesta base: entre `5917f28` (20:04) e `ff4a13a` (20:14), o backend já recusava `cidade`/`estado`
-    e os formulários ainda os enviavam — cadastro quebrado por 10 minutos, com o portão verde nos
-    dois commits. Cada metade estava correta sozinha; o que quebra é a fronteira. Com deploy
-    automático a partir da `main`, aquela janela teria ido ao ar.
-  - **Granularidade:** uma branch por feature, não por commit. Dentro dela, commits pequenos.
-  - **Não há revisor externo.** O mantenedor assumiu a criação de todas as funcionalidades depois
-    do PR #115; o PR existe como ponto de parada e registro, não para aprovação de terceiro.
-- **Ações "pra fora" (deploy, publicar, mexer em conta/segredo) exigem confirmação** do mantenedor
-  no chat. A IA **não cria contas nem digita credenciais/segredos** — prepara tudo e o mantenedor
-  executa essa parte.
-- **Autoria:** commits como `thurreis7`, com trailer `Co-Authored-By: Claude`.
+- **Sócios:** Pedro (`pedroviana0`, dono do repositório e quem dirige este ciclo) e Arthur
+  (`thurreis7`). A IA atua em frontend, backend e infraestrutura.
+- **Pedro não programa.** Explique decisões técnicas em linguagem simples.
+- **Fluxo: branch + PR**, nunca commit direto na `main`. **Todo merge na `main` publica o site**, por
+  isso cada merge depende do ok do Pedro no chat.
+  - **Por que PR:** com commit direto, a `main` já ficou quebrada no meio de uma feature. Entre
+    `5917f28` e `ff4a13a`, o backend recusava `cidade`/`estado` e os formulários ainda os enviavam.
+    Cada metade estava correta sozinha; o que quebra é a fronteira.
+  - **Granularidade:** PR pequeno, um assunto. Commits pequenos.
+- **Ações em produção, contas, gastos e segredos** exigem ok do Pedro. Logins e pagamentos são dele.
+  Segredo nunca aparece em conversa, log ou arquivo rastreado.
+- **O repositório é público.** Não registre aqui falha ainda aberta, dado de ONG nem assunto comercial.
+- **Autoria:** trailer `Co-Authored-By` da IA que escreveu o commit.
 
 ---
 
-## 3. Arquitetura (mantida — sem refactor durante o TCC)
+## 3. Arquitetura
 
 Dois apps no mesmo repositório, com fronteira clara:
 
 | Camada | Onde | Stack |
 |---|---|---|
 | **Backend** | `app/api/**`, `lib/` (queries/schemas Zod), `prisma/` | Next.js App Router, NextAuth, uploadthing, Prisma/PostgreSQL |
-| **Frontend** | `frontend/` (app próprio, `package.json` próprio) | Vite + TanStack Start (SSR via nitro, alvo **Cloudflare**), Tailwind v4, shadcn |
+| **Frontend** | `frontend/` (app próprio, `package.json` próprio) | Vite + TanStack Start (SSR via nitro, preset **vercel**), Tailwind v4, shadcn |
 
 - **Contrato entre eles:** o frontend chama `/api/*`; em dev, `frontend/vite.config.ts` faz
   **proxy** de `/api` → `http://localhost:3000` (backend), pra cookie de auth ficar first-party.
@@ -61,7 +53,7 @@ Dois apps no mesmo repositório, com fronteira clara:
   leia o `route.ts` + schema/queries reais em `lib/`. Nunca inventar endpoint/campo/enum.
 - **`legacy/`** = frontend antigo. **Não usar, não editar.**
 - **Decisão registrada:** manter o split e **manter o Prisma** (é só o ORM; não é o que gera
-  custo). Convergir num app só é refactor "pós-TCC", fora de escopo agora.
+  custo). Convergir num app só está fora do ciclo atual.
 
 ---
 
@@ -80,7 +72,7 @@ frontend/            App de UI (Vite + TanStack Start)
   src/lib/data/      Camada que fala com /api (sessao, animais, favoritos…)
   src/styles.css     Tokens de tema (Teal & Amber) + @font-face
   public/fonts/      Fontes self-hospedadas (Inter, Poppins)
-specs/               Uma pasta por feature (001–008)
+specs/               Uma pasta por feature (001–012)
   README.md          ÍNDICE das specs + regra de continuidade + modelo de ENTREGA
   00N-*/spec.md      O que se quer e por quê (promessa)
   00N-*/ENTREGA.md   O que foi entregue, o que não foi, decisões e armadilhas (fato)
@@ -94,7 +86,7 @@ arquivos `.env` / segredos, migrations já aplicadas.
 
 ## 5. Portão de qualidade (OBRIGATÓRIO antes de todo commit)
 
-Como não há PR/revisão, isto é a rede de segurança. Rodar em `frontend/` para mudanças de UI:
+Na raiz, `npx tsc --noEmit` e `npm test`. Em `frontend/`:
 
 ```bash
 cd frontend
@@ -107,7 +99,8 @@ npm run build             # build — precisa passar
 - **ESLint/CRLF:** o `eslint` local acusa `Delete ␍` em quase todo arquivo por causa do
   `core.autocrlf=true` (Windows). É artefato do working tree — o conteúdo versionado é LF/limpo.
   Não "consertar" isso em massa; focar só em erros reais de código.
-- Backend: testes com `npm test` (Vitest mocka o Prisma, roda sem banco).
+- Backend: testes com `npm test`. O Vitest simula o Prisma, com uma exceção:
+  `__tests__/seed/organization-search-seed.test.ts` consulta o banco da `DATABASE_URL`.
 
 ---
 
@@ -118,31 +111,28 @@ npm run build             # build — precisa passar
   problema do Supabase free, que **pausa após ~7 dias** parado e exige despausar no painel).
 - Migrar host = trocar `DATABASE_URL` (sem mexer em código).
 - **Nunca** rodar seed/reset/migration destrutivo contra o banco de produção. Dados de teste só
-  em ambiente de homologação/local.
+  em banco de desenvolvimento com dados fictícios. O branch `dev` do Neon é cópia da produção: não serve
+  para teste, seed nem reset.
 
 ---
 
-## 7. Deploy (requisito: sistema no ar, custo zero)
+## 7. Deploy
 
-Stack alvo, tudo em plano grátis:
+Runbook em `DEPLOY.md`. A `main` publica automaticamente na **Vercel**.
 
-**Decisão (2026-08-07): tudo na Vercel** (backend + frontend na mesma plataforma/origem).
-
-| Peça | Serviço grátis | Observação |
+| Peça | Serviço | Observação |
 |---|---|---|
-| Banco | **Neon** (provisionado, sa-east-1) | Postgres, auto-resume; mesma URL serve local e prod |
-| Backend (Next) | **Vercel** (Hobby) | roda API + NextAuth + Prisma |
-| Frontend (Vite/TanStack) | **Vercel** (preset nitro `vercel`) | rewrite `/api/*` → backend, mesma origem |
+| Banco | **Neon** (sa-east-1) | Postgres. Produção e desenvolvimento em bancos separados |
+| Backend (Next) | **Vercel** (gru1) | API + NextAuth + Prisma |
+| Frontend (Vite/TanStack) | **Vercel** (gru1, preset nitro `vercel`) | rewrite `/api/*` → backend, mesma origem |
+| Arquivos | **UploadThing** | fotos e documentos |
 
-- **Mesma origem resolve o auth:** front e back em origens diferentes quebram o cookie
-  first-party (em dev é o proxy do Vite). Em produção, o rewrite `/api` da Vercel faz esse papel.
-- **Rodar o stack completo local (SEM Docker):** o banco é o Neon (nuvem), então bastam 2 terminais:
-  `npm run dev` (backend :3000) e `npm --prefix frontend run dev` (front :8080). O `.env` (git-ignored)
-  guarda `DATABASE_URL` do Neon + `NEXTAUTH_SECRET`. Setup do banco (uma vez): `npm run prisma:generate`
-  → `npx prisma migrate deploy` → `npm run prisma:seed` (cria as 7 contas de teste, 37 animais com 2 fotos e, desde a 009, 2 lares temporários).
-- **A IA não cria contas nem cola segredos.** Fluxo: a IA prepara config + runbook; o mantenedor
-  cria as contas grátis, define `DATABASE_URL`/`NEXTAUTH_SECRET`/`NEXTAUTH_URL`/`UPLOADTHING_TOKEN`
-  e dispara o deploy. `NEXTAUTH_SECRET`: `openssl rand -base64 32`.
+- **Mesma origem resolve o auth:** front e back em origens diferentes quebram o cookie first-party.
+  Em dev quem resolve é o proxy do Vite; em produção, o rewrite `/api`.
+- **Migration antes do merge** quando o código novo lê tabela ou coluna nova.
+- **Rodar local:** dois terminais, `npm run dev` (backend :3000) e `npm --prefix frontend run dev`
+  (front :8080). O `.env` é git-ignored; as variáveis estão em `.env.example`.
+- A spec 012 separa produção e demonstração e define as variáveis de cada ambiente.
 
 ---
 
@@ -259,11 +249,13 @@ commit: **sem hash não é registro, é lembrança.**
 
 ---
 
-## 10. Estado atual (handoff) — atualizado 2026-10-17
+## 10. Estado atual (handoff) — atualizado 2026-12-24
 
-**`main` ≥ `2f0b35a`** (specs 006–011 mergeadas; TanStack Start corrigido no #134). A 008 foi validada com
-**367 testes**, Prisma, typecheck dos dois aplicativos e build do frontend.
+**`main` = `524e940`** (PR #147). Specs 001 a 011 mergeadas; TCC apresentado em 02/12/2026.
 
+> **Em andamento:** spec **012**, segurança e ambientes. Comece por
+> `specs/012-seguranca-e-ambientes/spec.md` e `contracts/api.md`.
+>
 > **Última entrega:** spec **011** (reforma visual do painel `/dashboard`), PR #139, mergeado em
 > 2026-10-17 (`2f0b35a`) depois da homologação H1–H12 no branch Neon `dev`. Sem migration.
 > Só frontend: view-model em `frontend/src/lib/dashboard-visual.ts`, seções em
@@ -335,7 +327,7 @@ cd "…\adopt-place-git"; npm run dev                    # backend :3000
 cd "…\adopt-place-git"; npm --prefix frontend run dev  # front   :8080
 ```
 
-`.env` local é git-ignored. Senha de todas: `AdoptPlace@2026`.
+`.env` local é git-ignored. Senha de todas: `(peça ao mantenedor)`.
 `adotante.aprovado@` · `adotante.pendente@` · `organizacao.teste@` · `organizacao.resende@` ·
 `acolhedor.teste@` · `acolhedor.angra@` · `admin.teste@` (`example.com`).
 
@@ -370,19 +362,9 @@ cd "…\adopt-place-git"; npm --prefix frontend run dev  # front   :8080
 > `specs/006-perfis-publicos/HANDOFF.md`, §8.
 
 ### Próximo passo combinado
-1. **Spec 006 — perfis públicos e busca por nome** (`specs/006-perfis-publicos/spec.md`): aprovada,
-   levantamento feito, **execução delegada ao `pedroviana0`** (ver seção 2). Perfil de ONG com
-   ícone, descrição, endereço e catálogo filtrável; acolhedor e adotante sem endereço público;
-   busca só de organizações; triagem **e endereço do adotante** apenas para quem tem solicitação
-   dele. **Comece por `specs/006-perfis-publicos/HANDOFF.md`** — plano em 8 ondas, mapa de onde
-   buscar cada informação e as medições que sustentam o desenho.
-2. **Deploy** (requisito: sistema no ar) — config e runbook prontos em `DEPLOY.md`; falta o
-   mantenedor criar os 2 projetos na Vercel e colar as env vars, e então trocar o host em
-   `frontend/vercel.json`. **Lembrar de `CEP_PROVIDER`** (opcional; padrão `brasilapi`).
-3. **Desfazer no Feels** (US6 da spec 005, P3): reverter a última decisão. Ficou mais relevante
-   depois que a seta passou a funcionar sem clique.
-4. **Pendências de design que o mantenedor vai enviar:** barra/desenho dos botões
-   **Entrar/Cadastrar** e o **menu do usuário** (achou as opções atuais genéricas).
+
+1. **Spec 012:** segurança e ambientes (em andamento).
+2. **Spec 013:** contas e confiança.
 
 ### Lacunas conhecidas (abertas por decisão ou por fazer)
 - Homologação manual da feature 004: teclado, zoom 200%, contraste AA.
@@ -394,8 +376,6 @@ cd "…\adopt-place-git"; npm --prefix frontend run dev  # front   :8080
 - Precisão de rua (Nominatim) fora de escopo: dentro de uma mesma cidade todos os animais ficam
   equidistantes. Ver seção 11.
 - **PR #116 foi fechado** (era obsoleto, substituído pelo #117). Conferido em 2026-08-09.
-- **PR #119** segue **aberto**; é artefato de revisão da rodada anterior e seu merge move só o
-  branch de referência. Nenhuma issue aberta no repositório (conferido em 2026-08-09).
 - **Busca sem acento não sai de graça:** o `mode: "insensitive"` do Prisma resolve caixa e só
   caixa. Medido no Neon: `nome contains "sao paulo"` devolve **0**, `nomeNormalizado contains
   "sao paulo"` devolve **4**. Vale para qualquer busca textual futura, não só a da 006.
