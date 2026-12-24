@@ -8,6 +8,7 @@
     "dev": "vite dev",
     "build": "vite build",
     "build:dev": "vite build --mode development",
+    "verificar:pacote": "node scripts/verificar-pacote.mjs",
     "preview": "vite preview",
     "lint": "eslint .",
     "format": "prettier --write ."

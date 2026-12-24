@@ -8,13 +8,20 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, type ReactNode } from "react";
 import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Navbar } from "../components/app/Navbar";
 import { Toaster } from "../components/ui/sonner";
+
+// Faixa da demonstração (spec 012, RF-02). A condição por extenso deixa o build
+// descartar o módulo quando VITE_MODO_DEMO não é "true".
+const FaixaDemo =
+  import.meta.env.VITE_MODO_DEMO === "true"
+    ? lazy(() => import("../components/app/demo/FaixaDemo"))
+    : null;
 
 function NotFoundComponent() {
   return (
@@ -143,6 +150,12 @@ function RootShell({ children }: { children: ReactNode }) {
         <HeadContent />
       </head>
       <body>
+        {/* No shell, e não na página, para aparecer também nas telas de erro. */}
+        {FaixaDemo && (
+          <Suspense fallback={null}>
+            <FaixaDemo />
+          </Suspense>
+        )}
         {children}
         <Scripts />
       </body>

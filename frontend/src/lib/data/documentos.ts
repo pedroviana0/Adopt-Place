@@ -53,13 +53,28 @@ export async function excluirDocumento(id: string): Promise<void> {
   await apiRequest(`/api/saude/documentos/${id}`, { method: "DELETE" });
 }
 
+// Mesma lista de `healthDocumentMimeSchema` em lib/schemas/documento-saude.ts.
+export const HEALTH_DOCUMENT_MIME_TYPES = [
+  "application/pdf",
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+  "image/heic",
+  "image/heif",
+];
+
 export function validateDocumentFile(file: File): void {
+  const isAllowed = HEALTH_DOCUMENT_MIME_TYPES.includes(file.type);
   const isPdf = file.type === "application/pdf";
-  const isImage = file.type.startsWith("image/");
   const extension = file.name.toLowerCase().split(".").pop() ?? "";
   const imageExtension = ["jpg", "jpeg", "png", "webp", "gif", "avif", "heic", "heif"].includes(extension);
-  if ((!isPdf && !isImage) || (isPdf && extension !== "pdf") || (isImage && !imageExtension)) {
-    throw new Error("Envie uma imagem ou arquivo PDF.");
+  if (!isAllowed || (isPdf ? extension !== "pdf" : !imageExtension)) {
+    throw new Error(
+      "Formato não aceito. Envie PDF ou imagem JPG, PNG, WEBP, GIF, AVIF, HEIC ou HEIF.",
+    );
   }
   if (file.size > MAX_HEALTH_DOCUMENT_BYTES) {
     throw new Error("O arquivo deve ter no máximo 10 MB.");
