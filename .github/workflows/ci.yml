@@ -72,7 +72,7 @@ jobs:
           SEED_DEMO_PASSWORD="$(openssl rand -hex 24)"
           echo "::add-mask::$SEED_DEMO_PASSWORD"
           export SEED_DEMO_PASSWORD
-          npm run --if-present demo:marcar
+          npm run demo:marcar
           npm run prisma:seed
 
       # SC-05 na mesma versao de Postgres da producao. O destino nasce sem

@@ -1,5 +1,6 @@
 import type { Prisma, TipoNotificacao } from "@prisma/client";
 
+import { descreverErro } from "@/lib/log-seguro";
 import { prisma } from "@/lib/prisma";
 
 type NotificacaoInput = {
@@ -34,6 +35,7 @@ export async function notificar(
       })),
     });
   } catch (error) {
-    console.error("Falha ao registrar notificacao", error);
+    // So o tipo e o codigo: a mensagem do Prisma pode repetir os dados gravados.
+    console.error("Falha ao registrar notificacao", descreverErro(error));
   }
 }
