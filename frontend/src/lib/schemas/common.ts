@@ -47,3 +47,7 @@ export const personNameSchema = z.string().trim()
   .refine((value) => /[A-Za-zÀ-ÖØ-öø-ÿ]{2}/u.test(value) && !/\d/u.test(value), "Informe um nome válido, sem números.");
 export const addressSchema = z.string().trim().min(3, "Informe um endereço válido.")
   .max(200, "O endereço deve ter no máximo 200 caracteres.");
+
+/** Campo numérico que pode ficar em branco: vazio é ausente, e não um número inválido. */
+export const numeroOpcional = (valor: unknown) =>
+  valor === "" || valor == null ? undefined : Number(valor);
