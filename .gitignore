@@ -70,6 +70,11 @@ web_modules/
 .env.*
 !.env.example
 
+# Copias de seguranca (dados de pessoas, mesmo cifrados, nunca aqui)
+backups/
+*.apbk
+*.apbk.parcial
+
 # parcel-bundler cache (https://parceljs.org/)
 .cache
 .parcel-cache

@@ -15,7 +15,7 @@ Cada tarefa escreve o teste antes. `[P]` pode andar em paralelo com as outras fr
 - [ ] T016 Script de criação de administrador
 
 ## PR C: ambientes (`infra`)
-- [ ] T020 [P] `frontend/vercel.ts` com `BACKEND_ORIGIN`, os mesmos cabeçalhos e teste; prova em preview
+- [ ] T020 [P] Encaminhamento de `/api` com `BACKEND_ORIGIN` em `frontend/nitro.config.ts`, os mesmos cabeçalhos e teste; prova em preview
 - [ ] T021 [P] Cópia de segurança cifrada, restauração em banco vazio e comparação de totais (SC-05)
 - [ ] T022 `DEPLOY.md`: criação da produção nova, ordem de publicação e plano de volta
 
