@@ -75,3 +75,14 @@ export function adiarAceite(usuarioId: string): void {
 export function devePedirAceite(sessao: { usuarioId: string; aceitePendente: boolean }): boolean {
   return sessao.aceitePendente && aceiteAdiadoPor !== sessao.usuarioId;
 }
+
+export const MUITAS_TENTATIVAS = "Muitas tentativas. Aguarde alguns minutos e tente de novo.";
+
+export const ANCORA_TROCAR_EMAIL = "trocar-email";
+
+/** Onde cada perfil troca o e-mail. O administrador não tem tela de perfil. */
+export function perfilDaConta(tipoPerfil: string): "/meu-perfil" | "/dashboard/perfil" | null {
+  if (tipoPerfil === "ADOTANTE") return "/meu-perfil";
+  if (tipoPerfil === "ORGANIZACAO" || tipoPerfil === "ACOLHEDOR") return "/dashboard/perfil";
+  return null;
+}

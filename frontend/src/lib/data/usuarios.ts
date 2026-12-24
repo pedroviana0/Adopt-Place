@@ -125,6 +125,8 @@ export interface PerfilDTO {
   razaoSocial?: string;
   cnpj?: string | null;
   responsavelNome?: string;
+  /** Só na resposta para a própria organização. */
+  responsavelCpf?: string | null;
   capacidadeMaxima?: number | null;
   capacidadeAtual?: number;
   descricao?: string | null;

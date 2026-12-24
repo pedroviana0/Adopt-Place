@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { CadastroField } from "@/components/app/CadastroVisual";
 import { MensagemConta } from "@/components/app/conta/MensagemConta";
-import { codigoDoErro, trocarSenha } from "@/lib/data/conta";
+import { codigoDoErro, MUITAS_TENTATIVAS, trocarSenha } from "@/lib/data/conta";
 import { logout } from "@/lib/data/sessao";
 import { trocarSenhaSchema, type TrocarSenhaInput } from "@/lib/schemas/cadastro";
 
@@ -33,7 +33,7 @@ export function TrocarSenha() {
         f.setError("root", {
           message:
             codigoDoErro(erro) === "TOO_MANY_REQUESTS"
-              ? "Muitas tentativas. Aguarde alguns minutos e tente de novo."
+              ? MUITAS_TENTATIVAS
               : erro instanceof Error
                 ? erro.message
                 : "Não foi possível trocar a senha.",

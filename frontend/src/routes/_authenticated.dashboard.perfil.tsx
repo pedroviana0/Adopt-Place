@@ -6,9 +6,10 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
+import { InformarCnpj } from "@/components/app/conta/InformarCnpj";
+import { TrocarEmail } from "@/components/app/conta/TrocarEmail";
 import { TrocarSenha } from "@/components/app/conta/TrocarSenha";
 import { useSessao } from "@/lib/data/hooks";
-import { revalidarSessao } from "@/lib/data/sessao";
 import { fetchPerfil, atualizarPerfil, type ApiError, type PerfilDTO } from "@/lib/data/usuarios";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -16,7 +17,8 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { uploadProfileImage, validateProfileImage } from "@/lib/data/profile-image-upload";
-import { addressSchema, emailSchema, personNameSchema, phoneSchema } from "@/lib/schemas/common";
+import { mascaraCnpj, mascaraCpf } from "@/lib/documento-pessoal";
+import { addressSchema, personNameSchema, phoneSchema } from "@/lib/schemas/common";
 
 export const Route = createFileRoute("/_authenticated/dashboard/perfil")({
   head: () => ({
@@ -35,11 +37,11 @@ const descriptionField = z.string().trim().max(500, "Use no máximo 500 caracter
 const orgSchema = z.object({
   razaoSocial: z.string().trim().min(3, "Informe a razão social.").max(160, "Use no máximo 160 caracteres."),
   responsavelNome: personNameSchema,
-  email: emailSchema,
   telefone: phoneSchema,
   endereco: addressSchema,
   cidade: z.string().trim().min(2, "Informe a cidade").max(80),
   estado: z.string().trim().length(2, "UF com 2 letras"),
+  instagram: z.string().trim().max(120, "O Instagram deve ter no máximo 120 caracteres."),
   capacidadeMaxima: z.number().finite().int("Informe um número inteiro.").min(0).max(10000, "Informe no máximo 10.000.").nullable().optional(),
   descricao: descriptionField,
 });
@@ -47,7 +49,6 @@ type OrgForm = z.infer<typeof orgSchema>;
 
 const acoSchema = z.object({
   nomeCompleto: personNameSchema,
-  email: emailSchema,
   telefone: phoneSchema,
   endereco: addressSchema,
   cidade: z.string().trim().min(2, "Informe a cidade").max(80),
@@ -85,6 +86,8 @@ function Page() {
       ) : (
         <AcoProfile perfil={perfil.data} />
       )}
+      {perfil.data.tipoPerfil === "ORGANIZACAO" && !perfil.data.cnpj && <InformarCnpj />}
+      <TrocarEmail emailAtual={perfil.data.email} />
       <TrocarSenha />
     </>
   );
@@ -175,11 +178,11 @@ function OrgProfile({ perfil }: { perfil: PerfilDTO }) {
     defaultValues: {
       razaoSocial: perfil.razaoSocial ?? "",
       responsavelNome: perfil.responsavelNome ?? "",
-      email: perfil.email,
       telefone: perfil.telefone ?? "",
       endereco: perfil.endereco ?? "",
       cidade: perfil.cidade ?? "",
       estado: perfil.estado ?? "",
+      instagram: perfil.instagram ?? "",
       capacidadeMaxima: perfil.capacidadeMaxima ?? null,
       descricao: perfil.descricao ?? "",
     },
@@ -187,12 +190,23 @@ function OrgProfile({ perfil }: { perfil: PerfilDTO }) {
 
   const onSubmit = form.handleSubmit(async (values) => {
     try {
-      const { cidade: _cidade, estado: _estado, ...patch } = values;
-      await atualizarPerfil(patch);
+      const { cidade: _cidade, estado: _estado, instagram, ...patch } = values;
+      const instagramAntes = perfil.instagram ?? "";
+      // Sem CNPJ, o Instagram faz parte da identificação da organização.
+      if (!instagram && !perfil.cnpj && instagramAntes) {
+        form.setError(
+          "instagram",
+          { message: "Sem CNPJ, o Instagram é obrigatório." },
+          { shouldFocus: true },
+        );
+        return;
+      }
+      await atualizarPerfil({
+        ...patch,
+        ...(instagram !== instagramAntes ? { instagram: instagram || null } : {}),
+      });
       await queryClient.invalidateQueries({ queryKey: ["perfil"] });
       toast.success("Perfil atualizado");
-      // Trocar o e-mail pede nova confirmação: a faixa precisa saber.
-      void revalidarSessao();
       form.reset(values);
     } catch (e) {
       for (const [field, messages] of Object.entries((e as ApiError).fieldErrors ?? {})) {
@@ -220,7 +234,34 @@ function OrgProfile({ perfil }: { perfil: PerfilDTO }) {
             <Input id="razaoSocial" maxLength={160} {...form.register("razaoSocial")} />
           </Field>
           <Field id="cnpj" label="CNPJ (identificador da conta)">
-            <Input id="cnpj" value={perfil.cnpj ?? "Não informado"} readOnly disabled />
+            <Input id="cnpj" value={perfil.cnpj ? mascaraCnpj(perfil.cnpj) : "Não informado"} readOnly disabled />
+          </Field>
+          {perfil.responsavelCpf && (
+            <Field id="responsavelCpf" label="CPF do responsável">
+              <Input
+                id="responsavelCpf"
+                value={mascaraCpf(perfil.responsavelCpf)}
+                readOnly
+                disabled
+                aria-describedby="responsavelCpf-ajuda"
+              />
+              <p id="responsavelCpf-ajuda" className="text-xs text-muted-foreground">
+                Só a sua organização vê este dado.
+              </p>
+            </Field>
+          )}
+          <Field
+            id="instagram"
+            label="Instagram"
+            error={form.formState.errors.instagram?.message}
+          >
+            <Input
+              id="instagram"
+              maxLength={120}
+              autoCapitalize="none"
+              placeholder="@suaong"
+              {...form.register("instagram")}
+            />
           </Field>
           <Field
             id="responsavelNome"
@@ -244,9 +285,6 @@ function OrgProfile({ perfil }: { perfil: PerfilDTO }) {
                 setValueAs: (v) => (v === "" || v == null ? null : Number(v)),
               })}
             />
-          </Field>
-          <Field id="email" label="E-mail" error={form.formState.errors.email?.message}>
-            <Input id="email" type="email" maxLength={254} {...form.register("email")} />
           </Field>
           <Field id="telefone" label="Telefone" error={form.formState.errors.telefone?.message}>
             <Input id="telefone" type="tel" maxLength={16} {...form.register("telefone")} />
@@ -293,7 +331,6 @@ function AcoProfile({ perfil }: { perfil: PerfilDTO }) {
     resolver: zodResolver(acoSchema),
     defaultValues: {
       nomeCompleto: perfil.nomeCompleto ?? "",
-      email: perfil.email,
       telefone: perfil.telefone ?? "",
       endereco: perfil.endereco ?? "",
       cidade: perfil.cidade ?? "",
@@ -309,8 +346,6 @@ function AcoProfile({ perfil }: { perfil: PerfilDTO }) {
       await atualizarPerfil(patch);
       await queryClient.invalidateQueries({ queryKey: ["perfil"] });
       toast.success("Perfil atualizado");
-      // Trocar o e-mail pede nova confirmação: a faixa precisa saber.
-      void revalidarSessao();
       form.reset(values);
     } catch (e) {
       for (const [field, messages] of Object.entries((e as ApiError).fieldErrors ?? {})) {
@@ -353,9 +388,6 @@ function AcoProfile({ perfil }: { perfil: PerfilDTO }) {
               step={1}
               {...form.register("capacidadeAtual")}
             />
-          </Field>
-          <Field id="email" label="E-mail" error={form.formState.errors.email?.message}>
-            <Input id="email" type="email" maxLength={254} {...form.register("email")} />
           </Field>
           <Field id="telefone" label="Telefone" error={form.formState.errors.telefone?.message}>
             <Input id="telefone" type="tel" maxLength={16} {...form.register("telefone")} />

@@ -106,9 +106,20 @@ export const redefinirSenhaSchema = z
   });
 export type RedefinirSenhaInput = z.infer<typeof redefinirSenhaSchema>;
 
+const senhaAtual = z
+  .string()
+  .min(1, "Informe a senha atual.")
+  .max(128, "A senha deve ter no máximo 128 caracteres.");
+
+export const trocarEmailSchema = z.object({ email: emailSchema, senhaAtual });
+export type TrocarEmailInput = z.infer<typeof trocarEmailSchema>;
+
+export const informarCnpjSchema = z.object({ cnpj: cnpjSchema });
+export type InformarCnpjInput = z.infer<typeof informarCnpjSchema>;
+
 export const trocarSenhaSchema = z
   .object({
-    senhaAtual: z.string().min(1, "Informe a senha atual.").max(128, "A senha deve ter no máximo 128 caracteres."),
+    senhaAtual,
     novaSenha: passwordSchema,
     repetirSenha: z.string(),
   })

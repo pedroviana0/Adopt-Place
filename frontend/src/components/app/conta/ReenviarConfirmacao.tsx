@@ -1,7 +1,14 @@
 import { useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { MensagemConta } from "@/components/app/conta/MensagemConta";
-import { codigoDoErro, reenviarConfirmacao } from "@/lib/data/conta";
+import {
+  ANCORA_TROCAR_EMAIL,
+  codigoDoErro,
+  perfilDaConta,
+  reenviarConfirmacao,
+} from "@/lib/data/conta";
+import { useSessao } from "@/lib/data/hooks";
 import { revalidarSessao } from "@/lib/data/sessao";
 
 type Resultado = { tipo: "erro" | "sucesso"; texto: string };
@@ -24,6 +31,8 @@ export function resultadoDoReenvio(erro: unknown): Resultado {
 
 /** Botão de reenvio, para quem está com a sessão aberta. */
 export function ReenviarConfirmacao({ className }: { className?: string }) {
+  const sessao = useSessao();
+  const perfil = sessao && perfilDaConta(sessao.tipoPerfil);
   const [enviando, setEnviando] = useState(false);
   const [resultado, setResultado] = useState<Resultado | null>(null);
 
@@ -46,15 +55,26 @@ export function ReenviarConfirmacao({ className }: { className?: string }) {
 
   return (
     <div className={className}>
-      <Button
-        type="button"
-        variant="outline"
-        className="min-h-11 w-full text-foreground sm:w-auto"
-        disabled={enviando}
-        onClick={() => void enviar()}
-      >
-        {enviando ? "Enviando…" : "Reenviar e-mail de confirmação"}
-      </Button>
+      <div className="flex flex-wrap items-center gap-x-4">
+        <Button
+          type="button"
+          variant="outline"
+          className="min-h-11 text-foreground"
+          disabled={enviando}
+          onClick={() => void enviar()}
+        >
+          {enviando ? "Enviando…" : "Reenviar e-mail"}
+        </Button>
+        {perfil && (
+          <Link
+            to={perfil}
+            hash={ANCORA_TROCAR_EMAIL}
+            className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
+          >
+            O e-mail está errado?
+          </Link>
+        )}
+      </div>
       {resultado && (
         <div className="mt-2">
           <MensagemConta tipo={resultado.tipo}>{resultado.texto}</MensagemConta>

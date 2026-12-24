@@ -7,6 +7,7 @@ import {
   devePedirAceite,
   fetchVersoesLegais,
   pedirNovaSenha,
+  perfilDaConta,
   redefinirSenha,
   reenviarConfirmacao,
   registrarAceite,
@@ -14,15 +15,22 @@ import {
   trocarSenha,
 } from "../../frontend/src/lib/data/conta";
 import { refreshSessao, revalidarSessao, getSessao } from "../../frontend/src/lib/data/sessao";
-import { cadastrarAdotante, cadastrarOrganizacao } from "../../frontend/src/lib/data/usuarios";
+import {
+  atualizarPerfil,
+  cadastrarAdotante,
+  cadastrarOrganizacao,
+} from "../../frontend/src/lib/data/usuarios";
 import {
   ACEITES_VAZIOS,
   cadastroAcolhedorSchema,
   cadastroAdotanteSchema,
   cadastroOrganizacaoSchema,
+  informarCnpjSchema,
   redefinirSenhaSchema,
+  trocarEmailSchema,
   trocarSenhaSchema,
 } from "../../frontend/src/lib/schemas/cadastro";
+import { mascaraCnpj, mascaraCpf } from "../../frontend/src/lib/documento-pessoal";
 import { lerToken } from "../../frontend/src/lib/token-do-link";
 
 // Spec 013, fatia A: contratos A2 a A6, com respostas simuladas.
@@ -198,6 +206,34 @@ describe("senha nova", () => {
     expect(trocarSenhaSchema.safeParse({ ...iguais, senhaAtual: "a" }).success).toBe(true);
     const r = redefinirSenhaSchema.safeParse({ ...iguais, repetirSenha: "outra" });
     expect(r.error?.issues[0].path).toEqual(["repetirSenha"]);
+  });
+});
+
+describe("perfil (contrato A5b)", () => {
+  it("troca de e-mail exige a senha atual e envia só os dois campos", async () => {
+    const dados = trocarEmailSchema.parse({ email: " Novo@Example.com ", senhaAtual: "a" });
+    responder(200, { profile: {} });
+    await atualizarPerfil(dados);
+    expect(pedidos).toEqual([
+      { url: "/api/perfil", method: "PATCH", corpo: { email: "novo@example.com", senhaAtual: "a" } },
+    ]);
+    expect(trocarEmailSchema.safeParse({ email: "a@b.co", senhaAtual: "" }).success).toBe(false);
+  });
+
+  it("confere o CNPJ antes de pedir a confirmação", () => {
+    expect(informarCnpjSchema.parse({ cnpj: "04.252.011/0001-10" }).cnpj).toBe("04252011000110");
+    expect(informarCnpjSchema.safeParse({ cnpj: "04.252.011/0001-11" }).success).toBe(false);
+    expect(mascaraCnpj("04252011000110")).toBe("04.252.011/0001-10");
+    expect(mascaraCpf("52998224725")).toBe("529.982.247-25");
+  });
+
+  it("leva cada perfil à sua tela, e o administrador a nenhuma", () => {
+    expect(["ADOTANTE", "ORGANIZACAO", "ACOLHEDOR", "ADMIN"].map(perfilDaConta)).toEqual([
+      "/meu-perfil",
+      "/dashboard/perfil",
+      "/dashboard/perfil",
+      null,
+    ]);
   });
 });
 

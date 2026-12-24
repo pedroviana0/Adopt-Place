@@ -2,6 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { AvisosDaConta } from "../../frontend/src/components/app/conta/FaixaConta";
 import { AvisoTrava } from "../../frontend/src/components/app/conta/AvisoTrava";
+import { erroDoCnpj } from "../../frontend/src/components/app/conta/InformarCnpj";
+import { erroDaTrocaDeEmail, TrocarEmail } from "../../frontend/src/components/app/conta/TrocarEmail";
 import { resultadoDoReenvio } from "../../frontend/src/components/app/conta/ReenviarConfirmacao";
 import { renderComponente } from "../../frontend/src/lib/render-de-teste";
 import { Rodape } from "../../frontend/src/components/app/Rodape";
@@ -79,6 +81,31 @@ describe("links do e-mail", () => {
     expect(resultadoDoReenvio(erro("TOO_MANY_REQUESTS")).texto).toContain("daqui a uma hora");
     expect(resultadoDoReenvio(erro("ALREADY_CONFIRMED")).tipo).toBe("sucesso");
     expect(resultadoDoReenvio(erro()).texto).toContain("Tente de novo");
+  });
+});
+
+describe("perfil", () => {
+  const erro = (code?: string, fieldErrors?: object) =>
+    Object.assign(new Error("x"), { code, fieldErrors });
+
+  it("troca de e-mail avisa que o novo endereço precisa ser confirmado", async () => {
+    const t = texto(await renderComponente(TrocarEmail, { emailAtual: "a@example.com" }));
+    expect(t).toContain("a@example.com");
+    expect(t).toContain("precisar confirmar o novo endereço");
+    expect(t).toContain("Senha atual");
+  });
+
+  it("põe cada recusa da troca de e-mail no campo certo", () => {
+    expect(erroDaTrocaDeEmail(erro("WRONG_PASSWORD")).campo).toBe("senhaAtual");
+    expect(erroDaTrocaDeEmail(erro("EMAIL_ALREADY_EXISTS")).campo).toBe("email");
+    expect(erroDaTrocaDeEmail(erro("TOO_MANY_REQUESTS")).message).toContain("Muitas tentativas");
+    expect(erroDaTrocaDeEmail(erro()).campo).toBe("root");
+  });
+
+  it("explica o CNPJ recusado", () => {
+    expect(erroDoCnpj(erro("CNPJ_ALREADY_EXISTS"))).toContain("outra organização");
+    expect(erroDoCnpj(erro("X", { cnpj: ["Já informado."] }))).toBe("Já informado.");
+    expect(erroDoCnpj(erro())).toContain("Tente de novo");
   });
 });
 
