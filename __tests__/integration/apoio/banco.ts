@@ -22,6 +22,9 @@ function ehLocal(url: string | undefined): boolean {
   }
 }
 
+// Chave do HMAC do limite de login, igual em todos os processos do teste.
+process.env.NEXTAUTH_SECRET ||= "segredo-so-de-teste";
+
 export const temBancoLocal = ehLocal(process.env.DATABASE_URL);
 
 // Estes testes sobem varios processos de uma vez: numa maquina ocupada, abrir
