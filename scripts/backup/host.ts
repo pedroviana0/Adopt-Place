@@ -1,13 +1,13 @@
-import { descreverBanco, lerVariavel } from "./ambiente";
+import { descreverBanco, exigirVariavel, lerVariavel } from "./ambiente";
 
 import { executar } from "./comum";
 
 // npm run backup:host
 // Diz para que banco este terminal aponta, sem conectar e sem mostrar a
-// conexao. Para conferir antes de qualquer comando que escreve.
+// conexao. Para conferir antes de qualquer comando que escreve; por isso falha
+// se DATABASE_URL faltar, caso em que o Prisma usaria a do `.env`.
 executar(async () => {
-  for (const nome of ["DATABASE_URL", "RESTORE_DATABASE_URL"] as const) {
-    const url = lerVariavel(nome);
-    console.log(`${nome}: ${url ? descreverBanco(url) : "nao definida neste terminal"}`);
-  }
+  console.log(`DATABASE_URL: ${descreverBanco(exigirVariavel("DATABASE_URL"))}`);
+  const destino = lerVariavel("RESTORE_DATABASE_URL");
+  if (destino) console.log(`RESTORE_DATABASE_URL: ${descreverBanco(destino)}`);
 });

@@ -140,6 +140,9 @@ describe("ambiente dos scripts", () => {
     "usuario:segredo@host/base",
     "mysql://usuario:segredo@host/base",
     "segredo",
+    "postgresql://usuario:x@host/base?host=segredo",
+    "postgresql://usuario:x@host/base?sslmode=require&port=1&schema=segredo",
+    "postgresql://usuario:x@host/base?segredo",
   ])("recusa endereço ambíguo sem repetir nada dele: %s", (url) => {
     let mensagem = "";
     try {
@@ -149,6 +152,14 @@ describe("ambiente dos scripts", () => {
     }
     expect(mensagem).toMatch(/^Endereco do banco invalido/);
     expect(mensagem).not.toContain("segredo");
+  });
+
+  it("aceita os parâmetros usados com o Neon", () => {
+    expect(
+      descreverBanco(
+        "postgresql://usuario:x@host/base?sslmode=require&channel_binding=require&connect_timeout=15&pgbouncer=true",
+      ),
+    ).toBe("host/base");
   });
 
   it("aceita senha com caracteres especiais escapados", () => {

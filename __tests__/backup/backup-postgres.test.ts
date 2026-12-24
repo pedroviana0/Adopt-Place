@@ -1,6 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { descreverBanco } from "@/scripts/backup/ambiente";
 import {
   conectar,
   copiarBanco,
@@ -15,11 +16,11 @@ import {
 const url = process.env.BACKUP_TESTE_DATABASE_URL;
 
 const CRIAR = [
-  `CREATE TYPE "Situacao" AS ENUM ('ABERTA', 'FECHADA')`,
-  `CREATE TABLE "Pessoa" (
+  `CREATE TYPE public."Situacao" AS ENUM ('ABERTA', 'FECHADA')`,
+  `CREATE TABLE public."Pessoa" (
      "id" serial PRIMARY KEY,
      "nome" text NOT NULL,
-     "situacao" "Situacao",
+     "situacao" public."Situacao",
      "dia" date,
      "criadoEm" timestamp(3),
      "comFuso" timestamptz,
@@ -28,40 +29,50 @@ const CRIAR = [
      "etiquetas" text[],
      "animalId" integer
    )`,
-  `CREATE TABLE "Animal" (
+  `CREATE TABLE public."Animal" (
      "id" integer PRIMARY KEY,
-     "pessoaId" integer NOT NULL REFERENCES "Pessoa"("id")
+     "pessoaId" integer NOT NULL REFERENCES public."Pessoa"("id")
    )`,
   // Fecha o circulo: Pessoa aponta para Animal, que aponta para Pessoa.
-  `ALTER TABLE "Pessoa" ADD CONSTRAINT "Pessoa_animalId_fkey"
-     FOREIGN KEY ("animalId") REFERENCES "Animal"("id")`,
+  `ALTER TABLE public."Pessoa" ADD CONSTRAINT "Pessoa_animalId_fkey"
+     FOREIGN KEY ("animalId") REFERENCES public."Animal"("id")`,
 ];
 const ENCHER = [
-  `INSERT INTO "Pessoa"
+  `INSERT INTO public."Pessoa"
      ("nome", "situacao", "dia", "criadoEm", "comFuso", "latitude", "valor", "etiquetas")
    VALUES
      (E'Açã "aspas" \\\\ \\n fim', 'FECHADA', '2024-02-29', '2026-01-01 23:59:59.999',
       '2026-01-01 10:00:00.123456-03', 0.1::float8 + 0.2::float8, 1.10, '{a,"b,c",NULL}'),
      ('', NULL, NULL, NULL, NULL, NULL, NULL, NULL)`,
-  `INSERT INTO "Animal" VALUES (10, 1), (20, 2)`,
-  `UPDATE "Pessoa" SET "animalId" = "id" * 10`,
+  `INSERT INTO public."Animal" VALUES (10, 1), (20, 2)`,
+  `UPDATE public."Pessoa" SET "animalId" = "id" * 10`,
 ];
-const LIMPAR = `TRUNCATE "Pessoa", "Animal" RESTART IDENTITY`;
+const LIMPAR = `TRUNCATE public."Pessoa", public."Animal" RESTART IDENTITY`;
+
+// Folga para maquina lenta: o padrao do Vitest (5 s, 10 s nos hooks) corta DDL.
+vi.setConfig({ testTimeout: 60_000, hookTimeout: 60_000 });
 
 describe.skipIf(!url)("cópia e restauração em Postgres", () => {
   let prisma: PrismaClient;
   let criouTabelas = false;
 
   beforeAll(async () => {
-    if (!["127.0.0.1", "localhost"].includes(new URL(url!).hostname)) {
-      throw new Error("BACKUP_TESTE_DATABASE_URL precisa apontar para 127.0.0.1 ou localhost.");
+    // descreverBanco recusa parametro que desvie a conexao do host escrito.
+    if (
+      !/^(127\.0\.0\.1|localhost)(:\d+)?\/\w*_teste_copia$/.test(descreverBanco(url!)) ||
+      new URL(url!).search
+    ) {
+      throw new Error(
+        "BACKUP_TESTE_DATABASE_URL precisa ser um banco local com nome terminado em _teste_copia, sem parametros.",
+      );
     }
     prisma = conectar(url!);
     if (!(await examinarDestino(prisma)).semTabelas) {
       throw new Error("BACKUP_TESTE_DATABASE_URL precisa ser um banco sem tabelas.");
     }
+    // Numa transacao: ou cria tudo, e ai pode apagar no fim, ou nao cria nada.
+    await prisma.$transaction(CRIAR.map((comando) => prisma.$executeRawUnsafe(comando)));
     criouTabelas = true;
-    for (const comando of CRIAR) await prisma.$executeRawUnsafe(comando);
   });
 
   beforeEach(async () => {
@@ -74,8 +85,8 @@ describe.skipIf(!url)("cópia e restauração em Postgres", () => {
 
   afterAll(async () => {
     if (criouTabelas) {
-      await prisma.$executeRawUnsafe(`DROP TABLE IF EXISTS "Pessoa", "Animal" CASCADE`);
-      await prisma.$executeRawUnsafe(`DROP TYPE IF EXISTS "Situacao"`);
+      await prisma.$executeRawUnsafe(`DROP TABLE IF EXISTS public."Pessoa", public."Animal" CASCADE`);
+      await prisma.$executeRawUnsafe(`DROP TYPE IF EXISTS public."Situacao"`);
     }
     await prisma?.$disconnect();
   });
@@ -85,7 +96,7 @@ describe.skipIf(!url)("cópia e restauração em Postgres", () => {
       SELECT "nome", "situacao"::text, "dia"::text, "criadoEm"::text,
              ("comFuso" AT TIME ZONE 'UTC')::text AS "comFuso", "latitude", "valor"::text,
              "etiquetas"::text, "animalId"
-      FROM "Pessoa" ORDER BY "id"`;
+      FROM public."Pessoa" ORDER BY "id"`;
   const totais = async () => (await copiarBanco(prisma)).tabelas.map((t) => t.total);
   const chavesAdiaveis = async () =>
     prisma.$queryRaw`SELECT conname::text FROM pg_constraint WHERE contype = 'f' AND condeferrable`;
@@ -116,7 +127,7 @@ describe.skipIf(!url)("cópia e restauração em Postgres", () => {
     expect(await chavesAdiaveis()).toEqual([]);
     // A numeracao automatica continua de onde parou.
     expect(
-      await prisma.$queryRaw`INSERT INTO "Pessoa" ("nome") VALUES ('nova') RETURNING "id"`,
+      await prisma.$queryRaw`INSERT INTO public."Pessoa" ("nome") VALUES ('nova') RETURNING "id"`,
     ).toEqual([{ id: 3 }]);
   });
 

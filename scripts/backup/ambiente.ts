@@ -24,6 +24,10 @@ export function exigirVariavel(nome: Variavel): string {
   return valor;
 }
 
+// Parametros aceitos no endereco. Fica de fora tudo que muda o destino da
+// conexao por tras do que aparece na tela, como `host`, `port` e `schema`.
+const PARAMETROS = new Set(["sslmode", "channel_binding", "connect_timeout", "pgbouncer"]);
+
 /**
  * So host e nome do banco: usuario e senha nunca vao para a tela.
  *
@@ -40,10 +44,11 @@ export function descreverBanco(url: string): string {
     !endereco.hostname ||
     !/^\/[\w-]+$/.test(endereco.pathname) ||
     endereco.hash ||
+    [...endereco.searchParams.keys()].some((nome) => !PARAMETROS.has(nome)) ||
     url.split("@").length !== 2
   ) {
     throw new Error(
-      "Endereco do banco invalido. Use postgresql://usuario:senha@host/banco, com os caracteres especiais da senha escapados (@ vira %40, / vira %2F, # vira %23, ? vira %3F).",
+      `Endereco do banco invalido. Use postgresql://usuario:senha@host/banco, com os caracteres especiais da senha escapados (@ vira %40, / vira %2F, # vira %23, ? vira %3F). Parametros aceitos: ${[...PARAMETROS].join(", ")}.`,
     );
   }
   return `${endereco.host}${endereco.pathname}`;
