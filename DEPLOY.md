@@ -39,11 +39,14 @@ Contas, pagamentos, segredos e qualquer ação em produção dependem do ok do P
 | `VITE_DEMO_PASSWORD` | **não criar** | a mesma senha usada em `SEED_DEMO_PASSWORD` |
 
 `BACKEND_ORIGIN` é obrigatória: `https://`, sem barra no fim e sem caminho, por exemplo
-`https://api.exemplo.com`. Quem a lê é `frontend/vercel.ts`, que a Vercel executa no começo do build;
-ausente ou inválida, o deploy falha e o site anterior continua no ar. `npm run build` local e no CI
-não executa esse arquivo, portanto não precisa da variável, e também não prova o encaminhamento.
+`https://api.exemplo.com`. Quem a lê é `frontend/nitro.config.ts`, no começo do `vite build`;
+ausente ou inválida, o deploy falha e o site anterior continua no ar. o endereço
+vira uma regra de rota da própria Vercel dentro do pacote gerado. Fora da Vercel a variável é
+opcional: sem ela, o build local sai sem o encaminhamento, e em desenvolvimento quem encaminha é o
+proxy do Vite. O CI gera o pacote dos dois jeitos e confere a regra.
 
-Marque `BACKEND_ORIGIN` para **Production e Preview**; sem o escopo Preview, todo PR falha no build.
+Marque `BACKEND_ORIGIN` para **Production e Preview**, em **todo** projeto de frontend ligado a este
+repositório; sem o escopo Preview, todo PR falha no build daquele projeto.
 Nos projetos de produção, prefira desligar os deploys de preview: assim nenhum código de PR roda com
 as variáveis de produção.
 
@@ -135,13 +138,13 @@ O seed desloga todo mundo e troca os ids dos animais. Se a senha mudou, atualize
 3. Backend.
 4. `BACKEND_ORIGIN` criada nos projetos de frontend já existentes, em Production e Preview. O
    `vercel.json` atual ignora a variável, então criá-la antes não muda nada.
-5. Prova do `vercel.ts` em preview (seção abaixo) e merge.
+5. Prova do encaminhamento em preview (seção abaixo) e merge.
 6. Frontend, com as variáveis de demo criadas antes no projeto da demo.
 7. Produção nova e cópia de segurança.
 
-### Provar o `vercel.ts` em preview
+### Provar o encaminhamento em preview
 
-Antes do merge do PR que troca `frontend/vercel.json` por `frontend/vercel.ts`:
+Antes do merge do PR que tira o endereço do backend de `frontend/vercel.json`:
 
 1. No projeto do frontend da demo, criar `BACKEND_ORIGIN` em Production e Preview, com a origem do
    backend da demo.
@@ -158,8 +161,7 @@ Antes do merge do PR que troca `frontend/vercel.json` por `frontend/vercel.ts`:
    lendo, sem criar conta, fazer pedido nem enviar arquivo. O login se testa no ambiente local.
 4. Provar a trava: apagar `BACKEND_ORIGIN` só do escopo Preview e fazer Redeploy. O build tem de
    falhar citando a variável. Recriá-la em seguida e repetir o build.
-5. Se o passo 3 falhar, não faça o merge. A alternativa registrada na spec (C1) é a regra de rota do
-   Nitro.
+5. Se o passo 3 falhar, não faça o merge.
 
 ## Conferir depois de publicar
 
@@ -174,8 +176,9 @@ Antes do merge do PR que troca `frontend/vercel.json` por `frontend/vercel.ts`:
 **O site quebrou depois de um merge.** Na Vercel, no projeto afetado: Deployments → o deploy
 anterior → Instant Rollback. **No plano Hobby só dá para voltar ao deploy de produção imediatamente
 anterior** ([documentação](https://vercel.com/docs/instant-rollback)); se o defeito entrou antes dele,
-o caminho é reverter o PR no GitHub e esperar o novo deploy. Vale para backend e frontend, e cada deploy carrega o próprio
-encaminhamento de `/api`, então voltar o frontend também desfaz a troca por `vercel.ts`. Depois,
+o caminho é reverter o PR no GitHub e esperar o novo deploy. Vale para backend e frontend, e cada
+deploy carrega o próprio encaminhamento de `/api`, então voltar o frontend também volta o endereço do
+backend daquele deploy. Depois,
 reverta o PR no GitHub: enquanto a volta estiver ativa, novos merges não vão ao ar sozinhos. Com o
 revert publicado, promova-o: isso religa a publicação automática.
 
@@ -215,11 +218,16 @@ até o fim.
    npm ci
    $env:DATABASE_URL = $env:RESTORE_DATABASE_URL
    npm run backup:host
+   ```
+
+   **Pare e confira:** as duas linhas têm de mostrar o mesmo banco, o que acabou de ser restaurado. Se
+   o comando falhar ou os bancos diferirem, não siga. Só então:
+
+   ```powershell
    npx prisma migrate deploy
    ```
 
-   `backup:host` tem de mostrar o **mesmo** banco nas duas linhas antes do último comando. O
-   `migrate deploy` só olha para `DATABASE_URL`; sem ela no terminal, migraria o banco do `.env`.
+   O `migrate deploy` só olha para `DATABASE_URL`; sem ela no terminal, migraria o banco do `.env`.
 6. **Reaplicar as exclusões de conta feitas depois da cópia.** A cópia traz de volta quem pediu para
    sair, e isso precisa ser refeito antes de o banco receber acesso. _Passo reservado: a lista de
    exclusões e o comando nascem na spec 013. Até lá, confira à mão os pedidos recebidos desde a data
