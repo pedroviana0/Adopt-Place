@@ -54,6 +54,7 @@ retorno do upload `healthDocument`.
 | `VITE_DEMO_PASSWORD` | build do frontend, só na demo | senha das contas de demonstração |
 | `SEED_DEMO_PASSWORD` | quem roda o seed | obrigatória, mínimo de 12 caracteres |
 | `PERMITIR_SEED_DEMO` | quem roda o seed | precisa ser `true` |
+| `SEED_APAGAR_CADASTROS` | quem roda o seed | só quando a demo tem usuários fora de `@example.com`: o servidor e o banco exatos, como o seed mostra ao recusar |
 
 A senha da conta de administrador da demo é sorteada pelo seed e não é exibida.
 
@@ -61,4 +62,5 @@ A senha da conta de administrador da demo é sorteada pelo seed e não é exibid
 
 Model `ConfiguracaoAmbiente` (`id` fixo `"ambiente"`, `demo Boolean @default(false)`). A linha não é
 criada por migration. Só o script `marcar-banco-demo` a cria, e ele recusa banco que já tenha
-usuários com e-mail fora de `@example.com`.
+usuários com e-mail fora de `@example.com`. O seed conta esses usuários de novo a cada execução: a marca
+diz o que o banco era, e a contagem diz o que ele é agora.

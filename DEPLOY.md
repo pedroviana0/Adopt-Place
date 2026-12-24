@@ -55,7 +55,7 @@ Toda variável `VITE_*` vai para o pacote que o navegador baixa. Nunca ponha seg
 `VITE_DEMO_PASSWORD` só existe porque as contas da demo são públicas de propósito.
 
 **Só no terminal de quem executa**, nunca na Vercel nem em arquivo: `SEED_DEMO_PASSWORD` (12
-caracteres ou mais), `PERMITIR_SEED_DEMO`, `RESTORE_DATABASE_URL` e `BACKUP_ENCRYPTION_KEY`.
+caracteres ou mais), `PERMITIR_SEED_DEMO`, `SEED_APAGAR_CADASTROS`, `RESTORE_DATABASE_URL` e `BACKUP_ENCRYPTION_KEY`.
 
 ## Scripts do banco
 
@@ -68,7 +68,7 @@ do `.env` sem avisar**: defina e confira o host antes de cada comando desta tabe
 | `npm run dados:referencia` | sim | dispensável | insere espécies, raças e municípios. Pode repetir; nunca apaga |
 | `npm run admin:criar` | sim | não | cria um administrador, sem mostrar nem gravar a senha |
 | `npm run demo:marcar` | **nunca** | uma vez | grava no banco a marca de demo. Recusa banco com e-mail fora de `@example.com` |
-| `npm run prisma:seed` | **nunca** | sim | apaga tudo e recria os dados fictícios. Exige a marca, `PERMITIR_SEED_DEMO=true` e `SEED_DEMO_PASSWORD` |
+| `npm run prisma:seed` | **nunca** | sim | apaga tudo e recria os dados fictícios. Exige a marca, `PERMITIR_SEED_DEMO=true` e `SEED_DEMO_PASSWORD`. Com cadastros de visitantes, exige também `SEED_APAGAR_CADASTROS` |
 
 ### Apontar o terminal para um banco
 
