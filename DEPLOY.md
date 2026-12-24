@@ -41,7 +41,7 @@ Contas, pagamentos, segredos e qualquer ação em produção dependem do ok do P
 
 `BACKEND_ORIGIN` é obrigatória: `https://`, sem barra no fim e sem caminho, por exemplo
 `https://api.exemplo.com`. Quem a lê é `frontend/nitro.config.ts`, no começo do `vite build`;
-ausente ou inválida, o deploy falha e o site anterior continua no ar. o endereço
+ausente ou inválida, o deploy falha e o site anterior continua no ar. O endereço
 vira uma regra de rota da própria Vercel dentro do pacote gerado. Fora da Vercel a variável é
 opcional: sem ela, o build local sai sem o encaminhamento, e em desenvolvimento quem encaminha é o
 proxy do Vite. O CI gera o pacote dos dois jeitos e confere a regra.
@@ -137,15 +137,15 @@ O seed desloga todo mundo e troca os ids dos animais. Se a senha mudou, atualize
 1. CI.
 2. Migration de `ConfiguracaoAmbiente` e do limite de login, aplicada nos bancos.
 3. Backend.
-4. `BACKEND_ORIGIN` criada nos projetos de frontend já existentes, em Production e Preview. O
-   `vercel.json` atual ignora a variável, então criá-la antes não muda nada.
+4. `BACKEND_ORIGIN` criada nos projetos de frontend já existentes, em Production e Preview,
+   antes de publicar uma versão que tenha `frontend/nitro.config.ts` (PR #151 em diante).
 5. Prova do encaminhamento em preview (seção abaixo) e merge.
 6. Frontend, com as variáveis de demo criadas antes no projeto da demo.
 7. Produção nova e cópia de segurança.
 
 ### Provar o encaminhamento em preview
 
-Antes do merge do PR que tira o endereço do backend de `frontend/vercel.json`:
+Feito no PR #151. Repita ao mudar `frontend/nitro.config.ts` ou `frontend/backend-origin.ts`, antes do merge:
 
 1. No projeto do frontend da demo, criar `BACKEND_ORIGIN` em Production e Preview, com a origem do
    backend da demo. Em Settings, Environment Variables, conferir que a opção **Enable access to

@@ -131,7 +131,9 @@ PERMITIR_SEED_DEMO=true SEED_DEMO_PASSWORD='<escolha uma, com 12 caracteres ou m
 
 No PowerShell, defina antes as variáveis com `$env:PERMITIR_SEED_DEMO = "true"` e
 `$env:SEED_DEMO_PASSWORD = "..."`. As duas ficam só no terminal: não grave `PERMITIR_SEED_DEMO` em
-arquivo nenhum, nem no `.env`, porque ela autoriza apagar todos os dados do banco.
+arquivo nenhum, nem no `.env`, porque ela autoriza apagar todos os dados do banco. O seed mostra em qual
+banco vai mexer; se houver nele usuários fora de `@example.com`, recusa e explica a variável
+`SEED_APAGAR_CADASTROS`.
 
 Para um banco sem dados fictícios, só com espécies, raças e municípios, use
 `npm run dados:referencia`. Para criar um administrador, `npm run admin:criar`.
@@ -222,7 +224,7 @@ frontend/src/routes/     páginas do frontend TanStack
 frontend/src/components/ componentes de interface e produto
 frontend/src/lib/data/   clientes tipados para /api
 specs/                   especificações, planos e registros de entrega
-docs/                    revisões (segurança)
+docs/                    revisão de segurança e operação (cópia de segurança)
 ```
 
 ## Deploy
@@ -235,8 +237,8 @@ variáveis de cada ambiente, a ordem de publicação e o plano de volta, está e
 ## Documentação do projeto
 
 - [`CLAUDE.md`](./CLAUDE.md): contexto canônico, arquitetura e guardrails.
-- [`specs/README.md`](./specs/README.md): índice das funcionalidades especificadas (001 a 011).
-- [`specs/011-reforma-visual-painel/ENTREGA.md`](./specs/011-reforma-visual-painel/ENTREGA.md):
+- [`specs/README.md`](./specs/README.md): índice das funcionalidades especificadas (001 a 012).
+- [`specs/012-seguranca-e-ambientes/ENTREGA.md`](./specs/012-seguranca-e-ambientes/ENTREGA.md):
   entrega mais recente.
 - [`docs/seguranca/revisao-banca-2026-11-29.md`](./docs/seguranca/revisao-banca-2026-11-29.md):
   revisão de segurança.

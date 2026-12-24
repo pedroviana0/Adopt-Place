@@ -251,7 +251,7 @@ commit: **sem hash não é registro, é lembrança.**
 
 ## 10. Estado atual (handoff) — atualizado 2026-12-24
 
-**Specs 001 a 012 mergeadas** (a 012 até o PR #156); TCC apresentado em 02/12/2026.
+**Specs 001 a 012 mergeadas** (a 012 até o PR #158); TCC apresentado em 02/12/2026.
 
 > **Em andamento:** spec **013**, contas e confiança.
 >
@@ -330,7 +330,7 @@ cd "…\adopt-place-git"; npm run dev                    # backend :3000
 cd "…\adopt-place-git"; npm --prefix frontend run dev  # front   :8080
 ```
 
-`.env` local é git-ignored. Senha de todas: `(peça ao mantenedor)`.
+`.env` local é git-ignored. Senha: a `SEED_DEMO_PASSWORD` usada no seed; a do administrador é sorteada.
 `adotante.aprovado@` · `adotante.pendente@` · `organizacao.teste@` · `organizacao.resende@` ·
 `acolhedor.teste@` · `acolhedor.angra@` · `admin.teste@` (`example.com`).
 

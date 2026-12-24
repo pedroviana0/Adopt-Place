@@ -4,7 +4,7 @@
 |---|---|
 | **Período** | 2026-12-24 → |
 | **Branch** | `012-seguranca-e-ambientes` e uma branch por PR de `tasks.md` |
-| **PRs** | #149, #150, #151, #152, #153, #154, #155, #156 |
+| **PRs** | #149, #150, #151, #152, #153, #154, #155, #156, #157, #158 |
 | **Status** | CÓDIGO ENTREGUE. Falta criar o ambiente de produção separado (seção 4) |
 | **Spec** | [`spec.md`](spec.md) |
 
@@ -30,6 +30,7 @@
 | #152 | `2bca201` | Limite de login no banco, trava do seed e os scripts `demo:marcar`, `dados:referencia` e `admin:criar` |
 | #151 | `52da471` | `BACKEND_ORIGIN`, comandos `backup:*`, `DEPLOY.md` e `README.md` revisados |
 | #155 | `24399eb` | `getServerSession` lê o estado e o perfil da conta no banco, a cada chamada |
+| #157 | ver histórico | Falha ao ler a sessão com nova tentativa; página logada sem sessão vai ao login; capacidade da ONG opcional |
 | #156 | `133c178` | Seed confere de novo os usuários antes de apagar; endereço do banco com parâmetros restritos |
 
 **Migration:** `20261224120000_ambiente_e_limite_de_login`, aplicada na produção em 2026-12-24, antes
@@ -41,7 +42,7 @@ do merge do #152. Só cria duas tabelas e um índice.
 |---|---|
 | SC-01 | Busca pela senha antiga nos arquivos versionados: nenhuma ocorrência. Ela segue no histórico do git, então não pode voltar a ser usada |
 | SC-02 | `frontend/scripts/verificar-pacote.mjs`, no CI, nos pacotes de produção e de demonstração. Conferido também nos arquivos do site publicado |
-| SC-03 | `__tests__/api/health-document-file.test.ts` |
+| SC-03 | Acesso: `__tests__/api/health-document-file.test.ts`. Endereço fora das respostas: `__tests__/api/health-documents.test.ts` e `__tests__/queries/documentos-saude.test.ts` |
 | SC-04 | `__tests__/integration/scripts-de-banco.test.ts`, com contagem de todas as tabelas |
 | SC-05 | Passo "Copia de seguranca e restauracao em banco vazio" do CI |
 | SC-06 | `__tests__/integration/login-rate-limit.test.ts`, com processos diferentes |
