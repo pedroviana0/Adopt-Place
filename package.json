@@ -15,6 +15,9 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:seed": "prisma db seed",
     "prisma:seed:municipios": "tsx prisma/seed-municipios.ts",
+    "demo:marcar": "tsx scripts/marcar-banco-demo.ts",
+    "dados:referencia": "tsx scripts/dados-referencia.ts",
+    "admin:criar": "tsx scripts/criar-admin.ts",
     "test": "vitest run",
     "test:watch": "vitest"
   },

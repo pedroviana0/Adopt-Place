@@ -11,15 +11,17 @@ import {
   PrecisaoCoordenada,
   Prisma,
 } from "@prisma/client";
+import { randomBytes } from "node:crypto";
+
 import bcrypt from "bcryptjs";
 
 import { normalizarNomeMunicipio } from "../lib/municipios";
 import { ANIMAIS_DEMO, SENINHA, type AnimalDemo } from "./demo-animais";
 import { createDemoBanca } from "./demo-banca";
+import { exigirBancoDemo, lerAutorizacaoDoSeed, SeedRecusadoError } from "./demo-guard";
 import { seedMunicipios } from "./seed-municipios";
 
 const prisma = new PrismaClient();
-const DEMO_PASSWORD = "AdoptPlace@2026";
 
 async function clearTestData(): Promise<void> {
   await prisma.$transaction([
@@ -42,6 +44,7 @@ async function clearTestData(): Promise<void> {
     prisma.account.deleteMany(),
     prisma.session.deleteMany(),
     prisma.verificationToken.deleteMany(),
+    prisma.tentativaLogin.deleteMany(),
     prisma.adotante.deleteMany(),
     prisma.organizacao.deleteMany(),
     prisma.acolhedorIndependente.deleteMany(),
@@ -88,13 +91,16 @@ async function localizacaoDe(chave: ChaveCidade) {
   };
 }
 
-async function createDemoUsers(): Promise<void> {
-  const senhaHash = await bcrypt.hash(DEMO_PASSWORD, 12);
+async function createDemoUsers(senha: string): Promise<void> {
+  const senhaHash = await bcrypt.hash(senha, 12);
+  // A senha da demo e publica. A do administrador e sorteada e nao e exibida:
+  // ninguem entra nessa conta. Para ter um administrador, use `admin:criar`.
+  const senhaHashAdmin = await bcrypt.hash(randomBytes(32).toString("base64url"), 12);
 
   await prisma.usuario.create({
     data: {
       email: "admin.teste@example.com",
-      senhaHash,
+      senhaHash: senhaHashAdmin,
       tipoPerfil: TipoPerfil.ADMIN,
       ativo: true,
     },
@@ -415,11 +421,15 @@ async function createSeninha(
 }
 
 async function main(): Promise<void> {
+  // Tudo que pode recusar o seed vem antes da primeira escrita.
+  const senha = lerAutorizacaoDoSeed(process.env);
+  await exigirBancoDemo(prisma);
+
   // Municipios sao dado de referencia: ficam fora do clearTestData e sao
   // populados antes das contas, que apontam para eles.
   await seedMunicipios(prisma);
   await clearTestData();
-  await createDemoUsers();
+  await createDemoUsers(senha);
   const lares = await createDemoLaresTemporarios();
   await createDemoAnimals(lares);
   // Estado que o roteiro da banca final precisa (saude, vinculos, triagem,
@@ -432,7 +442,7 @@ main()
     await prisma.$disconnect();
   })
   .catch(async (error: unknown) => {
-    console.error(error);
+    console.error(error instanceof SeedRecusadoError ? error.message : error);
     await prisma.$disconnect();
     process.exit(1);
   });
