@@ -13,6 +13,7 @@ import {
 } from "@prisma/client";
 
 import { ANIMAIS_DEMO, SENINHA, type AnimalDemo } from "./demo-animais";
+import { exigirBancoDemo } from "./demo-guard";
 
 /*
  * Estado que o roteiro da banca final (v3) precisa encontrar no sistema.
@@ -260,6 +261,7 @@ async function criarRegistro(
 }
 
 export async function createDemoBanca(prisma: PrismaClient, hoje = new Date()): Promise<void> {
+  await exigirBancoDemo(prisma);
   const organizacao = await prisma.organizacao.findFirst({
     where: { usuario: { email: "organizacao.teste@example.com" } },
     select: { id: true },
