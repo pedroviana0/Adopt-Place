@@ -422,6 +422,45 @@ describe("aceite no cadastro", () => {
     expect(depoisDaResposta).toHaveBeenCalledTimes(1);
   });
 
+  it("organizacao sem CNPJ: CPF do responsavel e Instagram no lugar dele", async () => {
+    const semCnpj = {
+      semCnpj: true,
+      cnpj: undefined,
+      responsavelCpf: "529.982.247-25",
+      instagram: "@cia",
+    };
+    expect((await enviar("organizacao", semCnpj)).status).toBe(201);
+    const { create } = createUser.mock.calls[0][0].data.organizacao!;
+    expect(create).toMatchObject({ responsavelCpf: "52998224725", instagram: "@cia" });
+    expect(create).not.toHaveProperty("cnpj");
+    // O mesmo CPF pode ter conta de adotante: ela nem e consultada.
+    expect(findAdopter).not.toHaveBeenCalled();
+
+    createUser.mockClear();
+    for (const [campo, mudancas] of [
+      ["cnpj", { semCnpj: undefined, cnpj: undefined }],
+      ["cnpj", { ...semCnpj, cnpj: "04252011000110" }],
+      ["responsavelCpf", { ...semCnpj, responsavelCpf: undefined }],
+      ["responsavelCpf", { ...semCnpj, responsavelCpf: "11111111111" }],
+      ["responsavelCpf", { responsavelCpf: "52998224725" }],
+      ["instagram", { ...semCnpj, instagram: undefined }],
+      ["instagram", { ...semCnpj, instagram: "  " }],
+    ] as [string, Record<string, unknown>][]) {
+      const resposta = await enviar("organizacao", mudancas);
+      expect(resposta.status).toBe(400);
+      expect(Object.keys((await resposta.json()).error.fieldErrors)).toEqual([campo]);
+    }
+
+    findOrganization.mockResolvedValue({ id: "outra" } as never);
+    const repetida = await enviar("organizacao", semCnpj);
+    expect(repetida.status).toBe(409);
+    expect((await repetida.json()).error).toMatchObject({
+      code: "CPF_ALREADY_EXISTS",
+      fieldErrors: { responsavelCpf: [expect.any(String)] },
+    });
+    expect(createUser).not.toHaveBeenCalled();
+  });
+
   it.each(tipos)("%s: cada marcacao e obrigatoria e so `true` passa", async (tipo) => {
     for (const campo of ["aceitaTermos", "cientePrivacidade", "maiorDeIdade"]) {
       for (const valor of [undefined, false, "true", 1]) {

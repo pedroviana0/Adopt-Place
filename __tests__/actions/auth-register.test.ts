@@ -55,6 +55,7 @@ describe("createOrganizationAccount", () => {
       email: "org@example.com",
       password: "SenhaSegura123!",
       razaoSocial: "  PROTEÇÃO   À VIDA  ",
+      semCnpj: false,
       cnpj: "12345678000199",
       telefone: "24999999999",
       endereco: "Rua A",

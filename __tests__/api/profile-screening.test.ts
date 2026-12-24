@@ -41,7 +41,9 @@ const organizationProfile = {
     razaoSocial: "Cia Animal",
     descricao: "Resgate e cuidado animal.",
     fotoUrl: "https://cdn.example.com/org.jpg",
-    cnpj: "12345678000199",
+    cnpj: "12345678000199" as string | null,
+    responsavelCpf: null as string | null,
+    instagram: null as string | null,
     telefone: "24999999999",
     endereco: "Rua A",
     cidade: "Volta Redonda",
@@ -126,6 +128,8 @@ describe("profile API", () => {
         descricao: "Resgate e cuidado animal.",
         fotoUrl: "https://cdn.example.com/org.jpg",
         cnpj: "12345678000199",
+        responsavelCpf: null,
+        instagram: null,
         telefone: "24999999999",
         endereco: "Rua A",
         cidade: "Volta Redonda",
@@ -154,11 +158,45 @@ describe("profile API", () => {
       new Request("http://localhost/api/perfil", {
         method: "PATCH",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ razaoSocial: "Novo nome", cnpj: "00000000000000" }),
+        body: JSON.stringify({ razaoSocial: "Novo nome", cnpj: "04252011000110" }),
       }),
     );
 
     expect(response.status).toBe(400);
+    expect((await response.json()).error).toMatchObject({
+      code: "VALIDATION_ERROR",
+      fieldErrors: { cnpj: [expect.any(String)] },
+    });
+    expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  it("organizacao: Instagram editavel, mas obrigatorio sem CNPJ, e CPF do responsavel fixo", async () => {
+    mockedGetServerSession.mockResolvedValue(session());
+    updateUser.mockResolvedValue(organizationProfile as never);
+    const editar = (corpo: unknown) =>
+      patchProfile(
+        new Request("http://localhost/api/perfil", { method: "PATCH", body: JSON.stringify(corpo) }),
+      );
+    const { organizacao } = organizationProfile;
+
+    findUser.mockResolvedValue(organizationProfile as never);
+    expect((await editar({ instagram: " @cia " })).status).toBe(200);
+    expect(updateUser).toHaveBeenLastCalledWith(
+      expect.objectContaining({ data: { organizacao: { update: { instagram: "@cia" } } } }),
+    );
+    expect((await editar({ instagram: "" })).status).toBe(200);
+    expect((await editar({ responsavelCpf: "52998224725" })).status).toBe(400);
+
+    updateUser.mockClear();
+    findUser.mockResolvedValue({
+      ...organizationProfile,
+      organizacao: { ...organizacao, cnpj: null, responsavelCpf: "52998224725" },
+    } as never);
+    for (const instagram of ["", null]) {
+      const recusado = await editar({ instagram });
+      expect(recusado.status).toBe(400);
+      expect((await recusado.json()).error.fieldErrors.instagram).toHaveLength(1);
+    }
     expect(updateUser).not.toHaveBeenCalled();
   });
 

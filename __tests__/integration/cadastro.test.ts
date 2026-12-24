@@ -1,0 +1,153 @@
+import { randomUUID } from "node:crypto";
+
+import { temBancoLocal } from "./apoio/schema-proprio";
+
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { GET as buscar } from "@/app/api/busca/organizacoes/route";
+import { POST } from "@/app/api/cadastro/[tipo]/route";
+import { GET as lerPerfil, PATCH as editarPerfil } from "@/app/api/perfil/route";
+import { GET as perfilPublico } from "@/app/api/perfis/organizacao/[id]/route";
+import { getServerSession } from "@/lib/auth";
+import { VERSOES_LEGAIS } from "@/lib/legal";
+import { prisma } from "@/lib/prisma";
+
+vi.unmock("@/lib/prisma");
+vi.setConfig({ testTimeout: 60_000 });
+
+const CPF = "52998224725";
+const CNPJ = "04252011000110";
+
+const enviar = (tipo: "organizacao" | "adotante", campos: Record<string, unknown>) =>
+  POST(
+    new Request(`http://localhost/api/cadastro/${tipo}`, {
+      method: "POST",
+      body: JSON.stringify({
+        email: `cadastro-${randomUUID()}@example.com`,
+        password: "senha-de-teste",
+        telefone: "24999999999",
+        endereco: "Rua A",
+        cep: "27255000",
+        municipioId: "3306305",
+        aceitaTermos: true,
+        cientePrivacidade: true,
+        maiorDeIdade: true,
+        versaoTermos: VERSOES_LEGAIS.termos,
+        versaoPrivacidade: VERSOES_LEGAIS.privacidade,
+        ...campos,
+      }),
+    }),
+    { params: Promise.resolve({ tipo }) },
+  );
+const ong = (campos: Record<string, unknown> = {}) =>
+  enviar("organizacao", {
+    razaoSocial: "Patinhas Unidas",
+    responsavelNome: "Ana Silva",
+    semCnpj: true,
+    responsavelCpf: CPF,
+    instagram: "@patinhas",
+    ...campos,
+  });
+const editar = (corpo: unknown) =>
+  editarPerfil(
+    new Request("http://localhost/api/perfil", { method: "PATCH", body: JSON.stringify(corpo) }),
+  );
+
+describe.skipIf(!temBancoLocal)("cadastro no Postgres", () => {
+  beforeAll(async () => {
+    await prisma.municipio.create({
+      data: {
+        codigoIbge: "3306305",
+        nome: "Volta Redonda",
+        nomeNormalizado: "volta redonda",
+        uf: "RJ",
+        latitude: -22.52,
+        longitude: -44.1,
+      },
+    });
+  });
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    // Provedor de CEP fora do ar: nenhum teste usa a rede.
+    vi.stubGlobal("fetch", vi.fn().mockRejectedValue(new Error("sem rede")));
+    await prisma.usuario.deleteMany();
+  });
+  afterAll(() => prisma.$disconnect());
+
+  it("uma ONG por CPF, mesmo com cadastros simultaneos; adotante pode ter o mesmo CPF", async () => {
+    const respostas = await Promise.all([ong(), ong(), ong()]);
+    expect(respostas.map((r) => r.status).sort()).toEqual([201, 409, 409]);
+    for (const resposta of respostas.filter((r) => r.status === 409)) {
+      expect((await resposta.json()).error).toMatchObject({
+        code: "CPF_ALREADY_EXISTS",
+        fieldErrors: { responsavelCpf: [expect.any(String)] },
+      });
+    }
+    expect(await prisma.usuario.count()).toBe(1);
+    expect(await prisma.aceiteLegal.count()).toBe(3);
+
+    const adotante = await enviar("adotante", { nomeCompleto: "Ana Silva", cpf: CPF });
+    expect(adotante.status).toBe(201);
+  });
+
+  it("falha ao gravar os aceites nao deixa conta para tras", async () => {
+    await expect(
+      prisma.usuario.create({
+        data: {
+          email: "metade@example.com",
+          senhaHash: "x",
+          tipoPerfil: "ADMIN",
+          aceites: {
+            create: [
+              { documento: "TERMOS", versao: "1" },
+              { documento: "TERMOS", versao: "1" },
+            ],
+          },
+        },
+      }),
+    ).rejects.toThrow();
+    expect(await prisma.usuario.count()).toBe(0);
+  });
+
+  it("CPF do responsavel aparece so para a propria conta, e o CNPJ entra uma vez", async () => {
+    const { user } = await (await ong()).json();
+    expect(JSON.stringify(user)).not.toContain(CPF);
+    vi.mocked(getServerSession).mockResolvedValue({ user: { id: user.id } } as never);
+
+    const { profile } = await (await lerPerfil()).json();
+    expect(profile).toMatchObject({ cnpj: null, responsavelCpf: CPF, instagram: "@patinhas" });
+
+    const id = user.profileId;
+    const publicas = await Promise.all([
+      perfilPublico(new Request(`http://localhost/api/perfis/organizacao/${id}`), {
+        params: Promise.resolve({ id }),
+      }),
+      buscar(new Request("http://localhost/api/busca/organizacoes?q=patinhas")),
+    ]);
+    for (const resposta of publicas) {
+      expect(resposta.status).toBe(200);
+      const texto = await resposta.text();
+      expect(texto).toContain("Patinhas Unidas");
+      expect(texto).not.toContain(CPF);
+      expect(texto).not.toContain("responsavelCpf");
+    }
+
+    const status = await Promise.all([editar({ cnpj: CNPJ }), editar({ cnpj: "11222333000181" })]);
+    expect(status.map((r) => r.status).sort()).toEqual([200, 400]);
+    const salva = await prisma.organizacao.findUniqueOrThrow({ where: { id } });
+    expect(salva.responsavelCpf).toBe(CPF);
+    expect([CNPJ, "11222333000181"]).toContain(salva.cnpj);
+    expect((await editar({ cnpj: CNPJ })).status).toBe(400);
+  });
+
+  it("CNPJ de outra organizacao da 409", async () => {
+    expect(
+      (await ong({ semCnpj: false, cnpj: CNPJ, responsavelCpf: undefined })).status,
+    ).toBe(201);
+    const { user } = await (await ong()).json();
+    vi.mocked(getServerSession).mockResolvedValue({ user: { id: user.id } } as never);
+    const resposta = await editar({ cnpj: CNPJ });
+    expect(resposta.status).toBe(409);
+    expect((await resposta.json()).error.code).toBe("CNPJ_ALREADY_EXISTS");
+  });
+});

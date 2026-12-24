@@ -43,6 +43,8 @@ const profileSelect = {
       descricao: true,
       fotoUrl: true,
       cnpj: true,
+      responsavelCpf: true,
+      instagram: true,
       telefone: true,
       endereco: true,
       cidade: true,
@@ -173,6 +175,25 @@ function validationResponse(error: z.ZodError) {
   );
 }
 
+const cnpjJaInformado = () =>
+  errorResponse(400, "VALIDATION_ERROR", "Revise os campos informados.", {
+    cnpj: ["O CNPJ já foi informado e não pode ser trocado por aqui."],
+  });
+
+/** O CNPJ entra uma vez so, e sem ele o Instagram e obrigatorio. */
+function recusaDaOrganizacao(
+  atual: { cnpj: string | null } | null,
+  patch: { cnpj?: string; instagram?: string | null },
+): NextResponse | null {
+  if (patch.cnpj && atual?.cnpj) return cnpjJaInformado();
+  if (patch.instagram === null && !atual?.cnpj && !patch.cnpj) {
+    return errorResponse(400, "VALIDATION_ERROR", "Revise os campos informados.", {
+      instagram: ["Sem CNPJ, o Instagram da organização é obrigatório."],
+    });
+  }
+  return null;
+}
+
 /**
  * E-mail novo exige a senha atual, volta a ficar sem confirmacao e invalida os
  * links ja enviados, tudo na mesma escrita do perfil.
@@ -227,6 +248,7 @@ export async function PATCH(request: Request) {
     return parsedBody.response;
   }
 
+  let informouCnpj = false;
   try {
     let updated: ProfileUser;
     let novoEmail: string | null;
@@ -250,6 +272,8 @@ export async function PATCH(request: Request) {
       const parsed = organizationProfileUpdateSchema.safeParse(parsedBody.body);
       if (!parsed.success) return validationResponse(parsed.error);
       const { email, senhaAtual, ...profile } = parsed.data;
+      const recusa = recusaDaOrganizacao(current.user.organizacao, profile);
+      if (recusa) return recusa;
       const troca = await prepararTrocaDeEmail(current.user, email, senhaAtual, request);
       if ("response" in troca) return troca.response;
       novoEmail = troca.novoEmail;
@@ -263,16 +287,27 @@ export async function PATCH(request: Request) {
             }
           : {}),
       };
-      updated = await prisma.usuario.update({
-        where: { id: current.user.id },
-        data: {
-          ...troca.data,
-          organizacao: {
-            update: await aplicarLocalizacaoNoPatch(organizationPatch),
-          },
-        },
-        select: profileSelect,
-      });
+      const { cnpj, ...patch } = await aplicarLocalizacaoNoPatch(organizationPatch);
+      informouCnpj = cnpj !== undefined;
+      const { id } = current.user;
+      const salvar = (db: Prisma.TransactionClient) =>
+        db.usuario.update({
+          where: { id },
+          data: { ...troca.data, organizacao: { update: patch } },
+          select: profileSelect,
+        });
+      updated = informouCnpj
+        ? await prisma.$transaction(async (tx) => {
+            // Condicao e gravacao num UPDATE so: de dois pedidos ao mesmo
+            // tempo, apenas o primeiro informa o CNPJ.
+            await tx.organizacao.update({
+              where: { usuarioId: id, AND: { cnpj: null } },
+              data: { cnpj },
+              select: { id: true },
+            });
+            return salvar(tx);
+          })
+        : await salvar(prisma);
     } else if (current.user.tipoPerfil === TipoPerfil.ACOLHEDOR) {
       const parsed = fosterProfileUpdateSchema.safeParse(parsedBody.body);
       if (!parsed.success) return validationResponse(parsed.error);
@@ -317,9 +352,21 @@ export async function PATCH(request: Request) {
         : errorResponse(400, error.code, error.message);
     }
     if (
+      informouCnpj &&
+      error instanceof Prisma.PrismaClientKnownRequestError &&
+      error.code === "P2025"
+    ) {
+      return cnpjJaInformado();
+    }
+    if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"
     ) {
+      if (String(error.meta?.target ?? "").includes("cnpj")) {
+        return errorResponse(409, "CNPJ_ALREADY_EXISTS", "CNPJ ja cadastrado.", {
+          cnpj: ["CNPJ ja cadastrado."],
+        });
+      }
       return errorResponse(
         409,
         "EMAIL_ALREADY_EXISTS",

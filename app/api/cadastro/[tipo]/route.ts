@@ -88,8 +88,7 @@ export async function POST(
         CPF_ALREADY_EXISTS: "CPF ja cadastrado.",
         CNPJ_ALREADY_EXISTS: "CNPJ ja cadastrado.",
       } as const;
-      const field = error.code === "EMAIL_ALREADY_EXISTS" ? "email" : error.code === "CPF_ALREADY_EXISTS" ? "cpf" : "cnpj";
-      return errorResponse(409, error.code, messages[error.code], { [field]: [messages[error.code]] });
+      return errorResponse(409, error.code, messages[error.code], { [error.field]: [messages[error.code]] });
     }
     if (error instanceof LegalDesatualizadoError) {
       return errorResponse(409, error.code, error.message);

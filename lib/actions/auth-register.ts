@@ -29,7 +29,11 @@ export type RegistrationConflictCode =
   | "CNPJ_ALREADY_EXISTS";
 
 export class RegistrationConflictError extends Error {
-  constructor(readonly code: RegistrationConflictCode) {
+  constructor(
+    readonly code: RegistrationConflictCode,
+    /** Campo do formulario que causou o conflito. */
+    readonly field: "email" | "cpf" | "cnpj" | "responsavelCpf",
+  ) {
     super(code);
     this.name = "RegistrationConflictError";
   }
@@ -54,7 +58,7 @@ async function assertEmailAvailable(email: string): Promise<void> {
   });
 
   if (existing) {
-    throw new RegistrationConflictError("EMAIL_ALREADY_EXISTS");
+    throw new RegistrationConflictError("EMAIL_ALREADY_EXISTS", "email");
   }
 }
 
@@ -68,7 +72,7 @@ async function assertCpfAvailable(cpf: string): Promise<void> {
   ]);
 
   if (adopter || foster) {
-    throw new RegistrationConflictError("CPF_ALREADY_EXISTS");
+    throw new RegistrationConflictError("CPF_ALREADY_EXISTS", "cpf");
   }
 }
 
@@ -108,13 +112,16 @@ function mapUniqueConstraint(error: unknown): never {
       ? error.meta.target.join(",")
       : String(error.meta?.target ?? "");
 
+    if (target.includes("responsavelCpf")) {
+      throw new RegistrationConflictError("CPF_ALREADY_EXISTS", "responsavelCpf");
+    }
     if (target.includes("cpf")) {
-      throw new RegistrationConflictError("CPF_ALREADY_EXISTS");
+      throw new RegistrationConflictError("CPF_ALREADY_EXISTS", "cpf");
     }
     if (target.includes("cnpj")) {
-      throw new RegistrationConflictError("CNPJ_ALREADY_EXISTS");
+      throw new RegistrationConflictError("CNPJ_ALREADY_EXISTS", "cnpj");
     }
-    throw new RegistrationConflictError("EMAIL_ALREADY_EXISTS");
+    throw new RegistrationConflictError("EMAIL_ALREADY_EXISTS", "email");
   }
 
   throw error;
@@ -184,13 +191,15 @@ export async function createOrganizationAccount(
 ): Promise<RegisteredUserDTO> {
   exigirVersoesAtuais(input);
   await assertEmailAvailable(input.email);
-  const existingCnpj = await prisma.organizacao.findUnique({
-    where: { cnpj: input.cnpj },
-    select: { id: true },
-  });
-
-  if (existingCnpj) {
-    throw new RegistrationConflictError("CNPJ_ALREADY_EXISTS");
+  // Uma organizacao por CNPJ ou, sem ele, por CPF de responsavel. O mesmo CPF
+  // pode ter conta de adotante: por isso so organizacoes sao consultadas.
+  const documento = input.semCnpj
+    ? { responsavelCpf: input.responsavelCpf }
+    : { cnpj: input.cnpj };
+  if (await prisma.organizacao.findUnique({ where: documento, select: { id: true } })) {
+    throw input.semCnpj
+      ? new RegistrationConflictError("CPF_ALREADY_EXISTS", "responsavelCpf")
+      : new RegistrationConflictError("CNPJ_ALREADY_EXISTS", "cnpj");
   }
 
   const localizacao = await resolverOuFalhar(input);
@@ -200,7 +209,8 @@ export async function createOrganizationAccount(
       create: {
         razaoSocial: input.razaoSocial,
         razaoSocialNormalizada: normalizarNomeMunicipio(input.razaoSocial),
-        cnpj: input.cnpj,
+        ...documento,
+        instagram: input.instagram,
         telefone: input.telefone,
         endereco: input.endereco,
         ...camposDeLocalizacao(localizacao),
