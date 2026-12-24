@@ -17,9 +17,10 @@ import {
 } from "@/components/ui/select";
 import { animalSchema, type AnimalInput } from "@/lib/schemas/animal";
 import { fetchCatalogosGerenciamento } from "@/lib/data/catalogos";
-import { travaDoErro, type Trava } from "@/lib/data/conta";
+import { codigoDoErro, travaDoErro, type Trava } from "@/lib/data/conta";
 import { useSessao } from "@/lib/data/hooks";
 import { revalidarSessao } from "@/lib/data/sessao";
+import { Confirmacao } from "@/components/app/Confirmacao";
 import { AvisoTrava } from "@/components/app/conta/AvisoTrava";
 import { fetchLaresTemporarios } from "@/lib/data/lares-temporarios";
 import {
@@ -48,6 +49,7 @@ import {
 import {
   changeAnimalSpecies,
   getBreedsForSpecies,
+  pedeIdadeMinima,
   validateAnimalTaxonomy,
 } from "@/lib/animal-taxonomy";
 
@@ -90,6 +92,18 @@ export function AnimalForm({ animal, mode }: Props) {
 
   const especies = catalogos.data?.especies ?? [];
   const racas = getBreedsForSpecies(especies, form.especieId);
+
+  // Primeira publicação de cão ou gato (spec 013, RF-18). Se o servidor pedir a
+  // confirmação num caso não previsto aqui, ela aparece do mesmo jeito.
+  const [idadeConfirmada, setIdadeConfirmada] = useState(false);
+  const [idadePedida, setIdadePedida] = useState(false);
+  const [erroIdade, setErroIdade] = useState<string | null>(null);
+  const publicando =
+    form.status === StatusAnimal.DISPONIVEL && animal?.status !== StatusAnimal.DISPONIVEL;
+  const pedirIdade =
+    form.status === StatusAnimal.DISPONIVEL &&
+    (idadePedida ||
+      (publicando && !animal?.idadeMinimaConfirmada && pedeIdadeMinima(especies, form.especieId)));
 
   // Lar temporario (spec 009): so organizacao, e nunca para animal adotado.
   const sessao = useSessao();
@@ -153,6 +167,11 @@ export function AnimalForm({ animal, mode }: Props) {
       toast.error(taxonomyError);
       return;
     }
+    if (pedirIdade && !idadeConfirmada) {
+      setErroIdade("Confirme a idade para anunciar, ou escolha outro status.");
+      document.getElementById("idade-minima")?.focus();
+      return;
+    }
     // Contract expects strings (empty → treated as unset), never null, for the
     // optional text fields; racaId is nullable.
     const input: AnimalInputDTO = {
@@ -180,6 +199,7 @@ export function AnimalForm({ animal, mode }: Props) {
           }
         : {}),
     };
+    const confirmacaoDeIdade = pedirIdade ? { idadeMinimaConfirmada: true as const } : {};
     let persistedAnimalId = createdAnimalId;
     setSaving(true);
     setTrava(null);
@@ -210,7 +230,7 @@ export function AnimalForm({ animal, mode }: Props) {
         }
 
         if (wantsPublish) {
-          await atualizarAnimalGerenciado(persistedAnimalId, input);
+          await atualizarAnimalGerenciado(persistedAnimalId, { ...input, ...confirmacaoDeIdade });
         }
 
         await queryClient.invalidateQueries({ queryKey: ["animais-gerenciados"] });
@@ -227,9 +247,10 @@ export function AnimalForm({ animal, mode }: Props) {
           params: { animalId: persistedAnimalId },
         });
       } else if (animal) {
-        await atualizarAnimalGerenciado(animal.id, input);
+        await atualizarAnimalGerenciado(animal.id, { ...input, ...confirmacaoDeIdade });
         await queryClient.invalidateQueries({ queryKey: ["animal-gerenciado", animal.id] });
         await queryClient.invalidateQueries({ queryKey: ["animais-gerenciados"] });
+        setIdadePedida(false);
         toast.success("Animal atualizado");
       }
     } catch (err) {
@@ -239,6 +260,16 @@ export function AnimalForm({ animal, mode }: Props) {
         setTrava(pendencia);
         void revalidarSessao();
         void queryClient.invalidateQueries({ queryKey: ["animais-gerenciados"] });
+        return;
+      }
+      if (codigoDoErro(err) === "MIN_AGE_CONFIRMATION_REQUIRED") {
+        setIdadePedida(true);
+        void queryClient.invalidateQueries({ queryKey: ["animais-gerenciados"] });
+        setErroIdade(
+          mode === "create"
+            ? "O cadastro e as fotos já estão salvos. Confirme a idade para anunciar."
+            : "Confirme a idade para anunciar. As alterações ainda não foram salvas.",
+        );
         return;
       }
       const message = err instanceof Error ? err.message : "Erro ao salvar";
@@ -281,6 +312,10 @@ export function AnimalForm({ animal, mode }: Props) {
                 ...current,
                 ...changeAnimalSpecies(current, v),
               }));
+              // A confirmação valia para o animal descrito antes.
+              setIdadeConfirmada(false);
+              setIdadePedida(false);
+              setErroIdade(null);
             }}
             disabled={catalogos.isPending || catalogos.isError}
           >
@@ -378,6 +413,25 @@ export function AnimalForm({ animal, mode }: Props) {
             {statusAnimalHelp[form.status]}
           </p>
         </Field>
+        {pedirIdade && (
+          <div className="rounded-xl border bg-surface-subtle px-4 py-2 md:col-span-2">
+            <Confirmacao
+              id="idade-minima"
+              marcada={idadeConfirmada}
+              onMudar={(marcada) => {
+                setIdadeConfirmada(marcada);
+                setErroIdade(null);
+              }}
+              erro={erroIdade}
+              disabled={saving}
+            >
+              Confirmo que este animal tem 90 dias ou mais.
+              <span className="block text-xs text-muted-foreground">
+                Cães e gatos só são anunciados a partir dessa idade. Você confirma uma vez.
+              </span>
+            </Confirmacao>
+          </div>
+        )}
         {showFoster && (
           <Field label="Lar temporário (LT)" htmlFor="animal-foster">
             <Select
@@ -495,7 +549,7 @@ export function AnimalForm({ animal, mode }: Props) {
               : "Salvando..."
             : mode === "create"
               ? // Depois da recusa, o cadastro já existe: o que falta é só anunciar.
-                trava && createdAnimalId
+                (trava || idadePedida) && createdAnimalId
                 ? "Tentar anunciar de novo"
                 : "Cadastrar animal"
               : "Salvar alterações"}
