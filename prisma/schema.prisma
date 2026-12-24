@@ -128,6 +128,23 @@ enum StatusConversaAdocao {
   ARQUIVADA
 }
 
+// Marca gravada no banco que autoriza o seed de demonstracao. Uma linha so, de id
+// "ambiente", criada apenas por `npm run demo:marcar`. Sem linha, nao e demo.
+model ConfiguracaoAmbiente {
+  id   String  @id @default("ambiente")
+  demo Boolean @default(false)
+}
+
+// Contagem do limite de login. A chave e um HMAC do e-mail ou do IP: nenhum dos
+// dois fica gravado em claro. Registros vencidos sao apagados.
+model TentativaLogin {
+  chave    String   @id
+  falhas   Int
+  expiraEm DateTime
+
+  @@index([expiraEm], map: "idx_tentativa_login_expira_em")
+}
+
 model Usuario {
   id                    String                 @id @default(cuid())
   email                 String                 @unique
