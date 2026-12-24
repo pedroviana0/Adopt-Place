@@ -15,6 +15,7 @@ import { randomBytes } from "node:crypto";
 
 import bcrypt from "bcryptjs";
 
+import { aceitesAtuais } from "../lib/legal";
 import { normalizarNomeMunicipio } from "../lib/municipios";
 import { ANIMAIS_DEMO, SENINHA, type AnimalDemo } from "./demo-animais";
 import { createDemoBanca } from "./demo-banca";
@@ -45,6 +46,8 @@ async function clearTestData(): Promise<void> {
     prisma.session.deleteMany(),
     prisma.verificationToken.deleteMany(),
     prisma.tentativaLogin.deleteMany(),
+    prisma.tokenConta.deleteMany(),
+    prisma.aceiteLegal.deleteMany(),
     prisma.adotante.deleteMany(),
     prisma.organizacao.deleteMany(),
     prisma.acolhedorIndependente.deleteMany(),
@@ -91,6 +94,13 @@ async function localizacaoDe(chave: ChaveCidade) {
   };
 }
 
+/** Conta de demonstracao ja nasce com e-mail confirmado e aceite em dia. */
+const contaPronta = () => ({
+  ativo: true,
+  emailConfirmadoEm: new Date(),
+  aceites: { create: aceitesAtuais() },
+});
+
 async function createDemoUsers(senha: string): Promise<void> {
   const senhaHash = await bcrypt.hash(senha, 12);
   // A senha da demo e publica. A do administrador e sorteada e nao e exibida:
@@ -102,7 +112,7 @@ async function createDemoUsers(senha: string): Promise<void> {
       email: "admin.teste@example.com",
       senhaHash: senhaHashAdmin,
       tipoPerfil: TipoPerfil.ADMIN,
-      ativo: true,
+      ...contaPronta(),
     },
   });
 
@@ -111,7 +121,7 @@ async function createDemoUsers(senha: string): Promise<void> {
       email: "organizacao.teste@example.com",
       senhaHash,
       tipoPerfil: TipoPerfil.ORGANIZACAO,
-      ativo: true,
+      ...contaPronta(),
       organizacao: {
         create: {
           razaoSocial: "Organização de Teste AdoptPlace",
@@ -134,7 +144,7 @@ async function createDemoUsers(senha: string): Promise<void> {
       email: "organizacao.resende@example.com",
       senhaHash,
       tipoPerfil: TipoPerfil.ORGANIZACAO,
-      ativo: true,
+      ...contaPronta(),
       organizacao: {
         create: {
           razaoSocial: "Abrigo Serra da Bocaina",
@@ -157,7 +167,7 @@ async function createDemoUsers(senha: string): Promise<void> {
       email: "acolhedor.teste@example.com",
       senhaHash,
       tipoPerfil: TipoPerfil.ACOLHEDOR,
-      ativo: true,
+      ...contaPronta(),
       acolhedor: {
         create: {
           nomeCompleto: "Acolhedor de Teste",
@@ -176,7 +186,7 @@ async function createDemoUsers(senha: string): Promise<void> {
       email: "acolhedor.angra@example.com",
       senhaHash,
       tipoPerfil: TipoPerfil.ACOLHEDOR,
-      ativo: true,
+      ...contaPronta(),
       acolhedor: {
         create: {
           nomeCompleto: "Acolhedora da Ilha",
@@ -195,7 +205,7 @@ async function createDemoUsers(senha: string): Promise<void> {
       email: "adotante.aprovado@example.com",
       senhaHash,
       tipoPerfil: TipoPerfil.ADOTANTE,
-      ativo: true,
+      ...contaPronta(),
       adotante: {
         create: {
           nomeCompleto: "Adotante Aprovado de Teste",
@@ -214,7 +224,7 @@ async function createDemoUsers(senha: string): Promise<void> {
       email: "adotante.pendente@example.com",
       senhaHash,
       tipoPerfil: TipoPerfil.ADOTANTE,
-      ativo: true,
+      ...contaPronta(),
       adotante: {
         create: {
           nomeCompleto: "Adotante Pendente de Teste",

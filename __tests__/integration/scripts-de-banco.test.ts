@@ -134,9 +134,16 @@ describe.skipIf(!temBancoLocal)("scripts que escrevem no banco", () => {
     expect(codigo, texto).toBe(0);
     expect(texto).not.toContain(senhaDemo);
 
-    const usuarios = await banco.usuario.findMany();
+    const usuarios = await banco.usuario.findMany({ include: { aceites: true } });
     expect(usuarios).toHaveLength(7);
     for (const usuario of usuarios) {
+      // Sem isto a demonstracao para na confirmacao de e-mail ou no aceite.
+      expect(usuario.emailConfirmadoEm, usuario.email).toBeInstanceOf(Date);
+      expect(usuario.aceites.map((a) => a.documento).sort()).toEqual([
+        "MAIORIDADE",
+        "PRIVACIDADE",
+        "TERMOS",
+      ]);
       expect(compareSync(senhaDemo, usuario.senhaHash), usuario.email).toBe(
         usuario.tipoPerfil !== "ADMIN",
       );
