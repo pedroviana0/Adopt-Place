@@ -94,18 +94,20 @@ Formato, sem mudar o que já existe:
 ## Fatia C
 
 ### C1. Banco
-- `Denuncia`: `protocolo` único e impossível de adivinhar, `alvoTipo` (`ANIMAL` | `FOTO` | `PERFIL_ORGANIZACAO` | `PERFIL_ACOLHEDOR` | `CONVERSA`), `alvoId`, `motivo`, `texto`, `denuncianteNome`, `denuncianteEmail`, `denuncianteUsuarioId?`, `status` (`ABERTA` | `ACEITA` | `NEGADA` | `CONTESTADA`), `venceEm`, `decididaEm?`, `decisaoMotivo?`, `decididaPorUsuarioId?`, `marcadaMaFe`, `criadaEm`.
+- `Denuncia`: `protocolo` único e impossível de adivinhar, `alvoTipo` (`ANIMAL` | `FOTO` | `PERFIL_ORGANIZACAO` | `PERFIL_ACOLHEDOR` | `CONVERSA`), `alvoId`, `motivo`, `texto`, `denuncianteNome`, `denuncianteEmail`, `denuncianteUsuarioId?`, `status` (`ABERTA` | `ACEITA` | `NEGADA` | `CONTESTADA`), `venceEm`, `decididaEm?`, `decisaoMotivo?`, `decididaPorUsuarioId?`, `marcadaMaFe`, `criadaEm`, `protocoloDefesa?` (único, código próprio do denunciado), `contestacaoTexto?`, `contestadaEm?`.
 - `Animal.ocultoEm?`, `FotoAnimal.ocultaEm?`, `Organizacao.fotoOcultaEm?`, `AcolhedorIndependente.fotoOcultaEm?`.
 - `Usuario.desativadoEm?`, `Usuario.desativadoMotivo?`.
 - `FotoAnimal.chaveArquivo?`, `Organizacao.fotoChave?`, `AcolhedorIndependente.fotoChave?`.
 - `ExclusaoArquivo`: `chave` única, `tentativas`, `ultimaTentativaEm?`, `criadaEm`.
-- `RegistroAdocao`: `animalNome`, `adotanteNome`, `adotanteTelefone`, `adotadoEm`, `organizacaoId?`, `acolhedorId?`, `criadoEm`. Sem vínculo com a conta excluída.
+- `RegistroAdocao`, criado só na exclusão da conta de quem adotou, na mesma transação: `animalNome`, `adotanteNome`, `adotanteTelefone`, `adotadoEm`, `organizacaoId?`, `acolhedorId?`, `criadoEm`. Sem vínculo com a conta excluída.
 - `ContaExcluida`: `usuarioId` único e `excluidaEm`. Serve para refazer exclusões depois de restaurar uma cópia.
 
 ### C2. Denúncia
 - `POST /api/denuncias` `{ alvoTipo, alvoId, motivo, texto, nome, email }` → 201 `{ protocolo, venceEm }`. Logado: nome e e-mail vêm da conta.
 - `GET /api/denuncias/[protocolo]` → 200 `{ status, motivo, criadaEm, venceEm, decisaoMotivo }`. Sem dados do alvo nem do denunciante.
-- `POST /api/denuncias/[protocolo]/contestacao` → decisão contestada volta para a fila.
+- `texto` é obrigatório, até 2000 caracteres. Alvo inexistente ou código desconhecido: 404 `NOT_FOUND`. Alvo `CONVERSA`: só quem participa dela, logado; para os demais, 404.
+- **Dois códigos:** quem denuncia recebe `protocolo`; o denunciado recebe `protocoloDefesa`, no aviso da decisão. As duas rotas abaixo aceitam qualquer um, e o servidor sabe quem é pelo código. A resposta do `GET` ganha `podeContestar`. Nada na resposta ao denunciado indica quem denunciou, nem traz o `texto` da denúncia.
+- `POST /api/denuncias/[protocolo]/contestacao` `{ texto }` → 200 e status `CONTESTADA`, com novo `venceEm`: 24 horas em `VIOLENCIA_MULHER`, e o prazo do motivo nos demais. Contesta quem perdeu: o denunciado em `ACEITA`, quem denunciou em `NEGADA`. Uma vez por denúncia; fora disso, 409 `CONTESTATION_NOT_ALLOWED`. Enquanto isso, vale o que foi decidido.
 - Limite: 5 por hora por e-mail, 429. `IMAGEM_INTIMA` e `ABUSO_MENOR` nunca são bloqueados.
 
 | Motivo | Prazo | Esconde na hora |
@@ -117,10 +119,17 @@ Formato, sem mudar o que já existe:
 | `CONTA_FALSA`, `MENOR_DE_IDADE`, `COBRANCA`, `ANIMAL_SILVESTRE`, `APARECO_NA_FOTO`, `OUTRO` | 2 dias úteis | não |
 
 ### C3. Administração
-- `GET /api/admin/denuncias?status=`; `PATCH /api/admin/denuncias/[id]` `{ decisao: "ACEITA" | "NEGADA", motivo, ocultarConteudo?, maFe? }`.
-- `GET /api/admin/usuarios/[id]`: dados de RF-24. `PATCH`: `{ ativo, motivo }`; `motivo` obrigatório ao desativar.
+- `GET /api/admin/denuncias?status=`; `PATCH /api/admin/denuncias/[id]` `{ decisao: "ACEITA" | "NEGADA", motivo, ocultarConteudo?, maFe? }`. `ocultarConteudo` é obrigatório em `ACEITA`, e `maFe` em `NEGADA`.
+- `NEGADA`, ou `ACEITA` com `ocultarConteudo: false`, devolve ao ar o que esta denúncia escondeu, salvo se outra denúncia, aberta ou aceita, também esconder. Em `IMAGEM_INTIMA` e `ABUSO_MENOR`, `ACEITA` exige `ocultarConteudo: true`; senão, 400.
+- `GET` da fila → `{ denuncias: [{ id, protocolo, motivo, texto, status, criadaEm, venceEm, decididaEm, decisaoMotivo, marcadaMaFe, denuncianteNome, denuncianteEmail, contestacaoTexto, alvoTipo, alvo: { nome, href, fotoUrl, oculto, usuarioId } }] }`, por `venceEm`. `alvo` é `null` se já foi apagado. Respostas do admin: `private, no-store`.
+- Na tela, a foto de `IMAGEM_INTIMA` e `ABUSO_MENOR` só carrega depois de um clique que avisa do conteúdo, sem opção de baixar.
+- `GET /api/admin/usuarios/[id]` → `{ user: { id, email, tipoPerfil, ativo, criadoEm, desativadoEm, desativadoMotivo, nome, cnpj, cpf, instagram, cidade, estado, animais: [{ id, nome, status }], denuncias: [{ id, protocolo, motivo, status, criadaEm }] } }`. `cpf` é `null` quando há CNPJ. Telefone, endereço e triagem não vêm. `PATCH`: `{ ativo, motivo }`; `motivo` obrigatório ao desativar.
 
 ### C4. Conta
-- `POST /api/conta/exclusao` `{ senha }` → 200. Organização ou acolhedor com animais: 409 `MANUAL_DELETION_REQUIRED`, com o canal de contato.
+- `POST /api/conta/exclusao` `{ senha }` → 200; senha errada, 400 `WRONG_PASSWORD`. Organização ou acolhedor com animais, ou conta com denúncia em análise: 409 `MANUAL_DELETION_REQUIRED`, com o canal de contato. A mensagem é a mesma nos dois casos e não menciona denúncia.
+- **O que some:** acesso, dados pessoais, triagem, favoritos, avisos, pedidos e conversas, também para o outro lado. **O que fica:** nome, telefone, animal e data, só com quem doou; e as denúncias feitas pela pessoa, com nome e e-mail. A tela diz as duas coisas. A tela não promete prazo.
 - `GET /api/conta/dados` → JSON para baixar, `private, no-store`.
-- `GET /api/adocoes/registros` → registros mínimos do próprio responsável.
+- `GET /api/adocoes/registros` → `{ registros: [{ id, animalNome, adotanteNome, adotanteTelefone, adotadoEm }] }`, do próprio responsável. Traz só adoções de quem excluiu a conta; as outras continuam em "Adotados".
+
+### C5. Foto sem localização
+Os metadados saem no navegador: EXIF, XMP, IPTC e o que vier depois do fim da imagem (vídeo de foto em movimento). A orientação é mantida, e nenhum outro campo. Vale para fotos e para imagens em documentos de saúde. Arquivo que não puder ser limpo é recusado com explicação.
