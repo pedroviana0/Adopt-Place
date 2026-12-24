@@ -97,7 +97,13 @@ jobs:
           fi
 
       - name: Testes
-        run: npm test
+        env:
+          # Liga o teste de copia e restauracao que precisa de um banco vazio.
+          BACKUP_TESTE_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/adoptplace_teste_copia
+          POSTGRES_ID: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$POSTGRES_ID" createdb -U postgres adoptplace_teste_copia
+          npm test
 
   frontend:
     name: Frontend (tsc e build)
