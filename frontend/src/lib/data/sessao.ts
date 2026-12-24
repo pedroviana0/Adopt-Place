@@ -22,6 +22,8 @@ type SessionDTO = {
     adotanteId: string | null;
     organizacaoId: string | null;
     acolhedorId: string | null;
+    emailConfirmado?: boolean;
+    aceitePendente?: boolean;
   };
   expires: string;
 };
@@ -49,6 +51,10 @@ function mapSession(dto: SessionDTO): SessaoUsuario {
     adotanteId: u.adotanteId ?? undefined,
     organizacaoId: u.organizacaoId ?? undefined,
     acolhedorId: u.acolhedorId ?? undefined,
+    // Spec 013. Sem o campo (API ainda na versão anterior), nenhum aviso aparece:
+    // quem decide de fato é o servidor, ao publicar ou pedir adoção.
+    emailConfirmado: u.emailConfirmado ?? true,
+    aceitePendente: u.aceitePendente ?? false,
   };
 }
 
@@ -122,6 +128,15 @@ export async function refreshSessao(): Promise<SessaoUsuario | null> {
   const s = await fetchSession();
   setSessao(s);
   return s;
+}
+
+/**
+ * Relê a sessão sem derrubar ninguém: se a leitura falhar, fica a que já estava.
+ * Para atualizar os avisos da conta depois de confirmar o e-mail ou aceitar os termos.
+ */
+export async function revalidarSessao(): Promise<void> {
+  const s = await fetchSession();
+  if (s && cachedSessao?.usuarioId === s.usuarioId) setSessao(s);
 }
 
 export async function login(

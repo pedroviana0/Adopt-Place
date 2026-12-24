@@ -4,6 +4,7 @@ import type {
   CadastroAdotanteInput,
   CadastroOrganizacaoInput,
 } from "../schemas/cadastro";
+import type { VersoesLegais } from "./conta";
 import { login } from "./sessao";
 
 // ============================================================================
@@ -61,27 +62,50 @@ async function apiFetch(
 
 // ---- Registration: POST /api/cadastro/{tipo}, then real login (no auto-session) ----
 
-export async function cadastrarAdotante(input: CadastroAdotanteInput): Promise<void> {
+// As versões acompanham o aceite: fica registrado qual texto a pessoa tinha na tela.
+const comVersoes = (versoes: VersoesLegais) => ({
+  versaoTermos: versoes.termos,
+  versaoPrivacidade: versoes.privacidade,
+});
+
+export async function cadastrarAdotante(
+  input: CadastroAdotanteInput,
+  versoes: VersoesLegais,
+): Promise<void> {
   const { senha, instagram, ...rest } = input;
   await apiFetch("/api/cadastro/adotante", {
     method: "POST",
-    json: { ...rest, password: senha, ...(instagram ? { instagram } : {}) },
+    json: {
+      ...rest,
+      ...comVersoes(versoes),
+      password: senha,
+      ...(instagram ? { instagram } : {}),
+    },
   });
   await login(input.email, senha);
 }
 
-export async function cadastrarOrganizacao(input: CadastroOrganizacaoInput): Promise<void> {
+export async function cadastrarOrganizacao(
+  input: CadastroOrganizacaoInput,
+  versoes: VersoesLegais,
+): Promise<void> {
   const { senha, ...rest } = input;
   await apiFetch("/api/cadastro/organizacao", {
     method: "POST",
-    json: { ...rest, password: senha },
+    json: { ...rest, ...comVersoes(versoes), password: senha },
   });
   await login(input.email, senha);
 }
 
-export async function cadastrarAcolhedor(input: CadastroAcolhedorInput): Promise<void> {
+export async function cadastrarAcolhedor(
+  input: CadastroAcolhedorInput,
+  versoes: VersoesLegais,
+): Promise<void> {
   const { senha, ...rest } = input;
-  await apiFetch("/api/cadastro/acolhedor", { method: "POST", json: { ...rest, password: senha } });
+  await apiFetch("/api/cadastro/acolhedor", {
+    method: "POST",
+    json: { ...rest, ...comVersoes(versoes), password: senha },
+  });
   await login(input.email, senha);
 }
 
@@ -99,7 +123,7 @@ export interface PerfilDTO {
   cidade?: string;
   estado?: string;
   razaoSocial?: string;
-  cnpj?: string;
+  cnpj?: string | null;
   responsavelNome?: string;
   capacidadeMaxima?: number | null;
   capacidadeAtual?: number;

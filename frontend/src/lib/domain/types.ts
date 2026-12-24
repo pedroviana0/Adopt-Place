@@ -65,7 +65,7 @@ export interface Organizacao {
   id: string;
   usuarioId: string;
   razaoSocial: string;
-  cnpj: string;
+  cnpj: string | null;
   telefone: string;
   endereco: string;
   cidade: string;
@@ -173,4 +173,6 @@ export interface SessaoUsuario {
   adotanteId?: string;
   organizacaoId?: string;
   acolhedorId?: string;
+  emailConfirmado: boolean;
+  aceitePendente: boolean;
 }

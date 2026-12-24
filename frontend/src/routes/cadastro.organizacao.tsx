@@ -1,12 +1,21 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useForm } from "react-hook-form";
+import { useQuery } from "@tanstack/react-query";
+import { useForm, type Resolver } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Building2, MapPin, UsersRound } from "lucide-react";
+import { Building2, MapPin, ScrollText, UsersRound } from "lucide-react";
 import { CampoLocalizacao } from "@/components/app/CampoLocalizacao";
 import { CadastroField, CadastroSection, CadastroShell, CadastroSubmit } from "@/components/app/CadastroVisual";
+import { MarcacoesLegais } from "@/components/app/conta/MarcacoesLegais";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
-import { cadastroOrganizacaoSchema, type CadastroOrganizacaoInput } from "@/lib/schemas/cadastro";
+import { codigoDoErro, versoesLegaisQuery } from "@/lib/data/conta";
+import {
+  ACEITES_VAZIOS,
+  cadastroOrganizacaoSchema,
+  type CadastroOrganizacaoForm,
+  type CadastroOrganizacaoInput,
+} from "@/lib/schemas/cadastro";
 import { cadastrarOrganizacao, type ApiError } from "@/lib/data/usuarios";
 import { toast } from "sonner";
 
@@ -17,19 +26,40 @@ export const Route = createFileRoute("/cadastro/organizacao")({
 
 function Page() {
   const navigate = useNavigate();
-  const f = useForm<CadastroOrganizacaoInput>({ resolver: zodResolver(cadastroOrganizacaoSchema), mode: "onBlur", reValidateMode: "onChange" });
+  const versoes = useQuery(versoesLegaisQuery);
+  // O formulário guarda os campos das duas opções; o schema valida e fica só com os da escolhida.
+  const resolver = zodResolver(cadastroOrganizacaoSchema) as unknown as Resolver<
+    CadastroOrganizacaoForm,
+    unknown,
+    CadastroOrganizacaoInput
+  >;
+  const f = useForm<CadastroOrganizacaoForm, unknown, CadastroOrganizacaoInput>({ resolver, mode: "onBlur", reValidateMode: "onChange", defaultValues: { ...ACEITES_VAZIOS, semCnpj: false } });
   const onSubmit = async (data: CadastroOrganizacaoInput) => {
+    // Sem a versão dos textos, a seção do aceite já mostra o erro e a nova tentativa.
+    if (!versoes.data) {
+      toast.error("Ainda não deu para carregar os termos. Tente de novo em instantes.");
+      return;
+    }
     try {
-      await cadastrarOrganizacao(data);
+      await cadastrarOrganizacao(data, versoes.data);
       toast.success("Organização cadastrada!");
       navigate({ to: "/dashboard" });
     } catch (error) {
+      if (codigoDoErro(error) === "TERMS_OUTDATED") {
+        f.setValue("aceitaTermos", false);
+        f.setValue("cientePrivacidade", false);
+        void versoes.refetch();
+        toast.error("Os termos mudaram agora há pouco. Leia a versão nova e marque de novo.");
+        return;
+      }
       for (const [field, messages] of Object.entries((error as ApiError).fieldErrors ?? {})) {
-        if (messages?.[0]) f.setError(field as keyof CadastroOrganizacaoInput, { type: "server", message: messages[0] }, { shouldFocus: true });
+        if (messages?.[0]) f.setError(field as keyof CadastroOrganizacaoForm, { type: "server", message: messages[0] }, { shouldFocus: true });
       }
       toast.error(error instanceof Error ? error.message : "Erro no cadastro");
     }
   };
+
+  const semCnpj = f.watch("semCnpj");
 
   return (
     <CadastroShell icon={Building2} eyebrow="Proteção animal em rede" title="Cadastro de organização" description="Apresente sua organização e tenha um espaço completo para divulgar animais e acompanhar adoções.">
@@ -46,10 +76,38 @@ function Page() {
               <PasswordInput id="senha" maxLength={128} autoComplete="new-password" aria-invalid={Boolean(f.formState.errors.senha)} {...f.register("senha")} />
             </CadastroField>
           </div>
+          <div className="flex items-start gap-3 rounded-xl bg-surface-subtle p-3">
+            <Checkbox
+              id="semCnpj"
+              className="mt-0.5 h-5 w-5"
+              checked={semCnpj}
+              onCheckedChange={(valor) => {
+                f.setValue("semCnpj", valor === true);
+                f.clearErrors(["cnpj", "responsavelCpf", "instagram"]);
+              }}
+            />
+            <label htmlFor="semCnpj" className="cursor-pointer text-sm leading-relaxed">
+              <span className="font-medium">Ainda não temos CNPJ</span>
+              <span className="block text-muted-foreground">
+                Nesse caso, pedimos o CPF do responsável e o Instagram da organização.
+              </span>
+            </label>
+          </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <CadastroField label="CNPJ (14 dígitos)" htmlFor="cnpj" error={f.formState.errors.cnpj?.message}>
-              <Input id="cnpj" inputMode="numeric" maxLength={18} aria-invalid={Boolean(f.formState.errors.cnpj)} {...f.register("cnpj")} />
-            </CadastroField>
+            {semCnpj ? (
+              <>
+                <CadastroField label="CPF do responsável (11 dígitos)" htmlFor="responsavelCpf" error={f.formState.errors.responsavelCpf?.message} hint="Cada CPF pode cadastrar uma organização.">
+                  <Input id="responsavelCpf" inputMode="numeric" maxLength={14} autoComplete="off" aria-invalid={Boolean(f.formState.errors.responsavelCpf)} {...f.register("responsavelCpf")} />
+                </CadastroField>
+                <CadastroField label="Instagram da organização" htmlFor="instagram" error={f.formState.errors.instagram?.message}>
+                  <Input id="instagram" maxLength={120} autoCapitalize="none" autoComplete="off" placeholder="@suaong" aria-invalid={Boolean(f.formState.errors.instagram)} {...f.register("instagram")} />
+                </CadastroField>
+              </>
+            ) : (
+              <CadastroField label="CNPJ (14 dígitos)" htmlFor="cnpj" error={f.formState.errors.cnpj?.message}>
+                <Input id="cnpj" inputMode="numeric" maxLength={18} aria-invalid={Boolean(f.formState.errors.cnpj)} {...f.register("cnpj")} />
+              </CadastroField>
+            )}
             <CadastroField label="Telefone" htmlFor="telefone" error={f.formState.errors.telefone?.message}>
               <Input id="telefone" type="tel" maxLength={16} autoComplete="tel" aria-invalid={Boolean(f.formState.errors.telefone)} {...f.register("telefone")} />
             </CadastroField>
@@ -61,8 +119,8 @@ function Page() {
             <CadastroField label="Nome do responsável" htmlFor="responsavelNome" error={f.formState.errors.responsavelNome?.message}>
               <Input id="responsavelNome" maxLength={120} autoComplete="name" aria-invalid={Boolean(f.formState.errors.responsavelNome)} {...f.register("responsavelNome")} />
             </CadastroField>
-            <CadastroField label="Capacidade máxima" htmlFor="capacidadeMaxima" error={f.formState.errors.capacidadeMaxima?.message} hint="Quantidade máxima de animais sob cuidado simultâneo.">
-              <Input id="capacidadeMaxima" type="number" min={0} max={10000} step={1} aria-invalid={Boolean(f.formState.errors.capacidadeMaxima)} {...f.register("capacidadeMaxima", { valueAsNumber: true })} />
+            <CadastroField label="Capacidade máxima (opcional)" htmlFor="capacidadeMaxima" error={f.formState.errors.capacidadeMaxima?.message} hint="Quantidade máxima de animais sob cuidado simultâneo.">
+              <Input id="capacidadeMaxima" type="number" min={0} max={10000} step={1} aria-invalid={Boolean(f.formState.errors.capacidadeMaxima)} {...f.register("capacidadeMaxima", { setValueAs: (v) => (v === "" || v == null ? undefined : Number(v)) })} />
             </CadastroField>
           </div>
         </CadastroSection>
@@ -72,6 +130,16 @@ function Page() {
           <CadastroField label="Endereço" htmlFor="endereco" error={f.formState.errors.endereco?.message}>
             <Input id="endereco" maxLength={200} autoComplete="street-address" placeholder="Rua, número e complemento" aria-invalid={Boolean(f.formState.errors.endereco)} {...f.register("endereco")} />
           </CadastroField>
+        </CadastroSection>
+
+        <CadastroSection icon={ScrollText} title="Termos e privacidade" description="Leia e marque cada item para criar a conta.">
+          <MarcacoesLegais
+            valores={f.watch()}
+            erros={f.formState.errors}
+            onMudar={(campo, valor) => f.setValue(campo, valor, { shouldValidate: true })}
+            falhouCarregar={versoes.isError}
+            onTentarDeNovo={() => void versoes.refetch()}
+          />
         </CadastroSection>
 
         <CadastroSubmit pending={f.formState.isSubmitting} />
