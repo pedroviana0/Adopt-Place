@@ -1,93 +1,240 @@
-# Deploy do AdoptPlace (custo zero) — runbook
+# Deploy do AdoptPlace
 
-> Objetivo: sistema **no ar**, grátis. Stack: **Neon** (banco) + **Vercel** (backend Next + frontend TanStack).
-> O que a IA já preparou no repo está marcado com ✅. O que **só você pode fazer** (criar contas,
-> colar segredos) está marcado com 👤.
+Dois ambientes, mesmo código, nada em comum entre os dados:
 
-## Visão geral
-
-São **dois projetos Vercel** a partir do **mesmo repositório**:
-
-| Projeto Vercel | Root Directory | O que é |
+| | Produção | Demonstração |
 |---|---|---|
-| `adoptplace-api` (backend) | `/` (raiz) | Next.js: `/api/*`, NextAuth, Prisma |
-| `adoptplace` (frontend) | `frontend/` | TanStack Start/Vite (SSR) |
+| Dados | só de pessoas e animais reais | só fictícios, recriados pelo seed |
+| Banco (Neon) | projeto próprio | projeto próprio, marcado como demo |
+| Backend (Vercel, raiz do repositório) | projeto próprio | projeto próprio |
+| Frontend (Vercel, pasta `frontend/`) | projeto próprio | projeto próprio, com `VITE_MODO_DEMO=true` |
+| Arquivos (UploadThing) | app próprio | app próprio |
 
-O frontend reescreve `/api/*` → backend (mesma origem no navegador) → o cookie de login funciona.
-O banco é o **Neon** já criado. **Produção e desenvolvimento usam branches diferentes:** a produção é o
-endpoint `ep-lucky-mode`; o `.env` local aponta para o branch `dev` (`ep-wandering-cake`). Antes de
-qualquer comando "na produção", imprima só o host da URL e confira.
+São quatro projetos na Vercel ligados ao mesmo repositório. **Todo merge na `main` publica os
+quatro.** Não existe branch por ambiente: o que muda é só variável.
 
-Preparado no repo:
-- ✅ `package.json` com `postinstall: prisma generate` (Prisma no build da Vercel).
-- ✅ `frontend/vercel.json` com o rewrite `/api/*` (falta trocar o host do backend — passo 3).
+O navegador fala só com o frontend, que encaminha `/api/*` para o backend do mesmo ambiente. É isso
+que mantém o cookie de login na mesma origem.
 
----
+Contas, pagamentos, segredos e qualquer ação em produção dependem do ok do Pedro.
 
-## Passo 1 — Backend (Next.js) 👤
+## Variáveis de cada ambiente
 
-1. Em **vercel.com**, faça login com o **GitHub** e **Add New → Project**; importe o repo `Adopt-Place`.
-2. **Root Directory:** `/` (raiz). Framework detectado: **Next.js**. Build/Install: padrão.
-3. **Environment Variables** (Settings → Environment Variables):
-   - `DATABASE_URL` = a connection string do Neon (a mesma do `.env`).
-   - `NEXTAUTH_SECRET` = a mesma do `.env` (ou gere outra com `openssl rand -base64 32`).
-   - `NEXTAUTH_URL` = **a URL pública do FRONTEND** (você preenche no passo 3, depois do front existir).
-   - `UPLOADTHING_TOKEN` = token **V7** completo do painel UploadThing (obrigatório para qualquer upload; não use apenas a chave `sk_...`).
-4. **Deploy.** Anote a URL gerada, ex.: `https://adoptplace-api.vercel.app`.
+**Backend** (Settings → Environment Variables):
 
-## Passo 2 — Frontend (TanStack/Vite) 👤
-
-1. **Add New → Project** de novo, mesmo repo. **Root Directory:** `frontend`.
-2. **Environment Variables:** adicione `NITRO_PRESET` = `vercel` (faz o build sair no formato da Vercel).
-3. **Deploy.** Anote a URL, ex.: `https://adoptplace.vercel.app`.
-
-## Passo 3 — Ligar as duas pontas (mesma origem) 👤 + ✅
-
-1. No repo, edite **`frontend/vercel.json`**: troque `https://SEU-BACKEND.vercel.app` pela URL real do
-   backend (passo 1). Commit + push → a Vercel redeploya o frontend sozinho.
-2. No projeto **backend** (Vercel), ajuste `NEXTAUTH_URL` = URL do **frontend** (passo 2) e **redeploy**.
-3. Pronto: o navegador acessa tudo pela origem do frontend; `/api` cai no backend; o cookie do
-   NextAuth fica first-party.
-
-## Passo 4 — Banco em produção ✅ (já feito) / 👤 (se banco novo)
-
-A `DATABASE_URL` aponta pro Neon que **já tem as tabelas e o seed** (migrations, 37 animais, contas de
-teste e os dados da demonstração). Para reiniciar a demo depois de um ensaio, rode o seed com a URL de
-produção (ver "Dados de demonstração" no README: conferir host, contas e fazer backup antes). Se algum dia trocar de banco: `npx prisma migrate deploy` e `npm run prisma:seed`
-apontando a `DATABASE_URL` nova.
-
-## Passo 5 — Verificar
-
-- Abra a URL do frontend → a **vitrine** deve listar os 6 animais.
-- Faça **login** com `adotante.aprovado@example.com` / `AdoptPlace@2026`.
-- Se o login falhar em produção, revise o passo 3 (rewrite do `/api` e `NEXTAUTH_URL`).
-
----
-
-## Referência rápida — variáveis por projeto (colar na Vercel)
-
-**Projeto backend** (Settings → Environment Variables):
-
-| Chave | Valor / onde pegar |
+| Nome | Valor |
 |---|---|
-| `DATABASE_URL` | a connection string do branch de **produção** do Neon (não a do `.env` local, que é o `dev`) |
-| `NEXTAUTH_SECRET` | a MESMA do `.env` (ou gere outra: `openssl rand -base64 32`) |
-| `NEXTAUTH_URL` | a URL pública do **frontend** (ex.: `https://adoptplace.vercel.app`) |
-| `UPLOADTHING_TOKEN` | token **V7** completo do painel UploadThing (obrigatório; uma chave antiga `sk_...` é inválida) |
+| `DATABASE_URL` | conexão do banco **daquele** ambiente |
+| `NEXTAUTH_SECRET` | `openssl rand -base64 32`, um diferente por ambiente |
+| `NEXTAUTH_URL` | URL pública do **frontend** daquele ambiente |
+| `UPLOADTHING_TOKEN` | token V7 completo do app do UploadThing daquele ambiente (a chave `sk_...` não serve) |
 
-**Projeto frontend** (Settings → Environment Variables):
+**Frontend**, todas lidas no build (mudou, precisa de novo deploy):
 
-| Chave | Valor |
-|---|---|
-| `NITRO_PRESET` | `vercel` |
+| Nome | Produção | Demonstração |
+|---|---|---|
+| `BACKEND_ORIGIN` | origem do backend de produção | origem do backend da demo |
+| `NITRO_PRESET` | `vercel` | `vercel` |
+| `VITE_MODO_DEMO` | **não criar** | `true` |
+| `VITE_DEMO_PASSWORD` | **não criar** | a mesma senha usada em `SEED_DEMO_PASSWORD` |
 
-Checklist de ordem: (1) deploy backend → anota URL · (2) deploy frontend → anota URL ·
-(3) põe a URL do frontend em `NEXTAUTH_URL` (backend) e a URL do backend no `frontend/vercel.json` ·
-(4) redeploy dos dois · (5) testa login na URL do frontend.
+`BACKEND_ORIGIN` é obrigatória: `https://`, sem barra no fim e sem caminho, por exemplo
+`https://api.exemplo.com`. Quem a lê é `frontend/nitro.config.ts`, no começo do `vite build`;
+ausente ou inválida, o deploy falha e o site anterior continua no ar. o endereço
+vira uma regra de rota da própria Vercel dentro do pacote gerado. Fora da Vercel a variável é
+opcional: sem ela, o build local sai sem o encaminhamento, e em desenvolvimento quem encaminha é o
+proxy do Vite. O CI gera o pacote dos dois jeitos e confere a regra.
 
-## Observação honesta (pode exigir 1 ajuste)
+Marque `BACKEND_ORIGIN` para **Production e Preview**, em **todo** projeto de frontend ligado a este
+repositório; sem o escopo Preview, todo PR falha no build daquele projeto.
+Nos projetos de produção, prefira desligar os deploys de preview: assim nenhum código de PR roda com
+as variáveis de produção.
 
-TanStack Start (nitro, preset `vercel`) + rewrite `/api` na Vercel é a rota recomendada, mas a
-interação exata pode pedir **uma iteração** no primeiro deploy. Se o `/api` não resolver via
-`frontend/vercel.json`, a alternativa é proxiar no próprio nitro (route rules) — me chame que eu
-ajusto o repo com a URL real do backend em mãos.
+Toda variável `VITE_*` vai para o pacote que o navegador baixa. Nunca ponha segredo nela;
+`VITE_DEMO_PASSWORD` só existe porque as contas da demo são públicas de propósito.
+
+**Só no terminal de quem executa**, nunca na Vercel nem em arquivo: `SEED_DEMO_PASSWORD` (12
+caracteres ou mais), `PERMITIR_SEED_DEMO`, `RESTORE_DATABASE_URL` e `BACKUP_ENCRYPTION_KEY`.
+
+## Scripts do banco
+
+Rodam na raiz, contra a `DATABASE_URL` do terminal. **Se ela não estiver definida ali, o Prisma usa a
+do `.env` sem avisar**: defina e confira o host antes de cada comando desta tabela.
+
+| Comando | Produção | Demo | O que faz |
+|---|---|---|---|
+| `npx prisma migrate deploy` | sim | sim | aplica as migrations pendentes |
+| `npm run dados:referencia` | sim | dispensável | insere espécies, raças e municípios. Pode repetir; nunca apaga |
+| `npm run admin:criar` | sim | não | cria um administrador, sem mostrar nem gravar a senha |
+| `npm run demo:marcar` | **nunca** | uma vez | grava no banco a marca de demo. Recusa banco com e-mail fora de `@example.com` |
+| `npm run prisma:seed` | **nunca** | sim | apaga tudo e recria os dados fictícios. Exige a marca, `PERMITIR_SEED_DEMO=true` e `SEED_DEMO_PASSWORD` |
+
+### Apontar o terminal para um banco
+
+Não edite o `.env` para isso. Numa janela nova do PowerShell, na raiz do repositório:
+
+```powershell
+$env:DATABASE_URL = Read-Host "Cole a conexao"
+npm run backup:host
+```
+
+**Confira o host antes de seguir.** `Read-Host` evita que a conexão fique no histórico do terminal.
+Ao terminar, feche a janela.
+
+## Criar a produção
+
+1. **Banco.** Criar um projeto novo no Neon, em `sa-east-1`. No campo da versão, **escolher Postgres
+   16**: o Neon pode sugerir outra, e o CI testa na 16. Não copie nem ramifique o da demo.
+2. **Tabelas e referência.** Com o terminal apontado para ele e o host conferido:
+
+   ```powershell
+   npx prisma migrate deploy
+   npm run dados:referencia
+   ```
+3. **Arquivos.** Criar um app novo no UploadThing e guardar o token V7.
+4. **Backend.** Na Vercel, Add New → Project, este repositório, Root Directory `/`. Preencher as
+   variáveis do backend e publicar. `NEXTAUTH_URL` entra no passo 6.
+5. **Frontend.** Outro projeto, Root Directory `frontend`, com `BACKEND_ORIGIN` apontando para a URL
+   do passo 4 e `NITRO_PRESET=vercel`. Sem nenhuma variável de demo. Publicar.
+6. **Ligar as pontas.** `NEXTAUTH_URL` do backend = URL do frontend. Redeploy do backend.
+7. **Administrador.** `npm run admin:criar`, com e-mail e senha escolhidos por quem executa. Não
+   passe a senha como argumento do comando: ela ficaria no histórico.
+8. **Conferir** com a lista abaixo.
+9. **Cópia de segurança** diária ligada e uma restauração ensaiada **antes** do primeiro dado real:
+   [`docs/operacao/copia-de-seguranca.md`](docs/operacao/copia-de-seguranca.md).
+
+## Preparar ou reiniciar a demo
+
+Com o terminal apontado para o banco da demo e o host conferido:
+
+```powershell
+npx prisma migrate deploy
+npm run demo:marcar                       # só na primeira vez
+$env:PERMITIR_SEED_DEMO = "true"
+$env:SEED_DEMO_PASSWORD = Read-Host "Senha da demo"
+npm run prisma:seed
+```
+
+O seed desloga todo mundo e troca os ids dos animais. Se a senha mudou, atualize
+`VITE_DEMO_PASSWORD` no frontend da demo e publique de novo.
+
+## Publicar uma mudança
+
+1. PR com o CI verde.
+2. **Migration antes do merge.** Se o PR traz migration, aplique na demo com
+   `npx prisma migrate deploy`, confira, e depois na produção, cada uma numa janela apontada para o
+   seu banco e com o host conferido. Só então faça o merge. Na ordem inversa, o site sobe lendo coluna
+   que ainda não existe.
+3. Se a migration altera ou apaga algo que já existe, faça antes uma cópia manual da produção
+   (`npm run backup:criar`) e ensaie a migration nessa cópia restaurada.
+4. **Variável nova antes do merge**, em todos os projetos que a usam.
+5. Merge, com o ok do Pedro.
+6. Conferir os dois sites. Se houve migration, atualizar o SHA do workflow de cópia de segurança.
+
+### Ordem da spec 012
+
+1. CI.
+2. Migration de `ConfiguracaoAmbiente` e do limite de login, aplicada nos bancos.
+3. Backend.
+4. `BACKEND_ORIGIN` criada nos projetos de frontend já existentes, em Production e Preview. O
+   `vercel.json` atual ignora a variável, então criá-la antes não muda nada.
+5. Prova do encaminhamento em preview (seção abaixo) e merge.
+6. Frontend, com as variáveis de demo criadas antes no projeto da demo.
+7. Produção nova e cópia de segurança.
+
+### Provar o encaminhamento em preview
+
+Antes do merge do PR que tira o endereço do backend de `frontend/vercel.json`:
+
+1. No projeto do frontend da demo, criar `BACKEND_ORIGIN` em Production e Preview, com a origem do
+   backend da demo. Em Settings, Environment Variables, conferir que a opção **Enable access to
+   System Environment Variables** está ligada: sem ela, o build não sabe que está na Vercel e
+   deixa de exigir `BACKEND_ORIGIN`. Vale para todo projeto de frontend.
+2. Abrir o PR (ou Redeploy do preview, se ele foi criado antes da variável) e esperar o build.
+3. Na URL do preview, já autenticado na Vercel se ela pedir, conferir:
+   - `/api/animais` responde JSON com animais. Se vier 404 ou uma página HTML, o encaminhamento não
+     funcionou;
+   - no DevTools, aba Rede, a resposta da página inicial traz `X-Frame-Options: DENY`,
+     `Content-Security-Policy`, `Strict-Transport-Security`, `Referrer-Policy` e
+     `Permissions-Policy`;
+   - `/api/auth/session`, sem login, responde JSON (`null`), e não uma página HTML;
+   - no deploy, aba Functions (ou Resources), a região é `gru1`.
+   O preview usa o backend e o banco apontados em `BACKEND_ORIGIN`, já publicados: confira só
+   lendo, sem criar conta, fazer pedido nem enviar arquivo. O login se testa no ambiente local.
+4. Provar a trava: apagar `BACKEND_ORIGIN` só do escopo Preview e fazer Redeploy. O build tem de
+   falhar citando a variável. Recriá-la em seguida e repetir o build.
+5. Se o passo 3 falhar, não faça o merge.
+
+## Conferir depois de publicar
+
+- Produção: a vitrine abre sem erro, sem faixa de demonstração e sem lista de contas no login; o
+  administrador entra.
+- Demo: faixa visível, vitrine com animais, "Entrar como" funciona.
+- Nos dois: `/api/animais` na URL do **frontend** responde JSON.
+- Falha só no login costuma ser `NEXTAUTH_URL` (tem de ser a URL do frontend) ou `BACKEND_ORIGIN`.
+
+## Plano de volta
+
+**O site quebrou depois de um merge.** Na Vercel, no projeto afetado: Deployments → o deploy
+anterior → Instant Rollback. **No plano Hobby só dá para voltar ao deploy de produção imediatamente
+anterior** ([documentação](https://vercel.com/docs/instant-rollback)); se o defeito entrou antes dele,
+o caminho é reverter o PR no GitHub e esperar o novo deploy. Vale para backend e frontend, e cada
+deploy carrega o próprio encaminhamento de `/api`, então voltar o frontend também volta o endereço do
+backend daquele deploy. Depois,
+reverta o PR no GitHub: enquanto a volta estiver ativa, novos merges não vão ao ar sozinhos. Com o
+revert publicado, promova-o: isso religa a publicação automática.
+
+**Variável errada.** Corrija e faça Redeploy: o deploy no ar continua com o valor antigo.
+
+**Migration.** Não existe comando de desfazer. As que só criam tabela não atrapalham o código
+anterior: volte o código e deixe a tabela lá. Para as demais, escreva uma migration nova que
+corrija. Nunca use `migrate reset`.
+
+**Dado apagado ou corrompido.** Até 6 horas atrás, use a restauração do próprio Neon. Além disso, a
+cópia de segurança.
+
+## Restaurar uma cópia
+
+Só em banco **vazio**, nunca por cima do atual: o comando recusa. O banco com problema fica guardado
+até o fim.
+
+1. Criar um banco vazio no Neon, com a **mesma versão principal do Postgres ou mais nova** que a da
+   cópia. A produção é **16**.
+2. Baixar o artefato da cópia no repositório privado e extrair o `.apbk` para fora do repositório.
+3. Usar o código da data da cópia: `git checkout <commit que estava na main>` e `npm ci`.
+4. Numa janela nova do PowerShell:
+
+   ```powershell
+   $env:RESTORE_DATABASE_URL = Read-Host "Conexao do banco VAZIO (direta, sem -pooler)"
+   $env:BACKUP_ENCRYPTION_KEY = Read-Host "Chave da copia"
+   npm run backup:restaurar -- "C:\caminho\adoptplace-....apbk"
+   ```
+
+   Ele mostra o host de destino, cria as tabelas, insere, compara total e conteúdo de cada tabela e
+   só então confirma.
+5. Voltar à `main` e aplicar no banco restaurado as migrations posteriores à cópia, na mesma janela:
+
+   ```powershell
+   git checkout main
+   git pull
+   npm ci
+   $env:DATABASE_URL = $env:RESTORE_DATABASE_URL
+   npm run backup:host
+   ```
+
+   **Pare e confira:** as duas linhas têm de mostrar o mesmo banco, o que acabou de ser restaurado. Se
+   o comando falhar ou os bancos diferirem, não siga. Só então:
+
+   ```powershell
+   npx prisma migrate deploy
+   ```
+
+   O `migrate deploy` só olha para `DATABASE_URL`; sem ela no terminal, migraria o banco do `.env`.
+6. **Reaplicar as exclusões de conta feitas depois da cópia.** A cópia traz de volta quem pediu para
+   sair, e isso precisa ser refeito antes de o banco receber acesso. _Passo reservado: a lista de
+   exclusões e o comando nascem na spec 013. Até lá, confira à mão os pedidos recebidos desde a data
+   da cópia._
+7. Trocar `DATABASE_URL` no backend, fazer Redeploy e conferir o site.
+8. Conferir os arquivos: `npm run backup:conferir -- <arquivo> --lista <destino.json>` traz a lista
+   da data da cópia, para comparar com o painel do UploadThing.
+9. Apagar da máquina a cópia e a lista, e fechar o terminal.

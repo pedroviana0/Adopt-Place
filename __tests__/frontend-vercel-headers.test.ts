@@ -1,43 +1,83 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 import { describe, expect, it } from "vitest";
 
-// SEC-01 no frontend: o next.config.ts so cobre a API. A pagina que o avaliador
-// abre no inspetor e servida pelo projeto Vercel do frontend, que le estes
-// cabecalhos do frontend/vercel.json.
-type VercelJson = {
-  rewrites: { source: string; destination: string }[];
-  headers: { source: string; headers: { key: string; value: string }[] }[];
-};
+import { lerBackendOrigin, regrasDeRota } from "../frontend/backend-origin";
 
-const config = JSON.parse(
-  readFileSync(join(__dirname, "..", "frontend", "vercel.json"), "utf8"),
-) as VercelJson;
+const FRONTEND = join(__dirname, "..", "frontend");
 
-describe("frontend security headers (vercel.json)", () => {
-  const regra = config.headers.find((h) => h.source === "/(.*)");
-  const byKey = Object.fromEntries((regra?.headers ?? []).map((h) => [h.key, h.value]));
+// SEC-01 no frontend: o next.config.ts so cobre a API. As paginas sao servidas
+// pelo projeto Vercel do frontend, que le estes cabecalhos de vercel.json.
+describe("frontend vercel.json", () => {
+  const config = JSON.parse(readFileSync(join(FRONTEND, "vercel.json"), "utf8"));
 
-  it("covers every path of the frontend", () => {
-    expect(regra).toBeDefined();
-  });
-
-  it("blocks clickjacking and MIME sniffing", () => {
-    expect(byKey["X-Frame-Options"]).toBe("DENY");
-    expect(byKey["Content-Security-Policy"]).toContain("frame-ancestors 'none'");
-    expect(byKey["X-Content-Type-Options"]).toBe("nosniff");
-    expect(byKey["Strict-Transport-Security"]).toContain("max-age=");
-  });
-
-  it("keeps geolocation available to the app itself (Feels distance)", () => {
-    expect(byKey["Permissions-Policy"]).toContain("geolocation=(self)");
-  });
-
-  it("keeps the /api rewrite to the backend", () => {
-    expect(config.rewrites).toContainEqual({
-      source: "/api/:path*",
-      destination: "https://adoptplace-api.vercel.app/api/:path*",
+  it("has the region and the security headers on every path, and nothing else", () => {
+    expect(config).toEqual({
+      $schema: "https://openapi.vercel.sh/vercel.json",
+      regions: ["gru1"],
+      headers: [
+        {
+          source: "/(.*)",
+          headers: [
+            { key: "X-Frame-Options", value: "DENY" },
+            { key: "X-Content-Type-Options", value: "nosniff" },
+            { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+            // geolocation=(self): o Feels calcula distancia.
+            { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
+            { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
+            {
+              key: "Content-Security-Policy",
+              value:
+                "frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'",
+            },
+          ],
+        },
+      ],
     });
+  });
+
+  // A Vercel recusa o deploy quando encontra dois arquivos de configuracao.
+  it("is the only Vercel config file of the frontend", () => {
+    for (const extensao of ["ts", "js", "mjs", "cjs", "mts", "toml"]) {
+      expect(existsSync(join(FRONTEND, `vercel.${extensao}`))).toBe(false);
+    }
+  });
+});
+
+describe("frontend backend route (BACKEND_ORIGIN)", () => {
+  // `proxy` so com `to`: outra opcao faria o Nitro repassar pela funcao.
+  it("sends /api to the configured backend", () => {
+    const esperado = { "/api/**": { proxy: { to: "https://api.exemplo.com/api/**" } } };
+    expect(regrasDeRota({ VERCEL: "1", BACKEND_ORIGIN: "https://api.exemplo.com" })).toEqual(esperado);
+    expect(regrasDeRota({ BACKEND_ORIGIN: "https://api.exemplo.com" })).toEqual(esperado);
+  });
+
+  it("accepts the address of a Vercel project", () => {
+    expect(lerBackendOrigin("https://adoptplace-api.vercel.app")).toBe("https://adoptplace-api.vercel.app");
+  });
+
+  it("is required on Vercel and optional elsewhere", () => {
+    expect(() => regrasDeRota({ VERCEL: "1" })).toThrow(/BACKEND_ORIGIN/);
+    expect(() => regrasDeRota({ VERCEL: "1", BACKEND_ORIGIN: "" })).toThrow(/BACKEND_ORIGIN/);
+    expect(regrasDeRota({})).toEqual({});
+  });
+
+  it.each([
+    ["missing", undefined],
+    ["http", "http://api.exemplo.com"],
+    ["trailing slash", "https://api.exemplo.com/"],
+    ["path", "https://api.exemplo.com/api"],
+    ["query", "https://api.exemplo.com?x=1"],
+    ["credentials", "https://user:pass@api.exemplo.com"],
+    ["surrounding space", " https://api.exemplo.com"],
+    ["no scheme", "api.exemplo.com"],
+    ["route capture", "https://$1.exemplo.com"],
+    ["wildcard", "https://**"],
+    ["localhost", "https://localhost"],
+    ["IP address", "https://127.0.0.1"],
+    ["line break", "https://api.exemplo.com\n"],
+  ])("rejects an invalid BACKEND_ORIGIN: %s", (_caso, valor) => {
+    expect(() => lerBackendOrigin(valor)).toThrow(/BACKEND_ORIGIN/);
   });
 });

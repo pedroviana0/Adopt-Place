@@ -1,12 +1,6 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "regions": ["gru1"],
-  "rewrites": [
-    {
-      "source": "/api/:path*",
-      "destination": "https://adoptplace-api.vercel.app/api/:path*"
-    }
-  ],
   "headers": [
     {
       "source": "/(.*)",
