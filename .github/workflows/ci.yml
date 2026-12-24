@@ -1,0 +1,111 @@
+# Portao de qualidade (CLAUDE.md, secao 5) em todo PR e na main.
+#
+# O repositorio e publico, entao este workflow roda tambem codigo de fork:
+# so `pull_request` (nunca `pull_request_target`), token so de leitura e nenhum
+# segredo. O banco e descartavel e nasce vazio a cada execucao.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  raiz:
+    name: Raiz (tsc e testes)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: adoptplace_ci
+          # Banco descartavel, acessivel so de dentro do runner: sem senha.
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d adoptplace_ci"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres@127.0.0.1:5432/adoptplace_ci
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            frontend/package-lock.json
+
+      - name: Dependencias da raiz
+        run: npm ci --no-audit --no-fund
+
+      # Testes da raiz importam codigo do frontend (dashboard-render.test.ts).
+      - name: Dependencias do frontend
+        run: npm --prefix frontend ci --no-audit --no-fund
+
+      - name: Tipos
+        run: npx tsc --noEmit
+
+      - name: Migrations
+        run: npx prisma migrate deploy
+
+      # A senha nasce e morre neste passo: nao vai para o ambiente do job.
+      - name: Seed de demonstracao
+        env:
+          PERMITIR_SEED_DEMO: "true"
+        run: |
+          SEED_DEMO_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$SEED_DEMO_PASSWORD"
+          export SEED_DEMO_PASSWORD
+          npm run --if-present demo:marcar
+          npm run prisma:seed
+
+      - name: Testes
+        run: npm test
+
+  frontend:
+    name: Frontend (tsc e build)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Dependencias
+        run: npm --prefix frontend ci --no-audit --no-fund
+
+      - name: Tipos
+        working-directory: frontend
+        run: npx tsc --noEmit
+
+      - name: Build
+        run: node scripts/build-frontend.mjs
+
+      - name: routeTree.gen.ts sem mudanca
+        run: |
+          if ! git diff --exit-code -- frontend/src/routeTree.gen.ts; then
+            echo "::error file=frontend/src/routeTree.gen.ts::O build regenerou este arquivo. Se ha rota nova, versione-o; se nao ha, reverta."
+            exit 1
+          fi

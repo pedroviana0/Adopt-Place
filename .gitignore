@@ -155,3 +155,6 @@ Thumbs.db
 *.swp
 .vscode/
 .idea/
+
+# Saida do build para a Vercel
+.vercel/
