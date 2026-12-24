@@ -28,7 +28,6 @@ const documentSelect = {
   nomeArquivo: true,
   mimeType: true,
   tamanhoBytes: true,
-  urlArquivo: true,
   criadoEm: true,
   animal: { select: { id: true, nome: true } },
   registroSaude: {
@@ -55,7 +54,9 @@ function mapDocument(document: DocumentRow) {
     mimeType: document.mimeType,
     tamanhoBytes: document.tamanhoBytes,
     criadoEm: document.criadoEm,
-    openHref: document.urlArquivo,
+    // Rota do sistema, que confere sessao e dono. O endereco do armazenamento
+    // nao e nem lido aqui (spec 012, contrato 2).
+    openHref: `/api/saude/documentos/${document.id}/arquivo`,
   };
 }
 
@@ -96,6 +97,17 @@ export async function getHealthDocumentDetail(
   });
 
   return document ? mapDocument(document) : null;
+}
+
+/** Dados para o servidor abrir o arquivo. Nunca devolva este objeto numa resposta. */
+export async function getHealthDocumentFile(
+  documentId: string,
+  responsible: ResponsibleContext,
+) {
+  return prisma.documentoSaude.findFirst({
+    where: { id: documentId, animal: ownedAnimalWhere(responsible) },
+    select: { nomeArquivo: true, mimeType: true, urlArquivo: true },
+  });
 }
 
 export type HealthDocument = Awaited<

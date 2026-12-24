@@ -140,6 +140,23 @@ describe("public showcase API", () => {
     expect(body.error.code).toBe("NOT_FOUND");
   });
 
+  it("GET /api/animais/[id] trata animal nao anunciado como inexistente", async () => {
+    // A regra vai na consulta: o animal EM_CUIDADOS nem chega a rota.
+    vi.mocked(prisma.animal.findUnique).mockResolvedValue(null as never);
+
+    const res = await getAnimalDetail(new Request("http://localhost/api/animais/a1"), {
+      params: Promise.resolve({ id: "a1" }),
+    });
+
+    expect(res.status).toBe(404);
+    const query = vi.mocked(prisma.animal.findUnique).mock.calls[0]?.[0];
+    const publicado = { status: { not: "EM_CUIDADOS" } };
+    expect(query?.where).toEqual({ id: "a1", ...publicado });
+    expect(query?.select?.relacionadosA).toMatchObject({
+      where: { animalRelacionado: publicado },
+    });
+  });
+
   it("GET /api/metrics returns aggregate counts only", async () => {
     vi.mocked(prisma.animal.count).mockResolvedValue(5 as never);
     vi.mocked(prisma.solicitacaoAdocao.count).mockResolvedValue(3 as never);
