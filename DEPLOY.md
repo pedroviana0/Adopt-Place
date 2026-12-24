@@ -79,7 +79,7 @@ Ao terminar, feche a janela.
 
 ## Criar a produção
 
-1. **Banco.** Criar um projeto novo no Neon, em `sa-east-1`. Não copie nem ramifique o da demo.
+1. **Banco.** Criar um projeto novo no Neon, em `sa-east-1`, com Postgres 16 (a versão do CI). Não copie nem ramifique o da demo.
 2. **Tabelas e referência.** Com o terminal apontado para ele e o host conferido:
 
    ```powershell
@@ -187,7 +187,8 @@ cópia de segurança.
 Só em banco **vazio**, nunca por cima do atual: o comando recusa. O banco com problema fica guardado
 até o fim.
 
-1. Criar um banco vazio no Neon.
+1. Criar um banco vazio no Neon, com a **mesma versão principal do Postgres ou mais nova** que a da
+   cópia. A produção é **16**.
 2. Baixar o artefato da cópia no repositório privado e extrair o `.apbk` para fora do repositório.
 3. Usar o código da data da cópia: `git checkout <commit que estava na main>` e `npm ci`.
 4. Numa janela nova do PowerShell:

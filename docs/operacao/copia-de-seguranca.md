@@ -43,6 +43,16 @@ e pôde ser testada do começo ao fim. A estrutura do banco não precisa ir na c
 `prisma/migrations`. O preço: objetos criados fora das migrations (papéis, permissões, outros
 schemas) não são copiados.
 
+## Versão do Postgres
+
+A produção usa o Postgres **16**. Restaure sempre em servidor da **mesma versão principal ou mais
+nova**, nunca mais antiga: as migrations e os dados podem usar algo que a versão antiga não conhece.
+`backup:conferir` mostra a versão do servidor em que a cópia foi feita.
+
+Os comandos não usam nada exclusivo do Postgres 17. O CI repete o ciclo inteiro (copiar, restaurar em
+banco vazio, comparar) no Postgres 16 a cada PR. Quando a produção mudar de versão, mude também a
+imagem do CI e a do workflow diário.
+
 ## A chave
 
 Gere uma vez, com `openssl rand -base64 32`. **Sem ela nenhuma cópia abre.** Guarde em dois lugares:

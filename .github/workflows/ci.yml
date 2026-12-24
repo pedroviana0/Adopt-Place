@@ -75,6 +75,27 @@ jobs:
           npm run --if-present demo:marcar
           npm run prisma:seed
 
+      # SC-05 na mesma versao de Postgres da producao. O destino nasce sem
+      # tabelas: quem aplica as migrations nele e o backup:restaurar. A chave
+      # nasce e morre neste passo, e a copia (dados ficticios) some com o runner.
+      - name: Copia de seguranca e restauracao em banco vazio
+        env:
+          RESTORE_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/adoptplace_restauro
+          POSTGRES_ID: ${{ job.services.postgres.id }}
+        run: |
+          BACKUP_ENCRYPTION_KEY="$(openssl rand -base64 32)"
+          echo "::add-mask::$BACKUP_ENCRYPTION_KEY"
+          export BACKUP_ENCRYPTION_KEY
+          docker exec "$POSTGRES_ID" createdb -U postgres adoptplace_restauro
+          npm run backup:criar -- "$RUNNER_TEMP/copia" --sem-arquivos
+          copia="$(ls "$RUNNER_TEMP"/copia/*.apbk)"
+          npm run backup:restaurar -- "$copia"
+          npm run backup:conferir -- "$copia"
+          if npm run backup:restaurar -- "$copia"; then
+            echo "::error::A restauracao aceitou um banco que ja tinha dados."
+            exit 1
+          fi
+
       - name: Testes
         run: npm test
 

@@ -21,8 +21,9 @@ jobs:
     timeout-minutes: 20
     services:
       # Banco vazio e descartavel, so para provar que a copia do dia restaura.
+      # Mesma versao principal da producao: mude aqui quando ela mudar la.
       ensaio:
-        image: postgres:17-alpine
+        image: postgres:16
         env:
           POSTGRES_DB: ensaio
           POSTGRES_HOST_AUTH_METHOD: trust
