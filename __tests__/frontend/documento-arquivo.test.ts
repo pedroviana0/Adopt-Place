@@ -1,9 +1,11 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { healthDocumentMimeSchema } from "@/lib/schemas/documento-saude";
 import {
+  HEALTH_DOCUMENT_ACCEPT,
   HEALTH_DOCUMENT_MIME_TYPES,
+  uploadDocumento,
   validateDocumentFile,
   withDocumentType,
 } from "../../frontend/src/lib/data/documentos";
@@ -43,6 +45,29 @@ describe("arquivo de documento de saúde", () => {
     expect(enviado.name).toBe(nome);
     expect(await enviado.text()).toBe("x");
     expect(healthDocumentMimeSchema.safeParse(enviado.type).success).toBe(true);
+  });
+
+  it("o seletor de arquivo oferece HEIC e HEIF também pela extensão", () => {
+    expect(HEALTH_DOCUMENT_ACCEPT.split(",")).toEqual(
+      expect.arrayContaining([".heic", ".heif", "application/pdf"]),
+    );
+  });
+
+  it("envia ao servidor o arquivo já com o tipo completado", async () => {
+    const uploadFiles = vi.fn(async (_rota: string, _opcoes: { files: File[] }) => [
+      { serverData: { documentId: "d1", animalId: "a1" } },
+    ]);
+    const enviado = await uploadDocumento(
+      { animalId: "a1", tipoDocumento: "EXAME", file: arquivo("exame.heic", "") },
+      undefined,
+      uploadFiles,
+    );
+    expect(enviado).toEqual({ documentId: "d1", animalId: "a1" });
+    const [rota, opcoes] = uploadFiles.mock.calls[0];
+    expect(rota).toBe("healthDocument");
+    expect(opcoes.files.map(({ name, type }) => [name, type])).toEqual([
+      ["exame.heic", "image/heic"],
+    ]);
   });
 
   it("não troca o tipo informado", () => {

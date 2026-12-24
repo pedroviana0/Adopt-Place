@@ -3,10 +3,13 @@ import { createHash } from "node:crypto";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 // Spec 012 (SC-02): exercita o verificador com pacotes de mentira. A conferência do
 // pacote de verdade é feita no CI, depois do build.
+// Cada caso abre processos do Node; com a máquina carregada, 5 segundos não bastam.
+vi.setConfig({ testTimeout: 60_000 });
+
 const SCRIPT = "frontend/scripts/verificar-pacote.mjs";
 const SENHA = "senha-ficticia-do-teste";
 const LIMPO = {
@@ -59,12 +62,15 @@ describe("verificar-pacote", () => {
     expect(saida).not.toContain(SENHA);
   });
 
-  it("acha a senha escapada como no JavaScript gerado", () => {
-    const senha = 'com"aspas\\e-barra';
-    const texto = `const s=${JSON.stringify(senha)}`;
-    expect(texto).not.toContain(senha);
-    expect(verificar({ ...LIMPO, "static/assets/a.js": texto }, [], senha).status).toBe(1);
-  });
+  it.each(['com"aspas', "com'aspas", "com`crase", "com\\barra", "com$cifrao"])(
+    "recusa senha que o build escreveria de outro jeito: %s",
+    (senha) => {
+      const { status, saida } = verificar(LIMPO, [], senha);
+      expect(status).toBe(1);
+      expect(saida).toContain("VITE_DEMO_PASSWORD não pode ter");
+      expect(saida).not.toContain(senha);
+    },
+  );
 
   it("acha senha aposentada pelo hash, nos dois modos", () => {
     const antiga = "Aposentada@123";
@@ -85,8 +91,14 @@ describe("verificar-pacote", () => {
     expect(verificar(LIMPO, ["--hash", "abc"]).status).not.toBe(0);
   });
 
-  it("reprova pacote ausente ou sem um dos lados", () => {
-    expect(verificar({}).status).toBe(1);
+  it("reprova pacote ausente", () => {
+    const { status, saida } = verificar({}, ["--dir", join(tmpdir(), "pasta-que-nao-existe")]);
+    expect(status).toBe(1);
+    expect(saida).toContain("pacote ausente");
+  });
+
+  it("reprova pacote vazio ou sem um dos lados", () => {
+    expect(verificar({}).saida).toContain("pacote incompleto");
     expect(verificar({ "static/assets/index.js": "" }).status).toBe(1);
     expect(verificar({ "functions/__server.func/index.mjs": "" }).status).toBe(1);
   });

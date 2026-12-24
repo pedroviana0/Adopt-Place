@@ -13,6 +13,13 @@ import { useSessao } from "@/lib/data/hooks";
 import { fetchFavoritos, setFavorito } from "@/lib/data/favoritos";
 import { criarSolicitacao } from "@/lib/data/solicitacoes";
 import type { ApiError } from "@/lib/data/api";
+import { travaDoErro, type Trava } from "@/lib/data/conta";
+import {
+  revalidarSessao,
+  SESSAO_INDISPONIVEL_MESSAGE,
+  sessaoIndisponivel,
+} from "@/lib/data/sessao";
+import { AvisoTrava } from "@/components/app/conta/AvisoTrava";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/animais/$animalId")({
@@ -44,6 +51,7 @@ function AnimalDetail() {
   const router = useRouter();
   const navigate = useNavigate();
   const [selectedPhoto, setSelectedPhoto] = useState(0);
+  const [trava, setTrava] = useState<Trava | null>(null);
   const [photoFailed, setPhotoFailed] = useState(false);
   const [favSaving, setFavSaving] = useState(false);
   const [solSaving, setSolSaving] = useState(false);
@@ -114,7 +122,11 @@ function AnimalDetail() {
 
   const fotos = animal.fotos;
   const currentPath = router.state.location.pathname;
-  const requireLogin = () => navigate({ to: "/login", search: { next: currentPath } });
+  const requireLogin = () => {
+    // Pode haver sessão: a faixa no topo oferece a nova leitura.
+    if (sessaoIndisponivel()) toast.error(SESSAO_INDISPONIVEL_MESSAGE);
+    else navigate({ to: "/login", search: { next: currentPath } });
+  };
 
   // Favoritar / solicitar adoção consomem a jornada do adotante real (Issue #33).
   const handleFavoritar = async () => {
@@ -142,14 +154,19 @@ function AnimalDetail() {
       return;
     }
     setSolSaving(true);
+    setTrava(null);
     try {
       await criarSolicitacao(animal.id);
       await queryClient.invalidateQueries({ queryKey: ["minhas-solicitacoes"] });
       toast.success("Solicitação enviada! Acompanhe em Minhas solicitações.");
       navigate({ to: "/minhas-solicitacoes" });
     } catch (e) {
-      // Backend guards: screening required, unavailable animal, duplicate request.
-      if ((e as ApiError).code === "SCREENING_REQUIRED") {
+      // Backend guards: account pending, screening required, unavailable animal, duplicate request.
+      const pendencia = travaDoErro(e);
+      if (pendencia) {
+        setTrava(pendencia);
+        void revalidarSessao();
+      } else if ((e as ApiError).code === "SCREENING_REQUIRED") {
         toast.error("Você precisa concluir a triagem antes de solicitar uma adoção.");
         navigate({ to: "/triagem" });
       } else {
@@ -274,6 +291,9 @@ function AnimalDetail() {
             <AnimalAdotado nome={animal.nome} />
           ) : (
             <div className="mt-6 flex flex-col gap-2">
+              {trava && (
+                <AvisoTrava key={trava} trava={trava} acao="pedir a adoção" voltarPara={currentPath} />
+              )}
               {animal.status === "DISPONIVEL" && (
                 <Button
                   size="lg"

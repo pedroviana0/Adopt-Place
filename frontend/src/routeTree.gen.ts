@@ -13,8 +13,15 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AuthenticatedRouteImport } from './routes/_authenticated'
 import { Route as BuscaRouteImport } from './routes/busca'
 import { Route as CadastroRouteImport } from './routes/cadastro'
+import { Route as ConfirmarEmailRouteImport } from './routes/confirmar-email'
+import { Route as EsqueciSenhaRouteImport } from './routes/esqueci-senha'
 import { Route as LoginRouteImport } from './routes/login'
+import { Route as PrivacidadeRouteImport } from './routes/privacidade'
+import { Route as QuemSomosRouteImport } from './routes/quem-somos'
+import { Route as RedefinirSenhaRouteImport } from './routes/redefinir-senha'
+import { Route as TermosRouteImport } from './routes/termos'
 import { Route as VitrineRouteImport } from './routes/vitrine'
+import { Route as AuthenticatedAceiteRouteImport } from './routes/_authenticated.aceite'
 import { Route as AuthenticatedDashboardRouteImport } from './routes/_authenticated.dashboard'
 import { Route as AuthenticatedFeelsRouteImport } from './routes/_authenticated.feels'
 import { Route as AuthenticatedMensagensRouteImport } from './routes/_authenticated.mensagens'
@@ -73,15 +80,50 @@ const CadastroRoute = CadastroRouteImport.update({
   path: '/cadastro',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ConfirmarEmailRoute = ConfirmarEmailRouteImport.update({
+  id: '/confirmar-email',
+  path: '/confirmar-email',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EsqueciSenhaRoute = EsqueciSenhaRouteImport.update({
+  id: '/esqueci-senha',
+  path: '/esqueci-senha',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const LoginRoute = LoginRouteImport.update({
   id: '/login',
   path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PrivacidadeRoute = PrivacidadeRouteImport.update({
+  id: '/privacidade',
+  path: '/privacidade',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const QuemSomosRoute = QuemSomosRouteImport.update({
+  id: '/quem-somos',
+  path: '/quem-somos',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RedefinirSenhaRoute = RedefinirSenhaRouteImport.update({
+  id: '/redefinir-senha',
+  path: '/redefinir-senha',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermosRoute = TermosRouteImport.update({
+  id: '/termos',
+  path: '/termos',
   getParentRoute: () => rootRouteImport,
 } as any)
 const VitrineRoute = VitrineRouteImport.update({
   id: '/vitrine',
   path: '/vitrine',
   getParentRoute: () => rootRouteImport,
+} as any)
+const AuthenticatedAceiteRoute = AuthenticatedAceiteRouteImport.update({
+  id: '/aceite',
+  path: '/aceite',
+  getParentRoute: () => AuthenticatedRoute,
 } as any)
 const AuthenticatedDashboardRoute = AuthenticatedDashboardRouteImport.update({
   id: '/dashboard',
@@ -304,8 +346,15 @@ export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/busca': typeof BuscaRoute
   '/cadastro': typeof CadastroRouteWithChildren
+  '/confirmar-email': typeof ConfirmarEmailRoute
+  '/esqueci-senha': typeof EsqueciSenhaRoute
   '/login': typeof LoginRoute
+  '/privacidade': typeof PrivacidadeRoute
+  '/quem-somos': typeof QuemSomosRoute
+  '/redefinir-senha': typeof RedefinirSenhaRoute
+  '/termos': typeof TermosRoute
   '/vitrine': typeof VitrineRoute
+  '/aceite': typeof AuthenticatedAceiteRoute
   '/dashboard': typeof AuthenticatedDashboardRouteWithChildren
   '/feels': typeof AuthenticatedFeelsRoute
   '/mensagens': typeof AuthenticatedMensagensRouteWithChildren
@@ -348,8 +397,15 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/busca': typeof BuscaRoute
+  '/confirmar-email': typeof ConfirmarEmailRoute
+  '/esqueci-senha': typeof EsqueciSenhaRoute
   '/login': typeof LoginRoute
+  '/privacidade': typeof PrivacidadeRoute
+  '/quem-somos': typeof QuemSomosRoute
+  '/redefinir-senha': typeof RedefinirSenhaRoute
+  '/termos': typeof TermosRoute
   '/vitrine': typeof VitrineRoute
+  '/aceite': typeof AuthenticatedAceiteRoute
   '/feels': typeof AuthenticatedFeelsRoute
   '/meu-perfil': typeof AuthenticatedMeuPerfilRoute
   '/meus-favoritos': typeof AuthenticatedMeusFavoritosRoute
@@ -387,8 +443,15 @@ export interface FileRoutesById {
   '/_authenticated': typeof AuthenticatedRouteWithChildren
   '/busca': typeof BuscaRoute
   '/cadastro': typeof CadastroRouteWithChildren
+  '/confirmar-email': typeof ConfirmarEmailRoute
+  '/esqueci-senha': typeof EsqueciSenhaRoute
   '/login': typeof LoginRoute
+  '/privacidade': typeof PrivacidadeRoute
+  '/quem-somos': typeof QuemSomosRoute
+  '/redefinir-senha': typeof RedefinirSenhaRoute
+  '/termos': typeof TermosRoute
   '/vitrine': typeof VitrineRoute
+  '/_authenticated/aceite': typeof AuthenticatedAceiteRoute
   '/_authenticated/dashboard': typeof AuthenticatedDashboardRouteWithChildren
   '/_authenticated/feels': typeof AuthenticatedFeelsRoute
   '/_authenticated/mensagens': typeof AuthenticatedMensagensRouteWithChildren
@@ -434,8 +497,15 @@ export interface FileRouteTypes {
     | '/'
     | '/busca'
     | '/cadastro'
+    | '/confirmar-email'
+    | '/esqueci-senha'
     | '/login'
+    | '/privacidade'
+    | '/quem-somos'
+    | '/redefinir-senha'
+    | '/termos'
     | '/vitrine'
+    | '/aceite'
     | '/dashboard'
     | '/feels'
     | '/mensagens'
@@ -478,8 +548,15 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/busca'
+    | '/confirmar-email'
+    | '/esqueci-senha'
     | '/login'
+    | '/privacidade'
+    | '/quem-somos'
+    | '/redefinir-senha'
+    | '/termos'
     | '/vitrine'
+    | '/aceite'
     | '/feels'
     | '/meu-perfil'
     | '/meus-favoritos'
@@ -516,8 +593,15 @@ export interface FileRouteTypes {
     | '/_authenticated'
     | '/busca'
     | '/cadastro'
+    | '/confirmar-email'
+    | '/esqueci-senha'
     | '/login'
+    | '/privacidade'
+    | '/quem-somos'
+    | '/redefinir-senha'
+    | '/termos'
     | '/vitrine'
+    | '/_authenticated/aceite'
     | '/_authenticated/dashboard'
     | '/_authenticated/feels'
     | '/_authenticated/mensagens'
@@ -563,7 +647,13 @@ export interface RootRouteChildren {
   AuthenticatedRoute: typeof AuthenticatedRouteWithChildren
   BuscaRoute: typeof BuscaRoute
   CadastroRoute: typeof CadastroRouteWithChildren
+  ConfirmarEmailRoute: typeof ConfirmarEmailRoute
+  EsqueciSenhaRoute: typeof EsqueciSenhaRoute
   LoginRoute: typeof LoginRoute
+  PrivacidadeRoute: typeof PrivacidadeRoute
+  QuemSomosRoute: typeof QuemSomosRoute
+  RedefinirSenhaRoute: typeof RedefinirSenhaRoute
+  TermosRoute: typeof TermosRoute
   VitrineRoute: typeof VitrineRoute
   AcolhedoresAcolhedorIdRoute: typeof AcolhedoresAcolhedorIdRoute
   AdotantesAdotanteIdRoute: typeof AdotantesAdotanteIdRoute
@@ -601,11 +691,53 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof CadastroRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/confirmar-email': {
+      id: '/confirmar-email'
+      path: '/confirmar-email'
+      fullPath: '/confirmar-email'
+      preLoaderRoute: typeof ConfirmarEmailRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/esqueci-senha': {
+      id: '/esqueci-senha'
+      path: '/esqueci-senha'
+      fullPath: '/esqueci-senha'
+      preLoaderRoute: typeof EsqueciSenhaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/login': {
       id: '/login'
       path: '/login'
       fullPath: '/login'
       preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/privacidade': {
+      id: '/privacidade'
+      path: '/privacidade'
+      fullPath: '/privacidade'
+      preLoaderRoute: typeof PrivacidadeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/quem-somos': {
+      id: '/quem-somos'
+      path: '/quem-somos'
+      fullPath: '/quem-somos'
+      preLoaderRoute: typeof QuemSomosRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/redefinir-senha': {
+      id: '/redefinir-senha'
+      path: '/redefinir-senha'
+      fullPath: '/redefinir-senha'
+      preLoaderRoute: typeof RedefinirSenhaRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/termos': {
+      id: '/termos'
+      path: '/termos'
+      fullPath: '/termos'
+      preLoaderRoute: typeof TermosRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/vitrine': {
@@ -614,6 +746,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/vitrine'
       preLoaderRoute: typeof VitrineRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/_authenticated/aceite': {
+      id: '/_authenticated/aceite'
+      path: '/aceite'
+      fullPath: '/aceite'
+      preLoaderRoute: typeof AuthenticatedAceiteRouteImport
+      parentRoute: typeof AuthenticatedRoute
     }
     '/_authenticated/dashboard': {
       id: '/_authenticated/dashboard'
@@ -1046,6 +1185,7 @@ const AuthenticatedMensagensRouteWithChildren =
   )
 
 interface AuthenticatedRouteChildren {
+  AuthenticatedAceiteRoute: typeof AuthenticatedAceiteRoute
   AuthenticatedDashboardRoute: typeof AuthenticatedDashboardRouteWithChildren
   AuthenticatedFeelsRoute: typeof AuthenticatedFeelsRoute
   AuthenticatedMensagensRoute: typeof AuthenticatedMensagensRouteWithChildren
@@ -1056,6 +1196,7 @@ interface AuthenticatedRouteChildren {
 }
 
 const AuthenticatedRouteChildren: AuthenticatedRouteChildren = {
+  AuthenticatedAceiteRoute: AuthenticatedAceiteRoute,
   AuthenticatedDashboardRoute: AuthenticatedDashboardRouteWithChildren,
   AuthenticatedFeelsRoute: AuthenticatedFeelsRoute,
   AuthenticatedMensagensRoute: AuthenticatedMensagensRouteWithChildren,
@@ -1092,7 +1233,13 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRoute: AuthenticatedRouteWithChildren,
   BuscaRoute: BuscaRoute,
   CadastroRoute: CadastroRouteWithChildren,
+  ConfirmarEmailRoute: ConfirmarEmailRoute,
+  EsqueciSenhaRoute: EsqueciSenhaRoute,
   LoginRoute: LoginRoute,
+  PrivacidadeRoute: PrivacidadeRoute,
+  QuemSomosRoute: QuemSomosRoute,
+  RedefinirSenhaRoute: RedefinirSenhaRoute,
+  TermosRoute: TermosRoute,
   VitrineRoute: VitrineRoute,
   AcolhedoresAcolhedorIdRoute: AcolhedoresAcolhedorIdRoute,
   AdotantesAdotanteIdRoute: AdotantesAdotanteIdRoute,

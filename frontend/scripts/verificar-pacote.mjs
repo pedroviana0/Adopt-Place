@@ -6,6 +6,11 @@
 // Lê todos os arquivos de texto, do cliente e do servidor. Se VITE_DEMO_PASSWORD ou
 // SEED_DEMO_PASSWORD estiver no ambiente, procura também o valor, sem mostrá-lo.
 // Senhas aposentadas são procuradas por hash. `--hash tamanho:sha256` acrescenta outra.
+//
+// A busca por hash não acha a senha colada a outra letra ou número, partida em pedaços,
+// codificada (base64, \u0040, %40) ou com espaço ou acento.
+// Tamanho e SHA-256 sem sal deixam descobrir a senha por tentativa. Só servem para senha
+// já trocada em todo lugar: nunca registre assim uma senha ainda secreta.
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, extname, join, relative } from "node:path";
@@ -45,9 +50,10 @@ const MARCA_FAIXA = "data-faixa-demo";
 const MARCA_CONTAS = "VITE_DEMO_PASSWORD";
 const senhas = ["VITE_DEMO_PASSWORD", "SEED_DEMO_PASSWORD"]
   .map((nome) => ({ nome, valor: process.env[nome] }))
-  .filter(({ valor }) => valor)
-  // No JavaScript gerado, aspas e barras do valor aparecem escapadas.
-  .map(({ nome, valor }) => ({ nome, formas: [valor, JSON.stringify(valor).slice(1, -1)] }));
+  .filter(({ valor }) => valor);
+// O build escapa esses caracteres de mais de um jeito, e a busca pelo valor falharia
+// em silêncio. Mais seguro é não aceitar a senha.
+const COM_ESCAPE = /["'`\\$]/;
 
 // Senhas que já foram de demonstração e não podem voltar, em pacote nenhum.
 const APOSENTADAS = [
@@ -79,6 +85,11 @@ function temAposentada(texto) {
 }
 
 const falhas = [];
+for (const { nome, valor } of senhas) {
+  if (COM_ESCAPE.test(valor)) {
+    falhas.push(`${nome} não pode ter aspas, barra invertida, crase ou cifrão: troque a senha`);
+  }
+}
 const achados = { emails: new Set(), faixa: false, senha: false };
 const total = { cliente: 0, servidor: 0 };
 
@@ -105,8 +116,8 @@ for (const pasta of pastas) {
     }
     if (!opcoes.demo && texto.includes(MARCA_CONTAS)) falhas.push(`${nome}: lista de contas`);
     if (temAposentada(texto)) falhas.push(`${nome}: senha aposentada`);
-    for (const { nome: variavel, formas } of senhas) {
-      if (!formas.some((forma) => texto.includes(forma))) continue;
+    for (const { nome: variavel, valor } of senhas) {
+      if (!texto.includes(valor)) continue;
       if (variavel === "VITE_DEMO_PASSWORD") achados.senha = true;
       if (!opcoes.demo) falhas.push(`${nome}: valor de ${variavel}`);
     }

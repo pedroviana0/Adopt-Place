@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
+import { caminhoInterno } from "@/lib/caminho-interno";
 import { login } from "@/lib/data/sessao";
 import { toast } from "sonner";
 import { loginSchema, type LoginInput } from "@/lib/schemas/cadastro";
@@ -65,9 +66,11 @@ function LoginPage() {
   });
 
   const fazerLogin = async (email: string, senha: string) => {
-    await login(email, senha);
+    const sessao = await login(email, senha);
+    const destino = caminhoInterno(search.next);
     toast.success("Bem-vindo(a)!");
-    navigate({ to: (search.next as string) ?? "/" });
+    if (sessao.aceitePendente) navigate({ to: "/aceite", search: { next: destino } });
+    else navigate({ to: destino });
   };
 
   const onSubmit = async (data: LoginInput) => {
@@ -153,6 +156,13 @@ function LoginPage() {
               disabled={form.formState.isSubmitting}
             >
               {form.formState.isSubmitting ? "Entrando…" : "Entrar"}
+            </Button>
+            <Button
+              variant="link"
+              asChild
+              className="min-h-11 text-white underline-offset-4 hover:text-white"
+            >
+              <Link to="/esqueci-senha">Esqueci minha senha</Link>
             </Button>
           </GlassCardFooter>
         </form>
