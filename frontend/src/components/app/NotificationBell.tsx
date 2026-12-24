@@ -33,7 +33,7 @@ export function NotificationBell() {
   const query = useQuery({
     queryKey: ["notificacoes"],
     queryFn: fetchNotificacoes,
-    refetchInterval: 30_000,
+    refetchInterval: 60_000,
   });
   const marcarLidas = useMutation({
     mutationFn: marcarNotificacoesLidas,
