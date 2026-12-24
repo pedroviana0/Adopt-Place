@@ -22,8 +22,10 @@ const tokenSessionSchema = z.object({
   acolhedorId: nullableStringSchema,
 });
 
-export const {
-  handlers: { GET, POST },
+// `auth` nao e exportado: ele so le o cookie. Quem precisa da sessao usa
+// getServerSession, que confere a conta no banco.
+const {
+  handlers,
   auth,
   signIn,
   signOut,
@@ -73,6 +75,29 @@ export const {
   },
 });
 
+export { handlers, signIn, signOut };
+
+/**
+ * Unico ponto de leitura da sessao. O cookie guarda a conta como ela era no
+ * login; aqui o estado vem do banco, a cada chamada. Conta desativada volta com
+ * `ativo: false` e conta inexistente fica sem sessao. Se o banco falhar, o erro
+ * sobe e o acesso e negado.
+ *
+ * Sem `cache` do React: ele so guarda resultado ao renderizar componentes, nao
+ * em rotas HTTP, que sao tudo o que este app serve.
+ */
 export async function getServerSession(): Promise<Session | null> {
-  return auth();
+  const session = await auth();
+  if (!session?.user?.id) return null;
+
+  const usuario = await prisma.usuario.findUnique({
+    where: { id: session.user.id },
+    select: { ativo: true, tipoPerfil: true },
+  });
+  if (!usuario) return null;
+
+  return {
+    ...session,
+    user: { ...session.user, ativo: usuario.ativo, tipoPerfil: usuario.tipoPerfil },
+  };
 }
