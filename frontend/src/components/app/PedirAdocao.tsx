@@ -46,7 +46,7 @@ const ORIENTACAO: { titulo: string; texto: string }[] = [
   },
   {
     titulo: "A adoção é gratuita",
-    texto: "Ninguém pode cobrar pelo animal. Se pedirem pagamento, não pague.",
+    texto: "No AdoptPlace, ninguém pode cobrar pelo animal. Se pedirem pagamento, não pague.",
   },
 ];
 
