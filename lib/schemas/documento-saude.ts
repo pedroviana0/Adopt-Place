@@ -5,8 +5,22 @@ import { idSchema, requiredTextSchema } from "./common";
 
 export const MAX_HEALTH_DOCUMENT_BYTES = 10 * 1024 * 1024;
 
+// Lista fechada, igual as extensoes aceitas no envio. SVG fica de fora porque
+// pode conter script e o arquivo e aberto na origem do site.
+const HEALTH_DOCUMENT_MIME_TYPES = new Set([
+  "application/pdf",
+  "image/jpeg",
+  "image/jpg",
+  "image/png",
+  "image/webp",
+  "image/gif",
+  "image/avif",
+  "image/heic",
+  "image/heif",
+]);
+
 export const healthDocumentMimeSchema = z.string().refine(
-  (mimeType) => mimeType === "application/pdf" || mimeType.startsWith("image/"),
+  (mimeType) => HEALTH_DOCUMENT_MIME_TYPES.has(mimeType),
   "Envie uma imagem ou arquivo PDF.",
 );
 

@@ -58,7 +58,7 @@ describe("health document HTTP contracts", () => {
     expect(prisma.documentoSaude.findMany).not.toHaveBeenCalled();
   });
 
-  it("scopes document detail before returning its internal URL", async () => {
+  it("scopes document detail to the owner", async () => {
     activeOrganization();
     vi.mocked(prisma.documentoSaude.findFirst).mockResolvedValue(null);
 
@@ -98,9 +98,10 @@ describe("health document HTTP contracts", () => {
     expect(response.status).toBe(200);
     expect(body.documents[0]).toMatchObject({
       id: documentId,
-      openHref: "https://files.example/internal/hemograma.pdf",
+      openHref: `/api/saude/documentos/${documentId}/arquivo`,
     });
-    expect(JSON.stringify(body)).not.toContain("chaveArquivo");
+    // SC-03: nem o endereco nem a chave do armazenamento saem na resposta.
+    expect(JSON.stringify(body)).not.toMatch(/chaveArquivo|urlArquivo|files\.example/);
   });
 
   it("does not delete a document owned by another responsible party", async () => {

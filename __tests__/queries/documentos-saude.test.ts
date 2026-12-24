@@ -37,7 +37,6 @@ const documentRow = {
   nomeArquivo: "exame.pdf",
   mimeType: "application/pdf",
   tamanhoBytes: 2048,
-  urlArquivo: "https://files.example/internal/exame.pdf",
   criadoEm: new Date("2026-07-20T12:00:00.000Z"),
   animal: { id: "animal-1", nome: "Luna" },
 };
@@ -62,18 +61,19 @@ describe("health document queries", () => {
     expect(result[0]).toMatchObject({
       id: documentId,
       nomeArquivo: "exame.pdf",
-      openHref: "https://files.example/internal/exame.pdf",
+      openHref: `/api/saude/documentos/${documentId}/arquivo`,
     });
     const query = vi.mocked(prisma.documentoSaude.findMany).mock.calls[0]?.[0];
+    expect(JSON.stringify(query)).not.toMatch(/urlArquivo|chaveArquivo/);
     expect(JSON.stringify(query)).toContain(organizationId);
   });
 
-  it("filters document detail by owner before returning the internal URL", async () => {
+  it("filters document detail by owner before returning it", async () => {
     findDocument.mockResolvedValue(documentRow);
 
     const result = await getHealthDocumentDetail(documentId);
 
-    expect(result?.openHref).toBe("https://files.example/internal/exame.pdf");
+    expect(result?.openHref).toBe(`/api/saude/documentos/${documentId}/arquivo`);
     const query = vi.mocked(prisma.documentoSaude.findFirst).mock.calls[0]?.[0];
     expect(JSON.stringify(query)).toContain(organizationId);
     expect(JSON.stringify(query)).toContain(documentId);
