@@ -11,6 +11,8 @@ import type { SessaoUsuario } from "../domain/types";
 
 const INACTIVE_MESSAGE =
   "Conta desativada. Entre em contato com o administrador";
+export const SESSAO_INDISPONIVEL_MESSAGE =
+  "Não foi possível verificar sua conta agora. Tente de novo.";
 const INVALID_CREDENTIALS_MESSAGE = "E-mail ou senha inválidos";
 
 type SessionDTO = {
@@ -31,6 +33,8 @@ type SessionDTO = {
 const listeners = new Set<() => void>();
 let cachedSessao: SessaoUsuario | null = null;
 let bootstrapped = false;
+// A última leitura falhou sem resposta sobre a sessão: não se sabe se há uma ou não.
+let indisponivel = false;
 let bootstrapPromise: Promise<SessaoUsuario | null> | null = null;
 
 function emit(): void {
@@ -58,8 +62,12 @@ function mapSession(dto: SessionDTO): SessaoUsuario {
   };
 }
 
-async function fetchSession(): Promise<SessaoUsuario | null> {
-  if (typeof window === "undefined") return null;
+type Leitura = { sessao: SessaoUsuario | null; desativada: boolean };
+
+// Só 401 e 403 dizem que não há sessão. Falha de rede ou do servidor não diz nada
+// sobre ela, então vira erro, e quem chamou oferece nova tentativa.
+async function lerSessao(): Promise<Leitura> {
+  if (typeof window === "undefined") return { sessao: null, desativada: false };
   try {
     const res = await fetch("/api/session", {
       method: "GET",
@@ -67,15 +75,20 @@ async function fetchSession(): Promise<SessaoUsuario | null> {
       headers: { Accept: "application/json" },
     });
     if (res.status === 200) {
-      const dto = (await res.json()) as SessionDTO;
-      return mapSession(dto);
+      return { sessao: mapSession((await res.json()) as SessionDTO), desativada: false };
     }
-    // 401 UNAUTHENTICATED or 403 INACTIVE_ACCOUNT => no usable session.
-    return null;
+    if (res.status === 401 || res.status === 403) {
+      return { sessao: null, desativada: res.status === 403 };
+    }
   } catch {
-    // Network/parse failure: treat as no session rather than crashing the UI.
-    return null;
+    // Rede ou corpo ilegível: mesmo tratamento do erro do servidor, logo abaixo.
   }
+  throw new Error(SESSAO_INDISPONIVEL_MESSAGE);
+}
+
+function marcarIndisponivel(): void {
+  indisponivel = true;
+  emit();
 }
 
 async function getCsrfToken(): Promise<string> {
@@ -92,8 +105,9 @@ async function getCsrfToken(): Promise<string> {
 export function subscribeSessao(l: () => void): () => void {
   listeners.add(l);
   // Lazy bootstrap on first subscription (mirrors the old lazy storage read,
-  // now an async fetch of the real session).
-  void ensureSessaoLoaded();
+  // now an async fetch of the real session). Depois de uma falha, a nova tentativa
+  // é da pessoa: repetir a cada tela aberta martelaria um servidor já em apuros.
+  if (!indisponivel) ensureSessaoLoaded().catch(() => undefined);
   return () => listeners.delete(l);
 }
 
@@ -101,33 +115,45 @@ export function getSessao(): SessaoUsuario | null {
   return cachedSessao;
 }
 
+/** Verdadeiro quando a leitura falhou e não há sessão conhecida para mostrar. */
+export function sessaoIndisponivel(): boolean {
+  return indisponivel && cachedSessao === null;
+}
+
 export function setSessao(s: SessaoUsuario | null): void {
   cachedSessao = s;
   bootstrapped = true;
+  indisponivel = false;
   emit();
 }
 
 // Ensures the real session has been fetched at least once; returns the current
 // value. Used by the protected-route guard and the reactive hook bootstrap.
+// Rejeita se não der para saber; a próxima chamada tenta de novo.
 export function ensureSessaoLoaded(): Promise<SessaoUsuario | null> {
   if (bootstrapped) return Promise.resolve(cachedSessao);
   if (!bootstrapPromise) {
-    bootstrapPromise = fetchSession().then((s) => {
-      cachedSessao = s;
-      bootstrapped = true;
-      bootstrapPromise = null;
-      emit();
-      return s;
-    });
+    bootstrapPromise = lerSessao()
+      .then(({ sessao }) => {
+        setSessao(sessao);
+        return sessao;
+      })
+      .catch((erro: unknown) => {
+        marcarIndisponivel();
+        throw erro;
+      })
+      .finally(() => {
+        bootstrapPromise = null;
+      });
   }
   return bootstrapPromise;
 }
 
 // Forces a fresh read from the backend (e.g. right after login).
 export async function refreshSessao(): Promise<SessaoUsuario | null> {
-  const s = await fetchSession();
-  setSessao(s);
-  return s;
+  const { sessao } = await lerSessao();
+  setSessao(sessao);
+  return sessao;
 }
 
 /**
@@ -135,8 +161,8 @@ export async function refreshSessao(): Promise<SessaoUsuario | null> {
  * Para atualizar os avisos da conta depois de confirmar o e-mail ou aceitar os termos.
  */
 export async function revalidarSessao(): Promise<void> {
-  const s = await fetchSession();
-  if (s && cachedSessao?.usuarioId === s.usuarioId) setSessao(s);
+  const { sessao } = await lerSessao().catch(() => ({ sessao: null }));
+  if (sessao && cachedSessao?.usuarioId === sessao.usuarioId) setSessao(sessao);
 }
 
 export async function login(
@@ -173,12 +199,20 @@ export async function login(
   if (!res.ok || /[?&]error=/.test(url)) {
     throw new Error(INVALID_CREDENTIALS_MESSAGE);
   }
-  const s = await refreshSessao();
-  if (!s) {
-    // Cookie present but session unusable (e.g. account revalidated inactive).
-    throw new Error(INACTIVE_MESSAGE);
+  let leitura: Leitura;
+  try {
+    leitura = await lerSessao();
+  } catch (erro) {
+    // O login passou, só não deu para ler a conta: a próxima leitura parte do zero.
+    bootstrapped = false;
+    marcarIndisponivel();
+    throw erro;
   }
-  return s;
+  setSessao(leitura.sessao);
+  if (!leitura.sessao) {
+    throw new Error(leitura.desativada ? INACTIVE_MESSAGE : SESSAO_INDISPONIVEL_MESSAGE);
+  }
+  return leitura.sessao;
 }
 
 export async function logout(): Promise<void> {

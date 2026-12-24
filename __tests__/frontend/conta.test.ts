@@ -14,7 +14,15 @@ import {
   travaDoErro,
   trocarSenha,
 } from "../../frontend/src/lib/data/conta";
-import { refreshSessao, revalidarSessao, getSessao } from "../../frontend/src/lib/data/sessao";
+import {
+  ensureSessaoLoaded,
+  getSessao,
+  login,
+  logout,
+  refreshSessao,
+  revalidarSessao,
+  sessaoIndisponivel,
+} from "../../frontend/src/lib/data/sessao";
 import {
   atualizarPerfil,
   cadastrarAdotante,
@@ -276,6 +284,42 @@ describe("sessão", () => {
     responder(500);
     await revalidarSessao();
     expect(getSessao()?.usuarioId).toBe("u1");
+  });
+
+  // Uma resposta por rota, para simular o login passando e a leitura da sessão falhando.
+  function rotas(status: number, corpo: unknown = {}) {
+    vi.stubGlobal("window", { location: { origin: "http://localhost" } });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        if (url !== "/api/session") {
+          return new Response(JSON.stringify({ csrfToken: "x", url: "http://localhost/" }));
+        }
+        if (status === 0) throw new TypeError("rede");
+        return new Response(JSON.stringify(corpo), { status });
+      }),
+    );
+  }
+
+  it.each([500, 502, 0])("falha %s não vira 'sem sessão' e aceita nova tentativa", async (status) => {
+    rotas(status);
+    // Um login que não conseguiu ler a conta deixa a leitura em aberto.
+    await logout();
+    await expect(login("a@b.co", "x")).rejects.toThrow("Tente de novo");
+    await expect(ensureSessaoLoaded()).rejects.toThrow("Tente de novo");
+    expect(sessaoIndisponivel()).toBe(true);
+    rotas(200, sessao({}));
+    expect((await ensureSessaoLoaded())?.usuarioId).toBe("u1");
+    expect(sessaoIndisponivel()).toBe(false);
+  });
+
+  it("só o 403 diz que a conta está desativada", async () => {
+    rotas(403);
+    await expect(login("a@b.co", "x")).rejects.toThrow("Conta desativada");
+    rotas(401);
+    await expect(login("a@b.co", "x")).rejects.toThrow("Tente de novo");
+    expect(getSessao()).toBeNull();
+    expect(sessaoIndisponivel()).toBe(false);
   });
 
   it("pede o aceite uma vez por acesso, e de novo para outra conta", () => {
