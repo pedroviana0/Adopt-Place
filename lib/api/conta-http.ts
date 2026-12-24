@@ -62,5 +62,11 @@ export const tokenInvalido = () =>
 export const muitasTentativas = () =>
   apiError(429, "TOO_MANY_REQUESTS", "Muitas tentativas. Aguarde um pouco e tente de novo.");
 
+/** `campo` e o nome com que a rota recebe a senha nova. */
+export const senhaFraca = (campo: "password" | "novaSenha") => {
+  const mensagem = "A senha de administrador deve ter pelo menos 12 caracteres.";
+  return apiError(400, "VALIDATION_ERROR", mensagem, { [campo]: [mensagem] });
+};
+
 export const senhaErrada = () =>
   apiError(400, "WRONG_PASSWORD", "Senha atual incorreta.", { senhaAtual: ["Senha atual incorreta."] });

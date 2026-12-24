@@ -1,19 +1,23 @@
-import { Prisma, TipoTokenConta } from "@prisma/client";
+import { Prisma, TipoPerfil, TipoTokenConta } from "@prisma/client";
 import { compare, hash } from "bcryptjs";
 
-import { consumirToken, tokenVale } from "@/lib/conta/tokens";
+import { consumirToken, jaConfirmou, perfilDoToken } from "@/lib/conta/tokens";
 import { iniciarTentativa, liberarLogin } from "@/lib/login-rate-limit";
 import { prisma } from "@/lib/prisma";
+import { adminPasswordSchema } from "@/lib/schemas/common";
 
 const CUSTO_DO_HASH = 12;
 
+/** Repetir o link que confirmou da certo de novo, sem mudar nada. */
 export async function confirmarEmail(token: string): Promise<boolean> {
+  const agora = new Date();
   return prisma.$transaction(async (tx) => {
-    const usuarioId = await consumirToken(tx, token, TipoTokenConta.CONFIRMAR_EMAIL);
-    if (!usuarioId) return false;
+    const usuarioId = await consumirToken(tx, token, TipoTokenConta.CONFIRMAR_EMAIL, agora);
+    if (!usuarioId) return jaConfirmou(tx, token);
     await tx.usuario.update({
       where: { id: usuarioId },
-      data: { emailConfirmadoEm: new Date() },
+      // O mesmo instante do token: e como `jaConfirmou` reconhece o link.
+      data: { emailConfirmadoEm: agora },
       select: { id: true },
     });
     return true;
@@ -33,9 +37,19 @@ const novaSenha = (senhaHash: string) =>
     },
   }) satisfies Prisma.UsuarioUpdateInput;
 
-export async function redefinirSenha(token: string, senha: string): Promise<boolean> {
+/** So administrador tem regra propria; o minimo comum ja foi conferido na entrada. */
+export const senhaFracaParaAdmin = (tipoPerfil: TipoPerfil, senha: string) =>
+  tipoPerfil === TipoPerfil.ADMIN && !adminPasswordSchema.safeParse(senha).success;
+
+export async function redefinirSenha(
+  token: string,
+  senha: string,
+): Promise<"feito" | "token-invalido" | "senha-fraca"> {
   // Antes do bcrypt, que e lento: token qualquer nao pode ocupar o servidor.
-  if (!(await tokenVale(token, TipoTokenConta.REDEFINIR_SENHA))) return false;
+  const perfil = await perfilDoToken(token, TipoTokenConta.REDEFINIR_SENHA);
+  if (!perfil) return "token-invalido";
+  // O token nao e gasto: a pessoa escolhe outra senha no mesmo link.
+  if (senhaFracaParaAdmin(perfil, senha)) return "senha-fraca";
   const senhaHash = await hash(senha, CUSTO_DO_HASH);
 
   const email = await prisma.$transaction(async (tx) => {
@@ -53,10 +67,10 @@ export async function redefinirSenha(token: string, senha: string): Promise<bool
     });
     return usuario.email;
   });
-  if (!email) return false;
+  if (!email) return "token-invalido";
 
   await liberarLogin(email);
-  return true;
+  return "feito";
 }
 
 export type ConferenciaDeSenha = "certa" | "errada" | "bloqueada";

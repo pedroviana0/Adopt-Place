@@ -9,7 +9,10 @@ import { POST } from "@/app/api/cadastro/[tipo]/route";
 import { GET as lerPerfil, PATCH as editarPerfil } from "@/app/api/perfil/route";
 import { GET as perfilPublico } from "@/app/api/perfis/organizacao/[id]/route";
 import { getServerSession } from "@/lib/auth";
+import { authorizeCredentials } from "@/lib/auth-credentials";
+import { depoisDaResposta } from "@/lib/depois-da-resposta";
 import { VERSOES_LEGAIS } from "@/lib/legal";
+import { descreverErro } from "@/lib/log-seguro";
 import { prisma } from "@/lib/prisma";
 
 vi.unmock("@/lib/prisma");
@@ -73,6 +76,32 @@ describe.skipIf(!temBancoLocal)("cadastro no Postgres", () => {
     await prisma.usuario.deleteMany();
   });
   afterAll(() => prisma.$disconnect());
+
+  it("publicado sem envio configurado: a conta nasce, entra e so o log conta a falha", async () => {
+    vi.stubEnv("NODE_ENV", "production");
+    const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    try {
+      for (const APP_URL of ["", "https://teste.example.com"]) {
+        vi.stubEnv("APP_URL", APP_URL);
+        vi.stubEnv("RESEND_API_KEY", "");
+        const email = `cadastro-${randomUUID()}@example.com`;
+        await prisma.usuario.deleteMany();
+        expect((await ong({ email })).status).toBe(201);
+        const [[tarefa]] = vi.mocked(depoisDaResposta).mock.calls.splice(0);
+        await tarefa().catch((erro) => console.error(descreverErro(erro)));
+        expect(await authorizeCredentials({ email, password: "senha-de-teste" })).toMatchObject({
+          email,
+        });
+      }
+      const registrado = JSON.stringify(log.mock.calls);
+      expect(registrado).toContain("SEM_APP_URL");
+      expect(registrado).toContain("SEM_CONFIGURACAO");
+      expect(registrado).not.toMatch(/@example|token|teste\.example/);
+    } finally {
+      log.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
 
   it("uma ONG por CPF, mesmo com cadastros simultaneos; adotante pode ter o mesmo CPF", async () => {
     const respostas = await Promise.all([ong(), ong(), ong()]);

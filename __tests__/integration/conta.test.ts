@@ -78,7 +78,7 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
   afterAll(() => prisma.$disconnect());
 
   describe("confirmacao de e-mail", () => {
-    it("confirma uma vez so, e o banco guarda apenas o hash", async () => {
+    it("confirma, aceita o mesmo link de novo sem mudar nada, e o banco guarda apenas o hash", async () => {
       const { id, email } = await novaConta();
       expect((await reenviar()).status).toBe(202);
       expect(caixa).toEqual([]);
@@ -89,10 +89,23 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
       const linhas = await prisma.tokenConta.findMany({ where: { usuarioId: id } });
       expect(JSON.stringify(linhas)).not.toContain(token);
 
+      const duas = await Promise.all([confirmar(pedido({ token })), confirmar(pedido({ token }))]);
+      expect(duas.map((r) => r.status)).toEqual([200, 200]);
+      const { emailConfirmadoEm } = await reler(id);
+      expect(emailConfirmadoEm).toBeInstanceOf(Date);
       expect((await confirmar(pedido({ token }))).status).toBe(200);
-      expect((await reler(id)).emailConfirmadoEm).toBeInstanceOf(Date);
-      const repetido = await confirmar(pedido({ token }));
-      expect([repetido.status, await codigo(repetido)]).toEqual([400, "TOKEN_INVALID"]);
+      expect((await reler(id)).emailConfirmadoEm).toEqual(emailConfirmadoEm);
+
+      // Com o e-mail trocado, ou passado o prazo, o link antigo nao diz nada.
+      await prisma.usuario.update({ where: { id }, data: { emailConfirmadoEm: null } });
+      expect(await codigo(await confirmar(pedido({ token })))).toBe("TOKEN_INVALID");
+      expect((await reler(id)).emailConfirmadoEm).toBeNull();
+      await prisma.usuario.update({ where: { id }, data: { emailConfirmadoEm } });
+      await prisma.tokenConta.updateMany({
+        where: { usuarioId: id },
+        data: { expiraEm: new Date(Date.now() - 1) },
+      });
+      expect(await codigo(await confirmar(pedido({ token })))).toBe("TOKEN_INVALID");
       expect(await codigo(await reenviar())).toBe("ALREADY_CONFIRMED");
     });
 
@@ -188,6 +201,23 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
         versaoSessao: 1,
       });
     });
+  });
+
+  it("senha nova de administrador tem 12 caracteres, pelo link ou logado", async () => {
+    const { id, email } = await novaConta();
+    await prisma.usuario.update({ where: { id }, data: { tipoPerfil: "ADMIN" } });
+    const token = (await criarToken(id, email, "REDEFINIR_SENHA"))!;
+    const pelaConta = await trocar(pedido({ senhaAtual: SENHA, novaSenha: "onze-carac1" }));
+    expect((await pelaConta.json()).error.fieldErrors.novaSenha[0]).toContain("12 caracteres");
+    const peloLink = await redefinir(pedido({ token, password: "onze-carac1" }));
+    expect(peloLink.status).toBe(400);
+    expect((await peloLink.json()).error).toMatchObject({
+      code: "VALIDATION_ERROR",
+      fieldErrors: { password: [expect.stringContaining("12 caracteres")] },
+    });
+    expect((await reler(id)).versaoSessao).toBe(0);
+    // A recusa nao gasta o link.
+    expect((await redefinir(pedido({ token, password: "doze-caracte" }))).status).toBe(200);
   });
 
   describe("trocar a senha", () => {

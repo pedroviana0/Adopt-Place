@@ -1,6 +1,6 @@
 import { createHash, randomBytes } from "node:crypto";
 
-import { Prisma, TipoTokenConta } from "@prisma/client";
+import { Prisma, TipoPerfil, TipoTokenConta } from "@prisma/client";
 
 import { enviarEmail } from "@/lib/email/enviar";
 import { emailDeConfirmacao, emailDeRedefinicao } from "@/lib/email/modelos";
@@ -63,8 +63,29 @@ const valido = (token: string, tipo: TipoTokenConta) => ({
 });
 
 /** So confere, sem gastar: evita trabalho caro com token que nao vale. */
-export async function tokenVale(token: string, tipo: TipoTokenConta): Promise<boolean> {
-  return (await prisma.tokenConta.count({ where: valido(token, tipo) })) > 0;
+export async function perfilDoToken(
+  token: string,
+  tipo: TipoTokenConta,
+): Promise<TipoPerfil | null> {
+  const achado = await prisma.tokenConta.findFirst({
+    where: valido(token, tipo),
+    select: { usuario: { select: { tipoPerfil: true } } },
+  });
+  return achado?.usuario.tipoPerfil ?? null;
+}
+
+/**
+ * O link que confirmou o e-mail atual da conta, aberto de novo dentro do prazo.
+ * Os outros links gastos (substituidos, ou de um e-mail ja trocado) nao contam.
+ */
+export async function jaConfirmou(tx: Prisma.TransactionClient, token: string): Promise<boolean> {
+  const achado = await tx.tokenConta.findFirst({
+    where: { ...valido(token, TipoTokenConta.CONFIRMAR_EMAIL), usadoEm: { not: null } },
+    select: { usadoEm: true, usuario: { select: { emailConfirmadoEm: true } } },
+  });
+  return (
+    achado !== null && achado.usadoEm?.getTime() === achado.usuario.emailConfirmadoEm?.getTime()
+  );
 }
 
 /**
@@ -75,12 +96,13 @@ export async function consumirToken(
   tx: Prisma.TransactionClient,
   token: string,
   tipo: TipoTokenConta,
+  agora = new Date(),
 ): Promise<string | null> {
   const { tokenHash, ...condicoes } = valido(token, tipo);
   try {
     const { usuarioId } = await tx.tokenConta.update({
       where: { tokenHash, ...condicoes },
-      data: { usadoEm: new Date() },
+      data: { usadoEm: agora },
       select: { usuarioId: true },
     });
     return usuarioId;

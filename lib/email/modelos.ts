@@ -7,7 +7,9 @@ import type { ConteudoDeEmail } from "./enviar";
 function baseDoSite(): string {
   const base = process.env.APP_URL;
   if (base) return new URL(base).origin;
-  if (process.env.NODE_ENV === "production") throw new Error("APP_URL ausente");
+  if (process.env.NODE_ENV === "production") {
+    throw Object.assign(new Error("APP_URL ausente"), { code: "SEM_APP_URL" });
+  }
   return "http://localhost:8080";
 }
 
