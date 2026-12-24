@@ -5,13 +5,19 @@
 //
 // Lê todos os arquivos de texto, do cliente e do servidor. Se VITE_DEMO_PASSWORD ou
 // SEED_DEMO_PASSWORD estiver no ambiente, procura também o valor, sem mostrá-lo.
+// Senhas aposentadas são procuradas por hash. `--hash tamanho:sha256` acrescenta outra.
+import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, extname, join, relative } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 
 const { values: opcoes } = parseArgs({
-  options: { demo: { type: "boolean", default: false }, dir: { type: "string" } },
+  options: {
+    demo: { type: "boolean", default: false },
+    dir: { type: "string" },
+    hash: { type: "string", multiple: true, default: [] },
+  },
 });
 
 const frontend = join(dirname(fileURLToPath(import.meta.url)), "..");
@@ -39,13 +45,45 @@ const MARCA_FAIXA = "data-faixa-demo";
 const MARCA_CONTAS = "VITE_DEMO_PASSWORD";
 const senhas = ["VITE_DEMO_PASSWORD", "SEED_DEMO_PASSWORD"]
   .map((nome) => ({ nome, valor: process.env[nome] }))
-  .filter(({ valor }) => valor);
+  .filter(({ valor }) => valor)
+  // No JavaScript gerado, aspas e barras do valor aparecem escapadas.
+  .map(({ nome, valor }) => ({ nome, formas: [valor, JSON.stringify(valor).slice(1, -1)] }));
+
+// Senhas que já foram de demonstração e não podem voltar, em pacote nenhum.
+const APOSENTADAS = [
+  "15:73d5a4f17a39a5dbb26493a53ca9d4d0ed40a3dc8f4c52127ff23f9077ffdb61",
+  ...opcoes.hash,
+].map((item) => {
+  const [, tamanho, sha256] = /^([1-9]\d*):([0-9a-f]{64})$/.exec(item) ?? [];
+  if (!sha256) throw new Error("--hash espera tamanho:sha256");
+  return { tamanho: Number(tamanho), sha256 };
+});
+
+// Testa os trechos do tamanho certo que começam e terminam em borda de palavra.
+// Assim acha a senha sozinha ou dentro de outro texto sem calcular um hash por letra.
+const INICIO = /(?<![A-Za-z0-9])[!-~]|(?<=\\[nrt])[!-~]/g;
+const LETRA_OU_NUMERO = /[A-Za-z0-9]/;
+const jaTestados = new Set();
+function temAposentada(texto) {
+  for (const { index } of texto.matchAll(INICIO)) {
+    for (const { tamanho, sha256 } of APOSENTADAS) {
+      const fim = index + tamanho;
+      if (fim > texto.length || LETRA_OU_NUMERO.test(texto[fim] ?? "")) continue;
+      const trecho = texto.slice(index, fim);
+      if (/\s/.test(trecho) || jaTestados.has(trecho)) continue;
+      if (createHash("sha256").update(trecho).digest("hex") === sha256) return true;
+      jaTestados.add(trecho);
+    }
+  }
+  return false;
+}
 
 const falhas = [];
 const achados = { emails: new Set(), faixa: false, senha: false };
-const lados = { cliente: 0, servidor: 0 };
+const total = { cliente: 0, servidor: 0 };
 
 for (const pasta of pastas) {
+  const lados = { cliente: 0, servidor: 0 };
   for (const entrada of readdirSync(pasta, { recursive: true, withFileTypes: true })) {
     if (!entrada.isFile() || BINARIOS.has(extname(entrada.name).toLowerCase())) continue;
     const caminho = join(entrada.parentPath, entrada.name);
@@ -66,18 +104,22 @@ for (const pasta of pastas) {
       if (!opcoes.demo) falhas.push(`${nome}: faixa de demonstração`);
     }
     if (!opcoes.demo && texto.includes(MARCA_CONTAS)) falhas.push(`${nome}: lista de contas`);
-    for (const { nome: variavel, valor } of senhas) {
-      if (!texto.includes(valor)) continue;
+    if (temAposentada(texto)) falhas.push(`${nome}: senha aposentada`);
+    for (const { nome: variavel, formas } of senhas) {
+      if (!formas.some((forma) => texto.includes(forma))) continue;
       if (variavel === "VITE_DEMO_PASSWORD") achados.senha = true;
       if (!opcoes.demo) falhas.push(`${nome}: valor de ${variavel}`);
     }
   }
+  // Sem isto, um pacote vazio ou pela metade passaria como limpo.
+  if (lados.cliente === 0 || lados.servidor === 0) {
+    falhas.push(`pacote incompleto em ${pasta}: rode \`npm run build\` antes`);
+  }
+  total.cliente += lados.cliente;
+  total.servidor += lados.servidor;
 }
 
-// Sem isto, um pacote vazio ou pela metade passaria como limpo.
-if (lados.cliente === 0 || lados.servidor === 0) {
-  falhas.push("pacote ausente ou incompleto: rode `npm run build` antes");
-}
+if (pastas.length === 0) falhas.push("pacote ausente: rode `npm run build` antes");
 if (opcoes.demo) {
   if (achados.emails.size === 0) falhas.push("a lista de contas não está no pacote");
   if (!achados.faixa) falhas.push("a faixa não está no pacote");
@@ -92,5 +134,5 @@ if (falhas.length > 0) {
   process.exit(1);
 }
 console.log(
-  `Pacote de ${modo} aprovado (${lados.cliente} scripts do cliente, ${lados.servidor} do servidor).`,
+  `Pacote de ${modo} aprovado (${total.cliente} scripts do cliente, ${total.servidor} do servidor).`,
 );
