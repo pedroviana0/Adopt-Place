@@ -8,6 +8,7 @@ import {
   authorizeHealthDocumentUpload,
   createHealthDocumentCustomId,
   persistHealthDocumentUpload,
+  uploadRouter,
 } from "@/lib/upload-router";
 
 const organizationId = "cm00000000000000000000611";
@@ -96,6 +97,42 @@ describe("health document upload completion", () => {
         [{ name: "hemograma.exe", size: 2048, type: "application/pdf" }],
       ),
     ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("recusa SVG mesmo com extensao de imagem permitida", async () => {
+    await expect(
+      authorizeHealthDocumentUpload(
+        { animalId, tipoDocumento: "EXAME" },
+        [{ name: "exame.png", size: 2048, type: "image/svg+xml" }],
+      ),
+    ).rejects.toMatchObject({ code: "BAD_REQUEST" });
+  });
+
+  it("nao devolve ao navegador o endereco nem a chave do arquivo enviado", async () => {
+    vi.mocked(prisma.animal.findUnique).mockResolvedValue({
+      organizacaoId: "org-1",
+      acolhedorId: null,
+    } as never);
+    vi.mocked(prisma.documentoSaude.create).mockResolvedValue({ id: "doc-1" } as never);
+
+    const serverData = await uploadRouter.healthDocument.onUploadComplete({
+      metadata: {
+        userId: "user-1",
+        responsavelId: "org-1",
+        tipoPerfil: "ORGANIZACAO",
+        animalId,
+        tipoDocumento: "EXAME",
+      },
+      file: {
+        name: "hemograma.pdf",
+        size: 2048,
+        type: "application/pdf",
+        key: "provider-key",
+        ufsUrl: "https://app123.ufs.sh/f/provider-key",
+      },
+    } as never);
+
+    expect(serverData).toEqual({ documentId: "doc-1", uploadedBy: "user-1", animalId });
   });
 
   it("persists validated metadata after rechecking animal ownership", async () => {
