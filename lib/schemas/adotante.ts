@@ -11,6 +11,7 @@ import {
   phoneSchema,
   requiredTextSchema,
 } from "@/lib/schemas/common";
+import { camposDeAceite } from "@/lib/schemas/legal";
 import { cepSchema, municipioIdSchema } from "@/lib/schemas/localizacao";
 
 const booleanSelectSchema = z.preprocess((value) => {
@@ -37,6 +38,7 @@ export const adopterRegistrationSchema = z.object({
   cep: cepSchema,
   municipioId: municipioIdSchema.optional(),
   password: passwordSchema,
+  ...camposDeAceite,
 }).strict();
 
 const screeningText = requiredTextSchema.max(500, "Use no máximo 500 caracteres.");

@@ -106,6 +106,8 @@ vi.mock("@/lib/prisma", () => ({
       create: vi.fn(),
       count: vi.fn(),
     },
+    aceiteLegal: { createMany: vi.fn() },
+    tokenConta: { count: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     tentativaLogin: {
       update: vi.fn(),
       create: vi.fn(),

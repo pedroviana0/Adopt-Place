@@ -7,6 +7,7 @@ import {
   createOrganizationAccount,
   RegistrationConflictError,
 } from "@/lib/actions/auth-register";
+import { LegalDesatualizadoError } from "@/lib/legal";
 import { LocationError } from "@/lib/localizacao";
 import { adopterRegistrationSchema } from "@/lib/schemas/adotante";
 import {
@@ -89,6 +90,9 @@ export async function POST(
       } as const;
       const field = error.code === "EMAIL_ALREADY_EXISTS" ? "email" : error.code === "CPF_ALREADY_EXISTS" ? "cpf" : "cnpj";
       return errorResponse(409, error.code, messages[error.code], { [field]: [messages[error.code]] });
+    }
+    if (error instanceof LegalDesatualizadoError) {
+      return errorResponse(409, error.code, error.message);
     }
     if (error instanceof LocationError) {
       // CEP inexistente e erro de preenchimento e aponta para o campo;

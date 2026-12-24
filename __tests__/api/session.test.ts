@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { GET } from "@/app/api/session/route";
 import { getServerSession, INACTIVE_ACCOUNT_MESSAGE } from "@/lib/auth";
+import { aceitesAtuais } from "@/lib/legal";
 import { prisma } from "@/lib/prisma";
 
 type CurrentUser = {
@@ -14,6 +15,8 @@ type CurrentUser = {
   adotante: { id: string } | null;
   organizacao: { id: string } | null;
   acolhedor: { id: string } | null;
+  emailConfirmadoEm: Date | null;
+  aceites: ReturnType<typeof aceitesAtuais>;
 };
 
 const findCurrentUser = prisma.usuario.findUnique as unknown as {
@@ -47,6 +50,8 @@ const activeOrganization: CurrentUser = {
   adotante: null,
   organizacao: { id: "org-1" },
   acolhedor: null,
+  emailConfirmadoEm: new Date("2026-12-24T12:00:00.000Z"),
+  aceites: aceitesAtuais(),
 };
 
 beforeEach(() => {
@@ -69,6 +74,8 @@ describe("GET /api/session", () => {
         email: true,
         tipoPerfil: true,
         ativo: true,
+        emailConfirmadoEm: true,
+        aceites: { select: { documento: true, versao: true } },
         adotante: { select: { id: true } },
         organizacao: { select: { id: true } },
         acolhedor: { select: { id: true } },
@@ -83,6 +90,8 @@ describe("GET /api/session", () => {
         adotanteId: null,
         organizacaoId: "org-1",
         acolhedorId: null,
+        emailConfirmado: true,
+        aceitePendente: false,
       },
       expires: "2026-08-01T12:00:00.000Z",
     });
@@ -102,6 +111,29 @@ describe("GET /api/session", () => {
     ]) {
       expect(serialized).not.toContain(excludedField);
     }
+  });
+
+  it("diz se falta confirmar o e-mail e se ha aceite pendente", async () => {
+    mockedGetServerSession.mockResolvedValue(session());
+    const ler = async (mudancas: Partial<CurrentUser>) => {
+      findCurrentUser.mockResolvedValue({ ...activeOrganization, ...mudancas });
+      const { emailConfirmado, aceitePendente } = (await (await GET()).json()).user;
+      return { emailConfirmado, aceitePendente };
+    };
+    const [termos, privacidade, maioridade] = aceitesAtuais();
+
+    expect(await ler({ emailConfirmadoEm: null })).toEqual({
+      emailConfirmado: false,
+      aceitePendente: false,
+    });
+    for (const aceites of [
+      [],
+      [termos, privacidade],
+      [{ ...termos, versao: "antiga" }, privacidade, maioridade],
+    ]) {
+      expect((await ler({ aceites })).aceitePendente).toBe(true);
+    }
+    expect((await ler({ aceites: [], tipoPerfil: TipoPerfil.ADMIN })).aceitePendente).toBe(false);
   });
 
   it("returns 401 without reading user data when there is no session", async () => {

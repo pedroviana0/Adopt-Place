@@ -29,6 +29,7 @@ vi.mock("@/lib/localizacao", () => ({
 }));
 
 import { createOrganizationAccount } from "@/lib/actions/auth-register";
+import { VERSOES_LEGAIS } from "@/lib/legal";
 import { prisma } from "@/lib/prisma";
 
 const findUser = vi.mocked(prisma.usuario.findUnique);
@@ -60,6 +61,11 @@ describe("createOrganizationAccount", () => {
       cep: "27200-000",
       responsavelNome: "Ana Responsavel",
       capacidadeMaxima: 20,
+      aceitaTermos: true,
+      cientePrivacidade: true,
+      maiorDeIdade: true,
+      versaoTermos: VERSOES_LEGAIS.termos,
+      versaoPrivacidade: VERSOES_LEGAIS.privacidade,
     });
 
     expect(createUser).toHaveBeenCalledWith(

@@ -11,6 +11,7 @@ import {
   requiredTextSchema,
 } from "@/lib/schemas/common";
 import { senhaAtualSchema } from "@/lib/schemas/conta";
+import { camposDeAceite } from "@/lib/schemas/legal";
 import { cepSchema, municipioIdSchema } from "@/lib/schemas/localizacao";
 
 const capacitySchema = z.number().finite().int("Informe um número inteiro.").min(0).max(10000, "Informe no máximo 10.000.");
@@ -42,6 +43,7 @@ export const organizationRegistrationSchema = z.object({
   ...localizacaoDeEntrada,
   responsavelNome: personNameSchema,
   capacidadeMaxima: capacitySchema.optional(),
+  ...camposDeAceite,
 }).strict();
 
 export const fosterRegistrationSchema = z.object({
@@ -52,6 +54,7 @@ export const fosterRegistrationSchema = z.object({
   telefone: phoneSchema,
   endereco: addressSchema,
   ...localizacaoDeEntrada,
+  ...camposDeAceite,
 }).strict();
 
 const nonEmptyPatch = <T extends z.ZodRawShape>(schema: z.ZodObject<T>) =>

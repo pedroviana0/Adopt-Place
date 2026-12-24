@@ -2,6 +2,8 @@ import { PrecisaoCoordenada, TipoPerfil } from "@prisma/client";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST } from "@/app/api/cadastro/[tipo]/route";
+import { depoisDaResposta } from "@/lib/depois-da-resposta";
+import { aceitesAtuais, VERSOES_LEGAIS } from "@/lib/legal";
 import { prisma } from "@/lib/prisma";
 
 vi.mock("bcryptjs", () => ({
@@ -16,6 +18,14 @@ const findMunicipio = vi.mocked(prisma.municipio.findUnique);
 const createUser = vi.mocked(prisma.usuario.create);
 
 const CEP = "27255000";
+
+const aceite = {
+  aceitaTermos: true,
+  cientePrivacidade: true,
+  maiorDeIdade: true,
+  versaoTermos: VERSOES_LEGAIS.termos,
+  versaoPrivacidade: VERSOES_LEGAIS.privacidade,
+};
 
 const voltaRedonda = {
   codigoIbge: "3306305",
@@ -70,6 +80,7 @@ describe("POST /api/cadastro/[tipo]", () => {
         body: JSON.stringify({
           email: "org@example.com",
           password: "senha123",
+          ...aceite,
           razaoSocial: "Cia Animal",
           cnpj: "04252011000110",
           telefone: "24999999999",
@@ -129,6 +140,7 @@ describe("POST /api/cadastro/[tipo]", () => {
         body: JSON.stringify({
           email: "existing@example.com",
           password: "senha123",
+          ...aceite,
           nomeCompleto: "Pessoa Adotante",
           cpf: "52998224725",
           telefone: "24999999999",
@@ -153,6 +165,7 @@ describe("POST /api/cadastro/[tipo]", () => {
         body: JSON.stringify({
           email: "adopter@example.com",
           password: "senha123",
+          ...aceite,
           nomeCompleto: "Pessoa Adotante",
           cpf: "52998224725",
           telefone: "24999999999",
@@ -179,6 +192,7 @@ describe("POST /api/cadastro/[tipo]", () => {
         body: JSON.stringify({
           email: "adopter@example.com",
           password: "senha123",
+          ...aceite,
           nomeCompleto: "Pessoa Adotante",
           cpf: "52998224725",
           telefone: "24999999999",
@@ -215,6 +229,7 @@ describe("POST /api/cadastro/[tipo]", () => {
         body: JSON.stringify({
           email: "foster@example.com",
           password: "senha123",
+          ...aceite,
           nomeCompleto: "Pessoa Acolhedora",
           cpf: "52998224725",
           telefone: "24999999999",
@@ -250,6 +265,7 @@ describe("localizacao no cadastro", () => {
   const corpoAdotante = (extra: Record<string, unknown> = {}) => ({
     email: "adopter@example.com",
     password: "senha123",
+    ...aceite,
     nomeCompleto: "Pessoa Adotante",
     cpf: "52998224725",
     telefone: "24999999999",
@@ -354,5 +370,76 @@ describe("localizacao no cadastro", () => {
     expect(response.status).toBe(400);
     expect(body.error.code).toBe("MUNICIPALITY_NOT_FOUND");
     expect(createUser).not.toHaveBeenCalled();
+  });
+});
+
+describe("aceite no cadastro", () => {
+  const corpos = {
+    adotante: { nomeCompleto: "Pessoa Adotante", cpf: "52998224725" },
+    acolhedor: { nomeCompleto: "Pessoa Acolhedora", cpf: "52998224725" },
+    organizacao: { razaoSocial: "Cia Animal", cnpj: "04252011000110", responsavelNome: "Ana" },
+  };
+  type Tipo = keyof typeof corpos;
+  const tipos = Object.keys(corpos) as Tipo[];
+  const enviar = (tipo: Tipo, extra: Record<string, unknown> = {}) =>
+    POST(
+      new Request(`http://localhost/api/cadastro/${tipo}`, {
+        method: "POST",
+        body: JSON.stringify({
+          email: "pessoa@example.com",
+          password: "senha123",
+          telefone: "24999999999",
+          endereco: "Rua A",
+          cep: CEP,
+          ...corpos[tipo],
+          ...aceite,
+          ...extra,
+        }),
+      }),
+      { params: Promise.resolve({ tipo }) },
+    );
+
+  beforeEach(() => {
+    mockCepOk();
+    findUser.mockResolvedValue(null);
+    findAdopter.mockResolvedValue(null);
+    findFoster.mockResolvedValue(null);
+    findOrganization.mockResolvedValue(null);
+    createUser.mockResolvedValue({
+      id: "user-1",
+      email: "pessoa@example.com",
+      tipoPerfil: TipoPerfil.ADOTANTE,
+      ativo: true,
+      adotante: { id: "perfil-1" },
+    } as never);
+  });
+
+  it.each(tipos)("%s: grava os tres aceites junto com a conta", async (tipo) => {
+    expect((await enviar(tipo)).status).toBe(201);
+    expect(createUser).toHaveBeenCalledTimes(1);
+    expect(createUser.mock.calls[0][0].data.aceites).toEqual({ create: aceitesAtuais() });
+    // O e-mail de confirmacao fica para depois da resposta.
+    expect(depoisDaResposta).toHaveBeenCalledTimes(1);
+  });
+
+  it.each(tipos)("%s: cada marcacao e obrigatoria e so `true` passa", async (tipo) => {
+    for (const campo of ["aceitaTermos", "cientePrivacidade", "maiorDeIdade"]) {
+      for (const valor of [undefined, false, "true", 1]) {
+        const resposta = await enviar(tipo, { [campo]: valor });
+        expect(resposta.status).toBe(400);
+        expect((await resposta.json()).error.fieldErrors[campo]).toHaveLength(1);
+      }
+    }
+    expect(createUser).not.toHaveBeenCalled();
+  });
+
+  it.each(tipos)("%s: versao antiga da 409 e nada e gravado", async (tipo) => {
+    for (const campo of ["versaoTermos", "versaoPrivacidade"]) {
+      const resposta = await enviar(tipo, { [campo]: "antiga" });
+      expect(resposta.status).toBe(409);
+      expect((await resposta.json()).error.code).toBe("TERMS_OUTDATED");
+    }
+    expect(createUser).not.toHaveBeenCalled();
+    expect(depoisDaResposta).not.toHaveBeenCalled();
   });
 });

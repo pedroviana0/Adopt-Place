@@ -4,6 +4,9 @@ import { AuthError } from "next-auth";
 
 import { errorState, validationErrorState } from "@/lib/actions/form-state";
 import { signIn } from "@/lib/auth";
+import { enviarConfirmacao } from "@/lib/conta/tokens";
+import { depoisDaResposta } from "@/lib/depois-da-resposta";
+import { aceitesAtuais, exigirVersoesAtuais, LegalDesatualizadoError } from "@/lib/legal";
 import {
   camposDeLocalizacao,
   resolverLocalizacaoOuFalhar,
@@ -117,12 +120,14 @@ function mapUniqueConstraint(error: unknown): never {
   throw error;
 }
 
-export async function createAdopterAccount(
-  input: AdopterRegistrationInput,
+type PerfilNovo = Pick<Prisma.UsuarioCreateInput, "adotante" | "organizacao" | "acolhedor">;
+
+/** Conta, perfil e aceites numa gravacao so: ou existe tudo, ou nada. */
+async function criarConta(
+  input: { email: string; password: string },
+  tipoPerfil: TipoPerfil,
+  perfil: PerfilNovo,
 ): Promise<RegisteredUserDTO> {
-  await assertEmailAvailable(input.email);
-  await assertCpfAvailable(input.cpf);
-  const localizacao = await resolverOuFalhar(input);
   const senhaHash = await hash(input.password, 12);
 
   try {
@@ -130,17 +135,9 @@ export async function createAdopterAccount(
       data: {
         email: input.email,
         senhaHash,
-        tipoPerfil: TipoPerfil.ADOTANTE,
-        adotante: {
-          create: {
-            nomeCompleto: input.nomeCompleto,
-            cpf: input.cpf,
-            telefone: input.telefone,
-            instagram: input.instagram,
-            endereco: input.endereco,
-            ...camposDeLocalizacao(localizacao),
-          },
-        },
+        tipoPerfil,
+        aceites: { create: aceitesAtuais() },
+        ...perfil,
       },
       select: {
         id: true,
@@ -148,18 +145,44 @@ export async function createAdopterAccount(
         tipoPerfil: true,
         ativo: true,
         adotante: { select: { id: true } },
+        organizacao: { select: { id: true } },
+        acolhedor: { select: { id: true } },
       },
     });
 
+    depoisDaResposta(() => enviarConfirmacao(user.id, user.email));
     return mapCreatedUser(user);
   } catch (error) {
     return mapUniqueConstraint(error);
   }
 }
 
+export async function createAdopterAccount(
+  input: AdopterRegistrationInput,
+): Promise<RegisteredUserDTO> {
+  exigirVersoesAtuais(input);
+  await assertEmailAvailable(input.email);
+  await assertCpfAvailable(input.cpf);
+  const localizacao = await resolverOuFalhar(input);
+
+  return criarConta(input, TipoPerfil.ADOTANTE, {
+    adotante: {
+      create: {
+        nomeCompleto: input.nomeCompleto,
+        cpf: input.cpf,
+        telefone: input.telefone,
+        instagram: input.instagram,
+        endereco: input.endereco,
+        ...camposDeLocalizacao(localizacao),
+      },
+    },
+  });
+}
+
 export async function createOrganizationAccount(
   input: OrganizationRegistrationInput,
 ): Promise<RegisteredUserDTO> {
+  exigirVersoesAtuais(input);
   await assertEmailAvailable(input.email);
   const existingCnpj = await prisma.organizacao.findUnique({
     where: { cnpj: input.cnpj },
@@ -171,79 +194,42 @@ export async function createOrganizationAccount(
   }
 
   const localizacao = await resolverOuFalhar(input);
-  const senhaHash = await hash(input.password, 12);
 
-  try {
-    const user = await prisma.usuario.create({
-      data: {
-        email: input.email,
-        senhaHash,
-        tipoPerfil: TipoPerfil.ORGANIZACAO,
-        organizacao: {
-          create: {
-            razaoSocial: input.razaoSocial,
-            razaoSocialNormalizada: normalizarNomeMunicipio(input.razaoSocial),
-            cnpj: input.cnpj,
-            telefone: input.telefone,
-            endereco: input.endereco,
-            ...camposDeLocalizacao(localizacao),
-            responsavelNome: input.responsavelNome,
-            capacidadeMaxima: input.capacidadeMaxima,
-          },
-        },
+  return criarConta(input, TipoPerfil.ORGANIZACAO, {
+    organizacao: {
+      create: {
+        razaoSocial: input.razaoSocial,
+        razaoSocialNormalizada: normalizarNomeMunicipio(input.razaoSocial),
+        cnpj: input.cnpj,
+        telefone: input.telefone,
+        endereco: input.endereco,
+        ...camposDeLocalizacao(localizacao),
+        responsavelNome: input.responsavelNome,
+        capacidadeMaxima: input.capacidadeMaxima,
       },
-      select: {
-        id: true,
-        email: true,
-        tipoPerfil: true,
-        ativo: true,
-        organizacao: { select: { id: true } },
-      },
-    });
-
-    return mapCreatedUser(user);
-  } catch (error) {
-    return mapUniqueConstraint(error);
-  }
+    },
+  });
 }
 
 export async function createFosterAccount(
   input: FosterRegistrationInput,
 ): Promise<RegisteredUserDTO> {
+  exigirVersoesAtuais(input);
   await assertEmailAvailable(input.email);
   await assertCpfAvailable(input.cpf);
   const localizacao = await resolverOuFalhar(input);
-  const senhaHash = await hash(input.password, 12);
 
-  try {
-    const user = await prisma.usuario.create({
-      data: {
-        email: input.email,
-        senhaHash,
-        tipoPerfil: TipoPerfil.ACOLHEDOR,
-        acolhedor: {
-          create: {
-            nomeCompleto: input.nomeCompleto,
-            cpf: input.cpf,
-            telefone: input.telefone,
-            endereco: input.endereco,
-            ...camposDeLocalizacao(localizacao),
-          },
-        },
+  return criarConta(input, TipoPerfil.ACOLHEDOR, {
+    acolhedor: {
+      create: {
+        nomeCompleto: input.nomeCompleto,
+        cpf: input.cpf,
+        telefone: input.telefone,
+        endereco: input.endereco,
+        ...camposDeLocalizacao(localizacao),
       },
-      select: {
-        id: true,
-        email: true,
-        tipoPerfil: true,
-        ativo: true,
-        acolhedor: { select: { id: true } },
-      },
-    });
-
-    return mapCreatedUser(user);
-  } catch (error) {
-    return mapUniqueConstraint(error);
-  }
+    },
+  });
 }
 
 export async function registerAdopter(
@@ -252,7 +238,13 @@ export async function registerAdopter(
 ): Promise<FormState> {
   "use server";
 
-  const parsed = adopterRegistrationSchema.safeParse(Object.fromEntries(formData));
+  const marcada = (campo: string) => ["on", "true"].includes(String(formData.get(campo)));
+  const parsed = adopterRegistrationSchema.safeParse({
+    ...Object.fromEntries(formData),
+    aceitaTermos: marcada("aceitaTermos"),
+    cientePrivacidade: marcada("cientePrivacidade"),
+    maiorDeIdade: marcada("maiorDeIdade"),
+  });
 
   if (!parsed.success) {
     return validationErrorState(parsed.error);
@@ -261,6 +253,7 @@ export async function registerAdopter(
   try {
     await createAdopterAccount(parsed.data);
   } catch (error) {
+    if (error instanceof LegalDesatualizadoError) return errorState(error.message);
     if (error instanceof RegistrationConflictError) {
       const messages: Record<RegistrationConflictCode, string> = {
         EMAIL_ALREADY_EXISTS: "E-mail ja cadastrado.",
