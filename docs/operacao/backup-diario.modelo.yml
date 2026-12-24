@@ -1,0 +1,78 @@
+# MODELO. Nao roda neste repositorio, que e publico: copie para
+# .github/workflows/backup-diario.yml de um repositorio PRIVADO.
+# Instrucoes em docs/operacao/copia-de-seguranca.md.
+name: Copia de seguranca diaria
+
+on:
+  schedule:
+    - cron: "17 6 * * *" # 03h17 em Brasilia
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: copia-de-seguranca
+  cancel-in-progress: false
+
+jobs:
+  copiar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    services:
+      # Banco vazio e descartavel, so para provar que a copia do dia restaura.
+      ensaio:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: ensaio
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 127.0.0.1:5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d ensaio"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      # Fixado num commit revisado: este codigo recebe o acesso ao banco, entao
+      # nao pode mudar sozinho a cada merge. Atualize o SHA depois de cada
+      # migration aplicada na producao (senao o ensaio abaixo falha).
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: pedroviana0/Adopt-Place
+          ref: COLOQUE_AQUI_O_SHA_COMPLETO_DO_COMMIT
+          persist-credentials: false
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Copiar e cifrar
+        env:
+          DATABASE_URL: ${{ secrets.BACKUP_DATABASE_URL }}
+          UPLOADTHING_TOKEN: ${{ secrets.UPLOADTHING_TOKEN }}
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: npm run backup:criar -- backups
+
+      # Prazo de vida: o GitHub apaga o artefato sozinho depois de 30 dias.
+      # Nunca grave a copia com commit: apagar num commit novo a deixaria no
+      # historico do git.
+      - name: Guardar por 30 dias
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: copia-${{ github.run_id }}-${{ github.run_attempt }}
+          path: backups/*.apbk
+          if-no-files-found: error
+          retention-days: 30
+          compression-level: 0
+
+      # Vem depois de guardar: se o ensaio falhar, a copia do dia ja existe e a
+      # execucao fica vermelha, o que avisa por e-mail.
+      - name: Ensaiar a restauracao em banco vazio
+        env:
+          RESTORE_DATABASE_URL: postgresql://postgres@127.0.0.1:5432/ensaio
+          BACKUP_ENCRYPTION_KEY: ${{ secrets.BACKUP_ENCRYPTION_KEY }}
+        run: npm run backup:restaurar -- "$(ls backups/*.apbk)"
