@@ -100,8 +100,15 @@ jobs:
         working-directory: frontend
         run: npx tsc --noEmit
 
-      - name: Build
-        run: node scripts/build-frontend.mjs
+      # A senha sorteada vai sem VITE_MODO_DEMO de proposito: o verificador prova
+      # que ela tambem nao entra no pacote (spec 012, SC-02).
+      - name: Build de producao, sem dado de demonstracao
+        run: |
+          VITE_DEMO_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$VITE_DEMO_PASSWORD"
+          export VITE_DEMO_PASSWORD
+          node scripts/build-frontend.mjs
+          node frontend/scripts/verificar-pacote.mjs
 
       - name: routeTree.gen.ts sem mudanca
         run: |
@@ -109,3 +116,15 @@ jobs:
             echo "::error file=frontend/src/routeTree.gen.ts::O build regenerou este arquivo. Se ha rota nova, versione-o; se nao ha, reverta."
             exit 1
           fi
+
+      # Prova o contrario: com a variavel ligada, a lista e a faixa entram. Sem isto,
+      # o verificador acima poderia passar por procurar a coisa errada.
+      - name: Build de demonstracao, com lista e faixa
+        env:
+          VITE_MODO_DEMO: "true"
+        run: |
+          VITE_DEMO_PASSWORD="$(openssl rand -hex 24)"
+          echo "::add-mask::$VITE_DEMO_PASSWORD"
+          export VITE_DEMO_PASSWORD
+          node scripts/build-frontend.mjs
+          node frontend/scripts/verificar-pacote.mjs --demo

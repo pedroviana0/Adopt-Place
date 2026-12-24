@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { fetchPublicAnimal } from "@/lib/data/animais";
 import { StatusBadge } from "@/components/app/StatusBadge";
 import { AnimalImagePlaceholder, PublicAnimalCard } from "@/components/app/PublicAnimalCard";
+import { AnimalAdotado } from "@/components/app/AnimalAdotado";
 import { EmptyState } from "@/components/app/EmptyState";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useSessao } from "@/lib/data/hooks";
@@ -52,6 +53,7 @@ function AnimalDetail() {
     data: animal,
     isLoading,
     isError,
+    refetch,
   } = useQuery({
     queryKey: ["animal", animalId],
     queryFn: () => fetchPublicAnimal(animalId),
@@ -83,13 +85,28 @@ function AnimalDetail() {
     );
   }
 
-  if (isError || !animal) {
+  // Falha de rede ou do servidor: o animal pode existir, então oferece nova tentativa.
+  if (isError && !animal) {
+    return (
+      <div className="mx-auto max-w-4xl px-4 py-16">
+        <EmptyState
+          title="Não foi possível carregar este animal"
+          description="Confira sua conexão e tente de novo."
+          action={{ label: "Tentar de novo", onClick: () => void refetch() }}
+        />
+      </div>
+    );
+  }
+
+  // 404: o backend responde igual para animal inexistente e não anunciado
+  // (contrato 3 da spec 012), e a mensagem também não distingue os dois.
+  if (!animal) {
     return (
       <div className="mx-auto max-w-4xl px-4 py-16">
         <EmptyState
           title="Animal não encontrado"
-          description="Este perfil pode ter sido removido ou não está mais disponível publicamente."
-          action={{ label: "Voltar à vitrine", to: "/vitrine" }}
+          description="Este animal não está anunciado no momento, ou o endereço está incorreto."
+          action={{ label: "Ver animais para adoção", to: "/vitrine" }}
         />
       </div>
     );
@@ -253,28 +270,32 @@ function AnimalDetail() {
             </div>
           )}
 
-          <div className="mt-6 flex flex-col gap-2">
-            {animal.status === "DISPONIVEL" && (
+          {animal.status === "ADOTADO" ? (
+            <AnimalAdotado nome={animal.nome} />
+          ) : (
+            <div className="mt-6 flex flex-col gap-2">
+              {animal.status === "DISPONIVEL" && (
+                <Button
+                  size="lg"
+                  onClick={handleSolicitar}
+                  disabled={solSaving}
+                  className="w-full gap-2"
+                >
+                  <Send className="h-4 w-4" /> {solSaving ? "Enviando…" : "Solicitar adoção"}
+                </Button>
+              )}
               <Button
                 size="lg"
-                onClick={handleSolicitar}
-                disabled={solSaving}
+                variant={favorited ? "default" : "outline"}
+                onClick={handleFavoritar}
+                disabled={favSaving}
                 className="w-full gap-2"
               >
-                <Send className="h-4 w-4" /> {solSaving ? "Enviando…" : "Solicitar adoção"}
+                <Heart className={`h-4 w-4 ${favorited ? "fill-current" : ""}`} />{" "}
+                {favSaving ? "Salvando…" : favorited ? "Favoritado" : "Favoritar"}
               </Button>
-            )}
-            <Button
-              size="lg"
-              variant={favorited ? "default" : "outline"}
-              onClick={handleFavoritar}
-              disabled={favSaving}
-              className="w-full gap-2"
-            >
-              <Heart className={`h-4 w-4 ${favorited ? "fill-current" : ""}`} />{" "}
-              {favSaving ? "Salvando…" : favorited ? "Favoritado" : "Favoritar"}
-            </Button>
-          </div>
+            </div>
+          )}
         </div>
       </div>
 

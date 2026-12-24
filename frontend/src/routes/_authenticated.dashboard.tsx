@@ -44,7 +44,7 @@ function DashLayout() {
     queryKey: ["mensagens-unread"],
     queryFn: fetchUnreadCount,
     enabled: isResponsible,
-    refetchInterval: 30_000,
+    refetchInterval: 60_000,
   });
   const unread = unreadQuery.data ?? 0;
 
