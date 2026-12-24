@@ -1,0 +1,253 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+
+import { caminhoInterno } from "../../frontend/src/lib/caminho-interno";
+import {
+  adiarAceite,
+  confirmarEmail,
+  devePedirAceite,
+  fetchVersoesLegais,
+  pedirNovaSenha,
+  redefinirSenha,
+  reenviarConfirmacao,
+  registrarAceite,
+  travaDoErro,
+  trocarSenha,
+} from "../../frontend/src/lib/data/conta";
+import { refreshSessao, revalidarSessao, getSessao } from "../../frontend/src/lib/data/sessao";
+import { cadastrarAdotante, cadastrarOrganizacao } from "../../frontend/src/lib/data/usuarios";
+import {
+  ACEITES_VAZIOS,
+  cadastroAcolhedorSchema,
+  cadastroAdotanteSchema,
+  cadastroOrganizacaoSchema,
+  redefinirSenhaSchema,
+  trocarSenhaSchema,
+} from "../../frontend/src/lib/schemas/cadastro";
+import { lerToken } from "../../frontend/src/lib/token-do-link";
+
+// Spec 013, fatia A: contratos A2 a A6, com respostas simuladas.
+
+type Pedido = { url: string; method?: string; corpo: unknown };
+let pedidos: Pedido[] = [];
+
+function responder(status: number, corpo: unknown = {}) {
+  pedidos = [];
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const texto = typeof init?.body === "string" ? init.body : undefined;
+      pedidos.push({
+        url,
+        method: init?.method,
+        corpo: texto?.startsWith("{") ? JSON.parse(texto) : texto,
+      });
+      return new Response(JSON.stringify(corpo), { status });
+    }),
+  );
+}
+
+afterEach(() => vi.unstubAllGlobals());
+
+const VERSOES = { termos: "t1", privacidade: "p1" };
+const TOKEN = "token-ficticio";
+const MARCADAS = { aceitaTermos: true, cientePrivacidade: true, maiorDeIdade: true };
+const ONG = {
+  email: "ong@example.com",
+  senha: "ficticia-1",
+  razaoSocial: "Patas de Teste",
+  telefone: "(24) 99999-1234",
+  endereco: "Rua de Teste, 1",
+  cep: "27200-000",
+  responsavelNome: "Pessoa de Teste",
+  ...MARCADAS,
+};
+const PESSOA = {
+  email: "p@example.com",
+  senha: "ficticia-1",
+  nomeCompleto: "Pessoa de Teste",
+  cpf: "529.982.247-25",
+  telefone: "(24) 99999-1234",
+  endereco: "Rua de Teste, 1",
+  cep: "27200-000",
+};
+
+describe("rotas da conta", () => {
+  it.each([
+    ["/api/legal/versoes", "GET", undefined, () => fetchVersoesLegais()],
+    [
+      "/api/legal/aceites",
+      "POST",
+      { versaoTermos: "t1", versaoPrivacidade: "p1", ...MARCADAS },
+      () => registrarAceite(VERSOES),
+    ],
+    ["/api/conta/confirmar-email", "POST", { token: TOKEN }, () => confirmarEmail(TOKEN)],
+    ["/api/conta/reenviar-confirmacao", "POST", undefined, () => reenviarConfirmacao()],
+    ["/api/conta/esqueci-senha", "POST", { email: "a@b.co" }, () => pedirNovaSenha("a@b.co")],
+    [
+      "/api/conta/redefinir-senha",
+      "POST",
+      { token: TOKEN, password: "nova-senha" },
+      () => redefinirSenha(TOKEN, "nova-senha"),
+    ],
+    [
+      "/api/conta/trocar-senha",
+      "POST",
+      { senhaAtual: "a", novaSenha: "nova-senha" },
+      () => trocarSenha("a", "nova-senha"),
+    ],
+  ])("%s", async (url, method, corpo, chamar) => {
+    responder(200);
+    await chamar();
+    // A igualdade da URL também garante que o token não vai na query.
+    expect(pedidos).toEqual([{ url, method, corpo }]);
+  });
+
+  it("reconhece só as duas travas do contrato A6", async () => {
+    for (const [codigo, esperado] of [
+      ["EMAIL_NOT_CONFIRMED", "EMAIL_NOT_CONFIRMED"],
+      ["TERMS_PENDING", "TERMS_PENDING"],
+      ["SCREENING_REQUIRED", null],
+    ]) {
+      responder(403, { error: { code: codigo, message: "x" } });
+      const erro = await reenviarConfirmacao().catch((e: unknown) => e);
+      expect(travaDoErro(erro)).toBe(esperado);
+    }
+    expect(travaDoErro(new Error("rede"))).toBeNull();
+  });
+});
+
+describe("cadastro", () => {
+  it.each([
+    ["adotante", cadastroAdotanteSchema, PESSOA],
+    ["acolhedor", cadastroAcolhedorSchema, PESSOA],
+    ["organização", cadastroOrganizacaoSchema, { ...ONG, semCnpj: false, cnpj: "04.252.011/0001-10" }],
+  ])("%s: exige cada uma das três marcações", (_perfil, schema, dados) => {
+    expect(schema.safeParse({ ...dados, ...MARCADAS }).success).toBe(true);
+    for (const campo of Object.keys(ACEITES_VAZIOS)) {
+      const r = schema.safeParse({ ...dados, ...MARCADAS, [campo]: false });
+      expect(r.error?.issues.map((i) => i.path[0])).toEqual([campo]);
+    }
+  });
+
+  it("nenhuma marcação começa feita", () => {
+    expect(Object.values(ACEITES_VAZIOS)).toEqual([false, false, false]);
+  });
+
+  it("ONG com CNPJ não envia CPF nem Instagram", () => {
+    const r = cadastroOrganizacaoSchema.parse({
+      ...ONG,
+      semCnpj: false,
+      cnpj: "04.252.011/0001-10",
+      responsavelCpf: "529.982.247-25",
+      instagram: "@ong",
+    });
+    expect(r).toMatchObject({ semCnpj: false, cnpj: "04252011000110" });
+    expect(r).not.toHaveProperty("responsavelCpf");
+    expect(r).not.toHaveProperty("instagram");
+  });
+
+  it("ONG sem CNPJ envia CPF e Instagram, e não o CNPJ", async () => {
+    const dados = cadastroOrganizacaoSchema.parse({
+      ...ONG,
+      semCnpj: true,
+      cnpj: "04.252.011/0001-10",
+      responsavelCpf: "529.982.247-25",
+      instagram: " @ong ",
+    });
+    responder(201);
+    await cadastrarOrganizacao(dados, VERSOES).catch(() => undefined);
+    const { senha, ...resto } = dados;
+    expect(pedidos[0]).toEqual({
+      url: "/api/cadastro/organizacao",
+      method: "POST",
+      corpo: { ...resto, password: senha, versaoTermos: "t1", versaoPrivacidade: "p1" },
+    });
+    expect(pedidos[0].corpo).toMatchObject({
+      semCnpj: true,
+      responsavelCpf: "52998224725",
+      instagram: "@ong",
+    });
+    expect(pedidos[0].corpo).not.toHaveProperty("cnpj");
+  });
+
+  it("ONG sem CNPJ: mostra juntos os erros dos dois campos e dos demais", () => {
+    const r = cadastroOrganizacaoSchema.safeParse({ ...ONG, semCnpj: true, email: "x" });
+    expect(r.error?.issues.map((i) => i.path[0]).sort()).toEqual([
+      "email",
+      "instagram",
+      "responsavelCpf",
+    ]);
+  });
+
+  it("adotante envia os aceites e as versões", async () => {
+    responder(201);
+    const dados = cadastroAdotanteSchema.parse({ ...PESSOA, ...MARCADAS });
+    await cadastrarAdotante(dados, VERSOES).catch(() => undefined);
+    expect(pedidos[0].corpo).toMatchObject({
+      ...MARCADAS,
+      versaoTermos: "t1",
+      versaoPrivacidade: "p1",
+    });
+  });
+});
+
+describe("senha nova", () => {
+  it("as duas digitações precisam ser iguais", () => {
+    const iguais = { novaSenha: "ficticia-1", repetirSenha: "ficticia-1" };
+    expect(redefinirSenhaSchema.safeParse(iguais).success).toBe(true);
+    expect(trocarSenhaSchema.safeParse({ ...iguais, senhaAtual: "a" }).success).toBe(true);
+    const r = redefinirSenhaSchema.safeParse({ ...iguais, repetirSenha: "outra" });
+    expect(r.error?.issues[0].path).toEqual(["repetirSenha"]);
+  });
+});
+
+describe("token e destino", () => {
+  it("lê o token depois do #", () => {
+    expect(lerToken("#token=abc-_1")).toBe("abc-_1");
+    for (const vazio of ["", "#", "#token=", "#outro=abc"]) expect(lerToken(vazio)).toBeNull();
+  });
+
+  it("só aceita destino deste site", () => {
+    expect(caminhoInterno("/animais/a1")).toBe("/animais/a1");
+    for (const externo of ["https://x.co", "//x.co", "/\\x.co", "/\t/x.co", "x", undefined, 1]) {
+      expect(caminhoInterno(externo)).toBe("/");
+    }
+  });
+});
+
+describe("sessão", () => {
+  const sessao = (extra: object) => ({
+    user: { id: "u1", email: "a@b.co", tipoPerfil: "ADOTANTE", ativo: true, ...extra },
+    expires: "x",
+  });
+
+  it("traz e-mail confirmado e aceite pendente", async () => {
+    responder(200, sessao({ emailConfirmado: false, aceitePendente: true }));
+    vi.stubGlobal("window", {});
+    expect(await refreshSessao()).toMatchObject({ emailConfirmado: false, aceitePendente: true });
+  });
+
+  it("sem os campos novos, não acusa pendência", async () => {
+    responder(200, sessao({}));
+    vi.stubGlobal("window", {});
+    expect(await refreshSessao()).toMatchObject({ emailConfirmado: true, aceitePendente: false });
+  });
+
+  it("revalidar com falha não derruba a sessão", async () => {
+    responder(200, sessao({}));
+    vi.stubGlobal("window", {});
+    await refreshSessao();
+    responder(500);
+    await revalidarSessao();
+    expect(getSessao()?.usuarioId).toBe("u1");
+  });
+
+  it("pede o aceite uma vez por acesso, e de novo para outra conta", () => {
+    const pendente = (usuarioId: string) => ({ usuarioId, aceitePendente: true });
+    expect(devePedirAceite(pendente("u1"))).toBe(true);
+    adiarAceite("u1");
+    expect(devePedirAceite(pendente("u1"))).toBe(false);
+    expect(devePedirAceite(pendente("u2"))).toBe(true);
+    expect(devePedirAceite({ usuarioId: "u2", aceitePendente: false })).toBe(false);
+  });
+});
