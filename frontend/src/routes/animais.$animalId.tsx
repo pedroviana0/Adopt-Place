@@ -13,6 +13,7 @@ import { useSessao } from "@/lib/data/hooks";
 import { fetchFavoritos, setFavorito } from "@/lib/data/favoritos";
 import { criarSolicitacao } from "@/lib/data/solicitacoes";
 import type { ApiError } from "@/lib/data/api";
+import { SESSAO_INDISPONIVEL_MESSAGE, sessaoIndisponivel } from "@/lib/data/sessao";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/animais/$animalId")({
@@ -114,7 +115,11 @@ function AnimalDetail() {
 
   const fotos = animal.fotos;
   const currentPath = router.state.location.pathname;
-  const requireLogin = () => navigate({ to: "/login", search: { next: currentPath } });
+  const requireLogin = () => {
+    // Pode haver sessão: a faixa no topo oferece a nova leitura.
+    if (sessaoIndisponivel()) toast.error(SESSAO_INDISPONIVEL_MESSAGE);
+    else navigate({ to: "/login", search: { next: currentPath } });
+  };
 
   // Favoritar / solicitar adoção consomem a jornada do adotante real (Issue #33).
   const handleFavoritar = async () => {

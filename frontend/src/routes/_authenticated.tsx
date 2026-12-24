@@ -1,6 +1,14 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import { ensureSessaoLoaded } from "@/lib/data/sessao";
-import { useSessao } from "@/lib/data/hooks";
+import { useEffect, useRef, useState } from "react";
+import {
+  createFileRoute,
+  Outlet,
+  redirect,
+  useNavigate,
+  useRouterState,
+} from "@tanstack/react-router";
+import { AsyncState } from "@/components/app/AsyncState";
+import { ensureSessaoLoaded, SESSAO_INDISPONIVEL_MESSAGE } from "@/lib/data/sessao";
+import { useSessao, useSessaoIndisponivel } from "@/lib/data/hooks";
 
 function AuthPending() {
   return (
@@ -18,8 +26,59 @@ function AuthPending() {
 // since protected leaves no longer render before the session exists.
 function AuthenticatedLayout() {
   const sessao = useSessao();
+  const indisponivel = useSessaoIndisponivel();
+  const navigate = useNavigate();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  // Página aberta direto pelo endereço, sem sessão: o beforeLoad não roda, então a ida
+  // ao login sai daqui. Só na montagem, para não disputar com quem acabou de sair da conta.
+  const caminhoInicial = useRef(path);
+  useEffect(() => {
+    let montado = true;
+    ensureSessaoLoaded().then(
+      (s) => {
+        if (!s && montado) {
+          navigate({ to: "/login", search: { next: caminhoInicial.current }, replace: true });
+        }
+      },
+      () => undefined,
+    );
+    return () => {
+      montado = false;
+    };
+  }, [navigate]);
+
+  if (indisponivel) return <SessaoIndisponivel path={path} />;
   if (!sessao) return <AuthPending />;
   return <Outlet />;
+}
+
+function SessaoIndisponivel({ path }: { path: string }) {
+  const navigate = useNavigate();
+  const [tentando, setTentando] = useState(false);
+  const tentar = async () => {
+    setTentando(true);
+    try {
+      const s = await ensureSessaoLoaded();
+      if (!s) navigate({ to: "/login", search: { next: path } });
+    } catch {
+      // Continua nesta tela, com a mesma oferta.
+    } finally {
+      setTentando(false);
+    }
+  };
+  return (
+    <div className="mx-auto w-full max-w-2xl px-4 py-10">
+      <AsyncState
+        isLoading={tentando}
+        isError
+        error={new Error(SESSAO_INDISPONIVEL_MESSAGE)}
+        errorTitle="Sem resposta do servidor"
+        onRetry={() => void tentar()}
+      >
+        <span />
+      </AsyncState>
+    </div>
+  );
 }
 
 export const Route = createFileRoute("/_authenticated")({
@@ -28,7 +87,12 @@ export const Route = createFileRoute("/_authenticated")({
   // client-side loading gate above prevents the blank first paint.
   beforeLoad: async ({ location }) => {
     if (typeof window === "undefined") return;
-    const s = await ensureSessaoLoaded();
+    let s;
+    try {
+      s = await ensureSessaoLoaded();
+    } catch {
+      return; // Sem resposta não é "sem sessão": o layout mostra o erro e a nova tentativa.
+    }
     if (!s) {
       throw redirect({ to: "/login", search: { next: location.pathname } });
     }
