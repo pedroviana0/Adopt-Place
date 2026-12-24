@@ -55,6 +55,12 @@ function Page() {
       for (const [field, messages] of Object.entries((error as ApiError).fieldErrors ?? {})) {
         if (messages?.[0]) f.setError(field as keyof CadastroOrganizacaoForm, { type: "server", message: messages[0] }, { shouldFocus: true });
       }
+      if (codigoDoErro(error) === "CPF_ALREADY_EXISTS") {
+        const message = "Este CPF já responde por uma organização cadastrada.";
+        f.setError("responsavelCpf", { type: "server", message }, { shouldFocus: true });
+        toast.error(message);
+        return;
+      }
       toast.error(error instanceof Error ? error.message : "Erro no cadastro");
     }
   };

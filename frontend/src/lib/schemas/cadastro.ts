@@ -11,8 +11,8 @@ const marcacao = (mensagem: string) =>
   z.boolean({ required_error: mensagem }).refine((valor) => valor, mensagem);
 
 const aceites = {
-  aceitaTermos: marcacao("Para criar a conta, é preciso aceitar os termos de uso."),
-  cientePrivacidade: marcacao("Confirme que leu a política de privacidade."),
+  aceitaTermos: marcacao("Marque para aceitar os termos de uso."),
+  cientePrivacidade: marcacao("Marque para dizer que está ciente da política de privacidade."),
   maiorDeIdade: marcacao("O AdoptPlace é para pessoas com 18 anos ou mais."),
 };
 export const aceitesSchema = z.object(aceites);

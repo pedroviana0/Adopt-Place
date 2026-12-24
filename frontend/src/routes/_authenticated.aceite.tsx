@@ -44,7 +44,9 @@ function Page() {
     navigate({ to: destino, replace: true });
   };
 
-  if (!sessao.aceitePendente) {
+  // Quem acabou de aceitar já está saindo da tela: nada de trocar o conteúdo no caminho.
+  const saindo = f.formState.isSubmitting || f.formState.isSubmitSuccessful;
+  if (!sessao.aceitePendente && !saindo) {
     return (
       <PaginaConta
         icon={ScrollText}

@@ -23,7 +23,11 @@ export function AvisoTrava({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   // Num formulário longo, o aviso pode nascer fora da tela do celular.
-  useEffect(() => ref.current?.scrollIntoView({ block: "center" }), []);
+  // As chaves importam: há navegador em que scrollIntoView devolve uma promessa, e o
+  // React tentaria usá-la como função de limpeza.
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: "center" });
+  }, []);
 
   return (
     <div

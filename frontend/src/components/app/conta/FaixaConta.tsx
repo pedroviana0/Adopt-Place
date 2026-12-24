@@ -29,40 +29,42 @@ export function FaixaConta() {
   return <AvisosDaConta sessao={sessao} path={path} />;
 }
 
+// Uma pendência por vez: as duas juntas tomariam um terço da tela do celular. O aceite
+// vem antes porque se resolve ali mesmo.
 export function AvisosDaConta({
   sessao,
   path,
 }: {
-  sessao: Pick<SessaoUsuario, "email" | "emailConfirmado" | "aceitePendente">;
+  sessao: Pick<SessaoUsuario, "email" | "aceitePendente">;
   path: string;
 }) {
   return (
     <aside
-      aria-label="Pendências da conta"
-      className="space-y-3 bg-warning-muted px-4 py-3 text-sm text-warning-muted-foreground"
+      aria-label="Pendência da conta"
+      className="bg-warning-muted px-4 py-3 text-sm text-warning-muted-foreground"
     >
-      {sessao.aceitePendente && (
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p>
-            <strong>Falta o seu aceite dos termos.</strong> Sem ele, não dá para anunciar animal nem
-            pedir adoção.
-          </p>
-          <Button asChild variant="outline" className="min-h-11 shrink-0 text-foreground">
-            <Link to="/aceite" search={{ next: path }}>
-              Ler e aceitar
-            </Link>
-          </Button>
-        </div>
-      )}
-      {!sessao.emailConfirmado && (
-        <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <p className="min-w-0 break-words">
-            <strong>Confirme seu e-mail.</strong> Abra o link que enviamos para {sessao.email}. Sem
-            isso, não dá para anunciar animal nem pedir adoção.
-          </p>
-          <ReenviarConfirmacao className="shrink-0 sm:max-w-xs" />
-        </div>
-      )}
+      <div className="mx-auto flex max-w-6xl flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        {sessao.aceitePendente ? (
+          <>
+            <p>
+              <strong>Falta o seu aceite dos termos</strong> para anunciar animal ou pedir adoção.
+            </p>
+            <Button asChild variant="outline" className="min-h-11 shrink-0 text-foreground">
+              <Link to="/aceite" search={{ next: path }}>
+                Ler e aceitar
+              </Link>
+            </Button>
+          </>
+        ) : (
+          <>
+            <p className="min-w-0 break-words">
+              <strong>Confirme seu e-mail</strong> para anunciar animal ou pedir adoção. O link foi
+              para {sessao.email}.
+            </p>
+            <ReenviarConfirmacao className="shrink-0 sm:max-w-xs" />
+          </>
+        )}
+      </div>
     </aside>
   );
 }
