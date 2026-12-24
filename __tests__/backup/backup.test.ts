@@ -115,7 +115,7 @@ describe("ambiente dos scripts", () => {
   });
 
   // Importar o Prisma antes desfaria a proteção acima.
-  it.each(["criar", "restaurar", "conferir"])("%s.ts importa o ambiente primeiro", (nome) => {
+  it.each(["host", "criar", "restaurar", "conferir"])("%s.ts importa o ambiente primeiro", (nome) => {
     const codigo = readFileSync(join(__dirname, "..", "..", "scripts", "backup", `${nome}.ts`), "utf8");
     expect(codigo).toMatch(/^import \{[^}]+\} from "\.\/ambiente";/);
   });
@@ -124,6 +124,34 @@ describe("ambiente dos scripts", () => {
     expect(descreverBanco("postgresql://usuario:segredo@host:5432/base?sslmode=require")).toBe(
       "host:5432/base",
     );
-    expect(() => descreverBanco("usuario:segredo@host")).toThrow(/invalido/);
+  });
+
+  it.each([
+    "postgresql://usuario:12/segredo@host/base",
+    "postgresql://usuario:12#segredo@host/base",
+    "postgresql://usuario:12?segredo@host/base",
+    "postgresql://usuario:a@segredo/b@host/base",
+    "postgresql://usuario:a@segredo/b?c@host/base",
+    "postgresql://usuario:a@segredo/b#c@host/base",
+    "postgresql://usuario:a@segredo@host/base",
+    "postgresql://usuario:segredo/x@host/base",
+    "postgresql://host/base",
+    "postgresql://usuario:segredo@host",
+    "usuario:segredo@host/base",
+    "mysql://usuario:segredo@host/base",
+    "segredo",
+  ])("recusa endereço ambíguo sem repetir nada dele: %s", (url) => {
+    let mensagem = "";
+    try {
+      mensagem = `ACEITOU ${descreverBanco(url)}`;
+    } catch (erro) {
+      mensagem = (erro as Error).message;
+    }
+    expect(mensagem).toMatch(/^Endereco do banco invalido/);
+    expect(mensagem).not.toContain("segredo");
+  });
+
+  it("aceita senha com caracteres especiais escapados", () => {
+    expect(descreverBanco("postgresql://usuario:a%40b%2Fc@host/base")).toBe("host/base");
   });
 });

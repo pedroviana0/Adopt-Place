@@ -4,7 +4,7 @@ import { Prisma, PrismaClient } from "@prisma/client";
 
 const TABELA_MIGRATIONS = "_prisma_migrations";
 const LINHAS_POR_LOTE = 1000;
-const TEMPO_LIMITE_MS = 15 * 60 * 1000;
+const LIMITES = { timeout: 15 * 60 * 1000, maxWait: 30_000 };
 
 type Transacao = Prisma.TransactionClient;
 
@@ -107,7 +107,7 @@ export function copiarBanco(prisma: PrismaClient): Promise<CopiaBanco> {
       await tx.$executeRaw`SET TRANSACTION READ ONLY`;
       return lerBanco(tx);
     },
-    { isolationLevel: "RepeatableRead", timeout: TEMPO_LIMITE_MS, maxWait: 30_000 },
+    { isolationLevel: "RepeatableRead", ...LIMITES },
   );
 }
 
@@ -144,7 +144,7 @@ export function examinarDestino(prisma: PrismaClient): Promise<{ semTabelas: boo
     const tabelas = await listarTabelas(tx);
     await exigirVazio(tx, tabelas);
     return { semTabelas: tabelas.length === 0 };
-  });
+  }, LIMITES);
 }
 
 function exigirMesmaEstrutura(
@@ -227,6 +227,6 @@ export function restaurarBanco(prisma: PrismaClient, copia: CopiaBanco): Promise
       }
       return diferencas;
     },
-    { timeout: TEMPO_LIMITE_MS, maxWait: 30_000 },
+    LIMITES,
   );
 }

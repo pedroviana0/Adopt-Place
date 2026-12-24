@@ -37,6 +37,9 @@ executar(async () => {
     if (diferencas.some((d) => d.naCopia !== d.noBanco)) {
       throw new Error("Os totais por tabela nao batem.");
     }
+    if (diferencas.some((d) => !d.mesmoConteudo)) {
+      throw new Error("Os totais batem, mas o conteudo de alguma tabela e diferente.");
+    }
   } finally {
     await prisma.$disconnect();
   }
