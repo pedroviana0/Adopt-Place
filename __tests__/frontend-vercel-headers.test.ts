@@ -53,6 +53,10 @@ describe("frontend backend route (BACKEND_ORIGIN)", () => {
     expect(regrasDeRota({ BACKEND_ORIGIN: "https://api.exemplo.com" })).toEqual(esperado);
   });
 
+  it("accepts the address of a Vercel project", () => {
+    expect(lerBackendOrigin("https://adoptplace-api.vercel.app")).toBe("https://adoptplace-api.vercel.app");
+  });
+
   it("is required on Vercel and optional elsewhere", () => {
     expect(() => regrasDeRota({ VERCEL: "1" })).toThrow(/BACKEND_ORIGIN/);
     expect(() => regrasDeRota({ VERCEL: "1", BACKEND_ORIGIN: "" })).toThrow(/BACKEND_ORIGIN/);
@@ -68,6 +72,11 @@ describe("frontend backend route (BACKEND_ORIGIN)", () => {
     ["credentials", "https://user:pass@api.exemplo.com"],
     ["surrounding space", " https://api.exemplo.com"],
     ["no scheme", "api.exemplo.com"],
+    ["route capture", "https://$1.exemplo.com"],
+    ["wildcard", "https://**"],
+    ["localhost", "https://localhost"],
+    ["IP address", "https://127.0.0.1"],
+    ["line break", "https://api.exemplo.com\n"],
   ])("rejects an invalid BACKEND_ORIGIN: %s", (_caso, valor) => {
     expect(() => lerBackendOrigin(valor)).toThrow(/BACKEND_ORIGIN/);
   });

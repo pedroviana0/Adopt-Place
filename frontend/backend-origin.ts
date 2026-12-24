@@ -10,28 +10,23 @@
 
 type Ambiente = Record<string, string | undefined>;
 
-export function lerBackendOrigin(valor: string | undefined): string {
-  let origem: string | undefined;
-  try {
-    const url = new URL(valor ?? "");
-    if (url.protocol === "https:") origem = url.origin;
-  } catch {
-    // Cai na mensagem abaixo.
-  }
+// So nome de dominio publico: `$` e `*` teriam significado na regra de rota.
+const ORIGEM = /^https:\/\/([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/;
 
-  // Comparar com a origem recusa barra final, caminho, query e credencial.
-  if (!origem || origem !== valor) {
+export function lerBackendOrigin(valor: string | undefined): string {
+  if (!valor || !ORIGEM.test(valor)) {
     throw new Error(
       "BACKEND_ORIGIN ausente ou invalida. Use só a origem do backend, com https e sem barra no fim, por exemplo https://api.exemplo.com",
     );
   }
 
-  return origem;
+  return valor;
 }
 
 /**
- * Na Vercel (VERCEL=1, definida por ela em todo build) a variavel e obrigatoria:
- * melhor falhar que publicar um site sem /api. Fora dela, sem a variavel, o
+ * Na Vercel a variavel e obrigatoria: melhor falhar que publicar um site sem
+ * /api. VERCEL=1 so chega ao build com a opcao "Enable access to System
+ * Environment Variables" ligada no projeto (ver DEPLOY.md). Fora dela, sem a variavel, o
  * build sai sem a regra; em desenvolvimento quem encaminha e o proxy do Vite.
  */
 export function regrasDeRota(ambiente: Ambiente): Record<string, { proxy: { to: string } }> {

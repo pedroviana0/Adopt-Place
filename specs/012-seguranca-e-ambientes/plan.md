@@ -26,7 +26,7 @@ A `main` publica sozinha, então a ordem importa:
 
 ## Riscos
 
-- O encaminhamento de `/api` some se a regra do Nitro não chegar à Vercel: provar num deploy de preview, com login, antes do merge.
+- O encaminhamento de `/api` some se a regra do Nitro não chegar à Vercel: provar num deploy de preview, só lendo, antes do merge. O login se testa no ambiente local.
 - Os testes `frontend-vercel-headers.test.ts` e `documentos-saude.test.ts` fixam o formato antigo e
   mudam junto com o código.
 - `__tests__/seed/organization-search-seed.test.ts` consulta um banco real. O CI precisa de um

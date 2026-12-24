@@ -147,7 +147,9 @@ O seed desloga todo mundo e troca os ids dos animais. Se a senha mudou, atualize
 Antes do merge do PR que tira o endereço do backend de `frontend/vercel.json`:
 
 1. No projeto do frontend da demo, criar `BACKEND_ORIGIN` em Production e Preview, com a origem do
-   backend da demo.
+   backend da demo. Em Settings, Environment Variables, conferir que a opção **Enable access to
+   System Environment Variables** está ligada: sem ela, o build não sabe que está na Vercel e
+   deixa de exigir `BACKEND_ORIGIN`. Vale para todo projeto de frontend.
 2. Abrir o PR (ou Redeploy do preview, se ele foi criado antes da variável) e esperar o build.
 3. Na URL do preview, já autenticado na Vercel se ela pedir, conferir:
    - `/api/animais` responde JSON com animais. Se vier 404 ou uma página HTML, o encaminhamento não
@@ -155,7 +157,7 @@ Antes do merge do PR que tira o endereço do backend de `frontend/vercel.json`:
    - no DevTools, aba Rede, a resposta da página inicial traz `X-Frame-Options: DENY`,
      `Content-Security-Policy`, `Strict-Transport-Security`, `Referrer-Policy` e
      `Permissions-Policy`;
-   - `/api/auth/session`, sem login, responde JSON (`{}`), e não uma página HTML;
+   - `/api/auth/session`, sem login, responde JSON (`null`), e não uma página HTML;
    - no deploy, aba Functions (ou Resources), a região é `gru1`.
    O preview usa o backend e o banco apontados em `BACKEND_ORIGIN`, já publicados: confira só
    lendo, sem criar conta, fazer pedido nem enviar arquivo. O login se testa no ambiente local.
