@@ -2,6 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 
 import { TriagemReadOnly } from "@/components/app/TriagemReadOnly";
+import { useSessao, useSessaoConhecida, useSessaoIndisponivel } from "@/lib/data/hooks";
 import { fetchAdopterProfile } from "@/lib/data/perfis";
 import type { OwnerRequestAdotante } from "@/lib/data/solicitacoes";
 
@@ -12,8 +13,17 @@ export const Route = createFileRoute("/adotantes/$adotanteId")({
 
 function Page() {
   const { adotanteId } = Route.useParams();
-  const query = useQuery({ queryKey: ["perfil-adotante", adotanteId], queryFn: () => fetchAdopterProfile(adotanteId) });
-  if (query.isLoading) return <main className="page-canvas py-10">Carregando…</main>;
+  const usuarioId = useSessao()?.usuarioId ?? null;
+  const conhecida = useSessaoConhecida();
+  const indisponivel = useSessaoIndisponivel();
+  // A resposta depende de quem pergunta: cada conta tem a sua, e a página troca junto.
+  const query = useQuery({
+    queryKey: ["perfil-adotante", adotanteId, usuarioId],
+    queryFn: () => fetchAdopterProfile(adotanteId),
+    enabled: conhecida,
+  });
+  if (indisponivel) return <main className="page-canvas py-10 text-muted-foreground">Não foi possível carregar o perfil agora.</main>;
+  if (query.isPending) return <main className="page-canvas py-10">Carregando…</main>;
   if (query.isError || !query.data) return <main className="page-canvas py-10 text-muted-foreground">Perfil não encontrado.</main>;
 
   const profile = query.data;
