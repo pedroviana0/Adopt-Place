@@ -1,5 +1,11 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+// No desenho pelo servidor a sessão nunca é conhecida; aqui, já se sabe que não há ninguém.
+vi.mock("../../frontend/src/lib/data/hooks", async (importar) => ({
+  ...(await importar<object>()),
+  useSessaoConhecida: () => true,
+}));
+
 import { ConfirmacoesDaConclusao } from "../../frontend/src/components/app/ConcluirAdocao";
 import { DadosDoAdotante } from "../../frontend/src/components/app/DadosDoAdotante";
 import { OrientacaoAdocao } from "../../frontend/src/components/app/PedirAdocao";
@@ -128,7 +134,7 @@ describe("perfil do adotante", () => {
       PerfilAdotante,
       "/adotantes/$adotanteId",
       "/adotantes/x",
-      ["perfil-adotante", "x"],
+      ["perfil-adotante", "x", null],
       dados,
     ).then(texto);
   const publico = { id: "x", nome: "Pessoa", municipio: "Resende", uf: "RJ", triagemConcluida: true };

@@ -34,7 +34,7 @@ export async function renderRota(
   rota: AnyRoute,
   path: string,
   url: string,
-  queryKey: string[],
+  queryKey: (string | null)[],
   queryFn: () => Promise<unknown>,
 ) {
   const client = new QueryClient({

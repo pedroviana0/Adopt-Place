@@ -4,7 +4,9 @@ import { useQuery } from "@tanstack/react-query";
 import { AsyncState } from "@/components/app/AsyncState";
 import { DadosDoAdotante } from "@/components/app/DadosDoAdotante";
 import { codigoDoErro } from "@/lib/data/conta";
+import { useSessao, useSessaoConhecida, useSessaoIndisponivel } from "@/lib/data/hooks";
 import { fetchAdopterProfile, type RestrictedAdopterProfile } from "@/lib/data/perfis";
+import { ensureSessaoLoaded, SESSAO_INDISPONIVEL_MESSAGE } from "@/lib/data/sessao";
 import type { TriagemAdotante } from "@/lib/data/solicitacoes";
 
 export const Route = createFileRoute("/adotantes/$adotanteId")({
@@ -14,10 +16,15 @@ export const Route = createFileRoute("/adotantes/$adotanteId")({
 
 function Page() {
   const { adotanteId } = Route.useParams();
+  const usuarioId = useSessao()?.usuarioId ?? null;
+  const conhecida = useSessaoConhecida();
+  const indisponivel = useSessaoIndisponivel();
+  // A resposta depende de quem pergunta: cada conta tem a sua, e a página troca junto.
   const query = useQuery({
-    queryKey: ["perfil-adotante", adotanteId],
+    queryKey: ["perfil-adotante", adotanteId, usuarioId],
     queryFn: () => fetchAdopterProfile(adotanteId),
     retry: (vezes, erro) => codigoDoErro(erro) !== "NOT_FOUND" && vezes < 2,
+    enabled: conhecida,
   });
   const profile = query.data;
   const naoExiste = codigoDoErro(query.error) === "NOT_FOUND";
@@ -26,10 +33,12 @@ function Page() {
     <div className="page-canvas min-h-[60vh]">
       <div className="mx-auto max-w-4xl space-y-8 px-4 py-10">
         <AsyncState
-          isLoading={query.isLoading}
-          isError={query.isError && !naoExiste}
-          error={query.error}
-          onRetry={() => void query.refetch()}
+          isLoading={!indisponivel && query.isPending}
+          isError={indisponivel || (query.isError && !naoExiste)}
+          error={indisponivel ? new Error(SESSAO_INDISPONIVEL_MESSAGE) : query.error}
+          onRetry={() =>
+            void (indisponivel ? ensureSessaoLoaded().catch(() => undefined) : query.refetch())
+          }
           loadingLabel="Carregando perfil…"
           isEmpty={!profile}
           emptyState={{

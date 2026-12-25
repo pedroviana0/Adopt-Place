@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { subscribeSessao, getSessao, sessaoIndisponivel } from "./sessao";
+import { subscribeSessao, getSessao, sessaoConhecida, sessaoIndisponivel } from "./sessao";
 
 export function useSessao() {
   return useSyncExternalStore(
@@ -8,6 +8,11 @@ export function useSessao() {
     getSessao,
     () => null
   );
+}
+
+/** Para página pública com conteúdo que muda conforme a conta: antes disso, não consulta. */
+export function useSessaoConhecida() {
+  return useSyncExternalStore(subscribeSessao, sessaoConhecida, () => false);
 }
 
 /** A leitura da sessão falhou: não dá para tratar a pessoa como deslogada. */

@@ -65,11 +65,16 @@ export const versoesLegaisQuery = {
   staleTime: Infinity,
 } as const;
 
-// "Agora não" na tela de aceite: vale até recarregar a página ou trocar de conta.
+// "Agora não" na tela de aceite: vale até recarregar a página, sair ou trocar de conta.
 let aceiteAdiadoPor: string | null = null;
 
 export function adiarAceite(usuarioId: string): void {
   aceiteAdiadoPor = usuarioId;
+}
+
+/** Quem sai e entra de novo começa outro acesso, mesmo que seja a mesma conta. */
+export function esquecerAdiamento(): void {
+  aceiteAdiadoPor = null;
 }
 
 /**
