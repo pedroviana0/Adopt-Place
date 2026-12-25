@@ -292,6 +292,20 @@ describe.skipIf(!temBancoLocal)("fatia B da spec 013 no Postgres", () => {
       },
     );
 
+    it("filtro de cidade e de raio nao trazem de volta quem esta desativado", async () => {
+      const animal = await criarAnimal("ong");
+      entrar(c.adotante);
+      const ids = (lista: { id: string }[]) => lista.map((a) => a.id);
+      const achados = async () => [
+        ids((await ler(await vitrine(new Request(`${url}?cidade=resende`)))).corpo.animals),
+        ids((await ler(await feels(new Request(`${url}?raioKm=100`)))).corpo.cartoes),
+      ];
+
+      expect(await achados()).toEqual([[animal.id], [animal.id]]);
+      await desativar(c.ong);
+      expect(await achados()).toEqual([[], []]);
+    });
+
     it("pedido novo e favorito novo sao recusados, na rota e na action", async () => {
       const animal = await criarAnimal("ong");
       await desativar(c.ong);
