@@ -8,6 +8,8 @@ import {
   logout,
   sessaoIndisponivel,
 } from "../../frontend/src/lib/data/sessao";
+import { destinoDoLogin } from "../../frontend/src/lib/caminho-interno";
+import { cadastrarOrganizacao, contaFoiCriada } from "../../frontend/src/lib/data/usuarios";
 import { cadastroOrganizacaoSchema } from "../../frontend/src/lib/schemas/cadastro";
 import { numeroOpcional } from "../../frontend/src/lib/schemas/common";
 
@@ -28,6 +30,7 @@ function sessaoResponde(status: number, corpo: unknown = {}) {
         return new Response(JSON.stringify({ csrfToken: "x", url: "http://localhost/" }));
       }
       if (status === 0) throw new TypeError("rede");
+      if (corpo === "html") return new Response("<html>manutenção</html>", { status });
       return new Response(JSON.stringify(corpo), { status });
     }),
   );
@@ -45,6 +48,23 @@ describe("leitura da sessão", () => {
     expect(sessaoIndisponivel()).toBe(false);
   });
 
+  it("resposta 200 que não é JSON também é falha, e não 'sem sessão'", async () => {
+    sessaoResponde(200, "html");
+    await logout();
+    await expect(login("a@example.com", "x")).rejects.toThrow("Tente de novo");
+    expect(sessaoIndisponivel()).toBe(true);
+  });
+
+  it("entrar com outra conta e falhar não deixa a anterior na tela", async () => {
+    sessaoResponde(200, SESSAO);
+    await login("a@example.com", "x");
+    expect(getSessao()?.usuarioId).toBe("u1");
+    sessaoResponde(500);
+    await expect(login("b@example.com", "x")).rejects.toThrow("Tente de novo");
+    expect(getSessao()).toBeNull();
+    expect(sessaoIndisponivel()).toBe(true);
+  });
+
   it("só o 403 diz que a conta está desativada", async () => {
     sessaoResponde(403);
     await expect(login("a@example.com", "x")).rejects.toThrow("Conta desativada");
@@ -55,9 +75,46 @@ describe("leitura da sessão", () => {
   });
 });
 
+describe("destino depois do login", () => {
+  it.each([
+    "/dashboard",
+    "/dashboard/animais?status=ADOTADO&tratamento=1",
+    "/logins",
+    "/animais/login",
+  ])("aceita %s", (destino) => expect(destinoDoLogin(destino)).toBe(destino));
+
+  it.each([
+    undefined,
+    7,
+    "",
+    "dashboard",
+    "https://fora.example",
+    "//fora.example",
+    "/\\fora.example",
+    "/a\\b",
+    "/\t/fora.example",
+    "/login",
+    "/login/",
+    "/LOGIN",
+    "/%6Cogin",
+    "/x/../login",
+    "/login?next=/login",
+    "/%",
+  ])("recusa %j", (destino) => expect(destinoDoLogin(destino)).toBe("/"));
+});
+
 describe("cadastro de organização", () => {
+  it("conta criada sem conseguir entrar diz isso, e não 'tente de novo'", async () => {
+    sessaoResponde(500);
+    const erro = await cadastrarOrganizacao({ email: "o@example.com", senha: "x" } as never).catch(
+      (e: unknown) => e,
+    );
+    expect(contaFoiCriada(erro)).toBe(true);
+    expect((erro as Error).message).toContain("Sua conta foi criada");
+  });
+
   it("aceita capacidade em branco, na tela e no servidor", () => {
-    expect(["", null, undefined].map(numeroOpcional)).toEqual([undefined, undefined, undefined]);
+    expect(["", " ", null].map(numeroOpcional)).toEqual([undefined, undefined, undefined]);
     expect([numeroOpcional("0"), numeroOpcional("12")]).toEqual([0, 12]);
     const { senha, ...dados } = cadastroOrganizacaoSchema.parse({
       email: "ong@example.com",
