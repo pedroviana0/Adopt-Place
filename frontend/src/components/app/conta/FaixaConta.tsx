@@ -9,6 +9,7 @@ import {
   revalidarSessao,
   SESSAO_INDISPONIVEL_MESSAGE,
 } from "@/lib/data/sessao";
+import { focarConteudo } from "@/lib/ir-ao-login";
 import type { SessaoUsuario } from "@/lib/domain/types";
 
 // Telas que já tratam do assunto da faixa.
@@ -35,9 +36,15 @@ export function FaixaConta() {
     return () => document.removeEventListener("visibilitychange", aoVoltar);
   }, [pendente]);
 
-  if (indisponivel && !areaLogada) return <AvisoSemResposta />;
-  if (!sessao || !pendente || SEM_FAIXA.includes(path)) return null;
-  return <AvisosDaConta sessao={sessao} path={path} />;
+  return (
+    <>
+      {/* A região existe desde o começo: leitor de tela só anuncia o que entra em uma que já estava lá. */}
+      <div role="status">{indisponivel && !areaLogada && <AvisoSemResposta />}</div>
+      {sessao && pendente && !SEM_FAIXA.includes(path) && (
+        <AvisosDaConta sessao={sessao} path={path} />
+      )}
+    </>
+  );
 }
 
 /** Nas páginas públicas: a pessoa pode estar logada, só não deu para saber. */
@@ -54,7 +61,9 @@ export function AvisoSemResposta() {
           variant="outline"
           className="min-h-11 text-foreground"
           onClick={() => {
-            ensureSessaoLoaded().catch(() => toast.error("Ainda sem resposta do servidor."));
+            ensureSessaoLoaded().then(focarConteudo, () =>
+              toast.error("Ainda sem resposta do servidor."),
+            );
           }}
         >
           Tentar de novo
