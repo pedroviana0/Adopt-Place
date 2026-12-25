@@ -58,7 +58,7 @@ export async function exigirBancoDemo(
   const reais = await contarReais(prisma);
   if (reais > 0 && env.SEED_APAGAR_CADASTROS !== banco) {
     throw new SeedRecusadoError(
-      `Seed recusado: ha ${reais} usuario(s) com e-mail fora de ${DOMINIO_DEMO} em ${banco}. Se forem so cadastros de visitantes da demo e puderem ser APAGADOS, defina SEED_APAGAR_CADASTROS com esse mesmo endereco.`,
+      `Seed recusado: ha ${reais} usuario(s) com e-mail fora de ${DOMINIO_DEMO} em ${banco}. Se este for o banco da PRODUCAO, pare aqui. Se forem so cadastros de visitantes da demo e puderem ser APAGADOS, defina SEED_APAGAR_CADASTROS com esse mesmo endereco.`,
     );
   }
 }

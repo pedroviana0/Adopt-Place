@@ -23,6 +23,8 @@ describe("descreverBanco", () => {
     "postgresql://u:segredo@localhost/app?ho%73t=db.example.com",
     "postgresql://u:segredo@localhost@db.example.com/app",
     "postgresql://u:segredo@localhost/",
+    "postgresql://u:segredo@localhost/app?schema=outro&schema=public",
+    "postgresql://u:segredo@localhost/app?schema=",
   ])("recusa endereco ambiguo sem repetir o valor (caso %#)", (url) => {
     expect(() => descreverBanco(url)).toThrow(/^DATABASE_URL ausente ou invalida/);
     expect(() => descreverBanco(url)).not.toThrow(/segredo/);
