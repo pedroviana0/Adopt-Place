@@ -65,7 +65,8 @@ function TriagemPage() {
       podeArcarCustosVet: (t.podeArcarCustosVet as boolean) ?? false,
       adocaoParaPresente: (t.adocaoParaPresente as boolean) ?? false,
       adocaoParaPresenteDetalhe: (t.adocaoParaPresenteDetalhe as string) ?? "",
-      tipoMoradia: (t.tipoMoradia as TipoMoradia) ?? TipoMoradia.APARTAMENTO,
+      // Sem resposta salva fica vazio: quem adota escolhe, a tela não responde por ela.
+      tipoMoradia: (t.tipoMoradia ?? "") as TipoMoradia,
       moradiaPropria: (t.moradiaPropria as boolean) ?? false,
       numAdultosCasa: (t.numAdultosCasa as number) ?? 1,
       temCriancas: (t.temCriancas as boolean) ?? false,
@@ -263,13 +264,19 @@ function TriagemPage() {
                 <Label htmlFor="tipoMoradia">Tipo de moradia</Label>
                 <Select
                   value={form.watch("tipoMoradia")}
-                  onValueChange={(v) => form.setValue("tipoMoradia", v as TipoMoradia)}
+                  onValueChange={(v) => {
+                    // O Select avisa "" ao receber a resposta salva; isso não é uma escolha.
+                    if (v) form.setValue("tipoMoradia", v as TipoMoradia, { shouldValidate: true });
+                  }}
                 >
                   <SelectTrigger
                     id="tipoMoradia"
                     aria-invalid={Boolean(form.formState.errors.tipoMoradia)}
+                    aria-describedby={
+                      form.formState.errors.tipoMoradia ? "tipoMoradia-error" : undefined
+                    }
                   >
-                    <SelectValue />
+                    <SelectValue placeholder="Selecione" />
                   </SelectTrigger>
                   <SelectContent>
                     <SelectItem value={TipoMoradia.CASA}>Casa</SelectItem>
@@ -277,6 +284,10 @@ function TriagemPage() {
                     <SelectItem value={TipoMoradia.SITIO_FAZENDA}>Sítio/Fazenda</SelectItem>
                   </SelectContent>
                 </Select>
+                <FieldError
+                  id="tipoMoradia-error"
+                  message={form.formState.errors.tipoMoradia?.message}
+                />
               </div>
               <div>
                 <Label htmlFor="numAdultosCasa">Nº de adultos na casa</Label>

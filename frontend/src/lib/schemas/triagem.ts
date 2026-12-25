@@ -11,7 +11,9 @@ export const triagemSchema = z.object({
   podeArcarCustosVet: z.boolean(),
   adocaoParaPresente: z.boolean(),
   adocaoParaPresenteDetalhe: optionalText,
-  tipoMoradia: z.enum([TipoMoradia.CASA, TipoMoradia.APARTAMENTO, TipoMoradia.SITIO_FAZENDA]),
+  tipoMoradia: z.enum([TipoMoradia.CASA, TipoMoradia.APARTAMENTO, TipoMoradia.SITIO_FAZENDA], {
+    errorMap: () => ({ message: "Escolha o tipo de moradia." }),
+  }),
   moradiaPropria: z.boolean(),
   numAdultosCasa: z.number({ invalid_type_error: "Informe a quantidade de adultos." }).int("Informe um número inteiro.").min(1, "Informe ao menos 1 adulto.").max(30, "Informe no máximo 30 adultos."),
   temCriancas: z.boolean(),
