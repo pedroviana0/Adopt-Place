@@ -1,6 +1,7 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ExternalLink } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -107,9 +108,14 @@ function Page() {
             <Link
               to="/adotantes/$adotanteId"
               params={{ adotanteId: solic.adotante.id }}
-              className="hover:underline"
+              // Em outra aba, para não perder a observação já digitada.
+              target="_blank"
+              rel="noopener"
+              className="underline-offset-4 hover:underline"
             >
               {solic.adotante.nomeCompleto}
+              <ExternalLink className="ml-1.5 inline h-4 w-4" aria-hidden="true" />
+              <span className="sr-only"> (abre em outra aba)</span>
             </Link>{" "}
             → {solic.animal.nome}
           </p>

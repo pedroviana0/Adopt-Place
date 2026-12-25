@@ -37,6 +37,8 @@ import {
 } from "@/lib/date";
 import { AsyncState } from "@/components/app/AsyncState";
 import { ConfirmDestructiveAction } from "@/components/app/ConfirmDestructiveAction";
+import { ErroDoCampo } from "@/components/app/ErroDoCampo";
+import { useErroDeCampo } from "@/lib/use-erro-de-campo";
 
 export const Route = createFileRoute("/_authenticated/dashboard/saude/")({
   head: () => ({
@@ -221,6 +223,7 @@ function ConsultaForm({ onSaved }: { onSaved: () => void }) {
   const [data, setData] = useState("");
   const [local, setLocal] = useState("");
   const [saving, setSaving] = useState(false);
+  const { formulario, acusar, limpar, marcar, erroDe } = useErroDeCampo();
 
   const animaisQuery = useQuery({
     queryKey: ["animais-picker"],
@@ -230,18 +233,9 @@ function ConsultaForm({ onSaved }: { onSaved: () => void }) {
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!animalId) {
-      toast.error("Selecione o animal");
-      return;
-    }
-    if (!titulo.trim()) {
-      toast.error("Informe o título da consulta");
-      return;
-    }
-    if (!data) {
-      toast.error("Informe a data e hora");
-      return;
-    }
+    if (!animalId) return acusar("c-animal", "Selecione o animal.");
+    if (!titulo.trim()) return acusar("c-titulo", "Informe o título da consulta.");
+    if (!data) return acusar("c-data", "Informe a data e a hora.");
     setSaving(true);
     try {
       await registrarConsulta({
@@ -273,13 +267,22 @@ function ConsultaForm({ onSaved }: { onSaved: () => void }) {
   }
 
   return (
-    <form method="post" onSubmit={submit} className="rounded-xl border bg-muted/30 p-4">
+    <form ref={formulario} method="post" onSubmit={submit} className="rounded-xl border bg-muted/30 p-4">
       <p className="mb-3 text-sm font-medium">Nova consulta</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
-          <Label className="mb-1 block text-xs">Animal</Label>
-          <Select value={animalId} onValueChange={setAnimalId}>
-            <SelectTrigger>
+          <Label htmlFor="c-animal" className="mb-1 block text-xs">
+            Animal
+          </Label>
+          <Select
+            value={animalId}
+            onValueChange={(v) => {
+              setAnimalId(v);
+              // O "" vem do próprio Select ao limpar o formulário, não de uma escolha.
+              if (v) limpar();
+            }}
+          >
+            <SelectTrigger id="c-animal" {...marcar("c-animal")}>
               <SelectValue placeholder={animaisQuery.isLoading ? "Carregando…" : "Selecione"} />
             </SelectTrigger>
             <SelectContent>
@@ -290,6 +293,7 @@ function ConsultaForm({ onSaved }: { onSaved: () => void }) {
               ))}
             </SelectContent>
           </Select>
+          <ErroDoCampo campo="c-animal" texto={erroDe("c-animal")} />
         </div>
         <div>
           <Label htmlFor="c-titulo" className="mb-1 block text-xs">
@@ -299,9 +303,14 @@ function ConsultaForm({ onSaved }: { onSaved: () => void }) {
             id="c-titulo"
             maxLength={160}
             value={titulo}
-            onChange={(e) => setTitulo(e.target.value)}
+            onChange={(e) => {
+              setTitulo(e.target.value);
+              limpar();
+            }}
             placeholder="Ex.: Retorno cardiologista"
+            {...marcar("c-titulo")}
           />
+          <ErroDoCampo campo="c-titulo" texto={erroDe("c-titulo")} />
         </div>
         <div>
           <Label htmlFor="c-data" className="mb-1 block text-xs">
@@ -312,8 +321,13 @@ function ConsultaForm({ onSaved }: { onSaved: () => void }) {
             type="datetime-local"
             min={agoraLocal()}
             value={data}
-            onChange={(e) => setData(e.target.value)}
+            onChange={(e) => {
+              setData(e.target.value);
+              limpar();
+            }}
+            {...marcar("c-data")}
           />
+          <ErroDoCampo campo="c-data" texto={erroDe("c-data")} />
         </div>
         <div>
           <Label htmlFor="c-local" className="mb-1 block text-xs">
@@ -461,12 +475,11 @@ function AgendaRow({ item, onChanged }: { item: HealthAgendaItem; onChanged: () 
 function RescheduleForm({ item, onDone }: { item: HealthAgendaItem; onDone: () => void }) {
   const [data, setData] = useState("");
   const [busy, setBusy] = useState(false);
+  const { formulario, acusar, limpar, marcar, erroDe } = useErroDeCampo();
+  const idData = `r-${item.id}`;
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!data) {
-      toast.error("Informe a nova data");
-      return;
-    }
+    if (!data) return acusar(idData, "Informe a nova data e a hora.");
     setBusy(true);
     try {
       await reagendarCuidado(item.id, dataHoraInputParaIso(data));
@@ -479,18 +492,23 @@ function RescheduleForm({ item, onDone }: { item: HealthAgendaItem; onDone: () =
     }
   };
   return (
-    <form method="post" onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2 border-t pt-3">
+    <form ref={formulario} method="post" onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2 border-t pt-3">
       <div>
-        <Label htmlFor={`r-${item.id}`} className="mb-1 block text-xs">
+        <Label htmlFor={idData} className="mb-1 block text-xs">
           Nova data e hora
         </Label>
         <Input
-          id={`r-${item.id}`}
+          id={idData}
           type="datetime-local"
           min={agoraLocal()}
           value={data}
-          onChange={(e) => setData(e.target.value)}
+          onChange={(e) => {
+            setData(e.target.value);
+            limpar();
+          }}
+          {...marcar(idData)}
         />
+        <ErroDoCampo campo={idData} texto={erroDe(idData)} />
       </div>
       <Button type="submit" size="sm" disabled={busy}>
         {busy ? "…" : "Salvar"}
@@ -507,18 +525,30 @@ function CompletionForm({ item, onDone }: { item: HealthAgendaItem; onDone: () =
   const [resultado, setResultado] = useState<"POSITIVO" | "NEGATIVO" | "">("");
   const [proximaDose, setProximaDose] = useState("");
   const [busy, setBusy] = useState(false);
+  const { formulario, acusar, limpar, marcar, erroDe } = useErroDeCampo();
+  const idNome = `c-nome-${item.id}`;
+  const idFreq = `c-freq-${item.id}`;
+  const idResultado = `c-resultado-${item.id}`;
+  const idData = `c-data-${item.id}`;
+  const idProxima = `c-prox-${item.id}`;
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
+    // Na ordem da tela.
+    if (!nome.trim()) return acusar(idNome, `Preencha: ${nomeLabel.toLowerCase()}.`);
+    if (item.tipo === "CONTROLE_PARASITAS" && !freq.trim())
+      return acusar(idFreq, "Informe a frequência.");
+    if (item.tipo === "TESTE_DOENCA" && !resultado)
+      return acusar(idResultado, "Selecione o resultado.");
+    if (!dataAplicacao) return acusar(idData, "Informe a data da realização.");
+    if (item.tipo === "MEDICAMENTO_TRATAMENTO" && proximaDose && proximaDose <= dataAplicacao)
+      return acusar(idProxima, "A próxima dose deve ser depois da data da realização.");
     let payload: ConclusaoCuidado;
     const base = { dataAplicacao: dataInputParaIso(dataAplicacao) };
     try {
       if (item.tipo === "VACINA") {
-        if (!nome.trim()) return toast.error("Informe o nome da vacina");
         payload = { tipoRegistro: "VACINA", nomeCustom: nome.trim(), ...base };
       } else if (item.tipo === "CONTROLE_PARASITAS") {
-        if (!nome.trim()) return toast.error("Informe o medicamento");
-        if (!freq.trim()) return toast.error("Informe a frequência");
         payload = {
           tipoRegistro: "CONTROLE_PARASITAS",
           tipoMedicacao: nome.trim(),
@@ -526,14 +556,9 @@ function CompletionForm({ item, onDone }: { item: HealthAgendaItem; onDone: () =
           ...base,
         };
       } else if (item.tipo === "TESTE_DOENCA") {
-        if (!nome.trim()) return toast.error("Informe a doença");
-        if (resultado !== "POSITIVO" && resultado !== "NEGATIVO")
-          return toast.error("Selecione o resultado");
+        if (!resultado) return;
         payload = { tipoRegistro: "TESTE_DOENCA", nomeCustom: nome.trim(), resultado, ...base };
       } else if (item.tipo === "MEDICAMENTO_TRATAMENTO") {
-        if (!nome.trim()) return toast.error("Informe o medicamento/tratamento");
-        if (proximaDose && proximaDose <= dataAplicacao)
-          return toast.error("A próxima dose deve ser depois da data da realização");
         // Com proxima dose, o tratamento continua e o animal segue "em
         // tratamento"; sem ela, esta e a ultima dose (spec 009, RF-008).
         payload = {
@@ -543,7 +568,6 @@ function CompletionForm({ item, onDone }: { item: HealthAgendaItem; onDone: () =
           ...(proximaDose ? { dataProxima: dataInputParaIso(proximaDose) } : {}),
         };
       } else if (item.tipo === "PROCEDIMENTO") {
-        if (!nome.trim()) return toast.error("Informe o procedimento");
         payload = { tipoRegistro: "PROCEDIMENTO", procedimento: nome.trim(), ...base };
       } else {
         return;
@@ -575,33 +599,56 @@ function CompletionForm({ item, onDone }: { item: HealthAgendaItem; onDone: () =
             : "Procedimento";
 
   return (
-    <form method="post" onSubmit={submit} className="mt-3 grid gap-3 border-t pt-3 sm:grid-cols-2">
+    <form ref={formulario} method="post" onSubmit={submit} className="mt-3 grid gap-3 border-t pt-3 sm:grid-cols-2">
       <div>
-        <Label htmlFor={`c-nome-${item.id}`} className="mb-1 block text-xs">
+        <Label htmlFor={idNome} className="mb-1 block text-xs">
           {nomeLabel}
         </Label>
-        <Input id={`c-nome-${item.id}`} maxLength={160} value={nome} onChange={(e) => setNome(e.target.value)} />
+        <Input
+          id={idNome}
+          maxLength={160}
+          value={nome}
+          onChange={(e) => {
+            setNome(e.target.value);
+            limpar();
+          }}
+          {...marcar(idNome)}
+        />
+        <ErroDoCampo campo={idNome} texto={erroDe(idNome)} />
       </div>
       {item.tipo === "CONTROLE_PARASITAS" && (
         <div>
-          <Label htmlFor={`c-freq-${item.id}`} className="mb-1 block text-xs">
+          <Label htmlFor={idFreq} className="mb-1 block text-xs">
             Frequência
           </Label>
           <Input
-          id={`c-freq-${item.id}`}
-          maxLength={160}
+            id={idFreq}
+            maxLength={160}
             value={freq}
-            onChange={(e) => setFreq(e.target.value)}
+            onChange={(e) => {
+              setFreq(e.target.value);
+              limpar();
+            }}
             placeholder="Ex.: A cada 3 meses"
+            {...marcar(idFreq)}
           />
+          <ErroDoCampo campo={idFreq} texto={erroDe(idFreq)} />
         </div>
       )}
       {item.tipo === "TESTE_DOENCA" && (
         <div className="sm:col-span-2">
-          <Label className="mb-1 block text-xs">Resultado</Label>
+          <p id={`${idResultado}-rotulo`} className="mb-1 text-xs font-medium">
+            Resultado
+          </p>
           <RadioGroup
+            id={idResultado}
+            aria-labelledby={`${idResultado}-rotulo`}
+            {...marcar(idResultado)}
             value={resultado}
-            onValueChange={(v) => setResultado(v as "POSITIVO" | "NEGATIVO")}
+            onValueChange={(v) => {
+              setResultado(v as "POSITIVO" | "NEGATIVO");
+              limpar();
+            }}
             className="flex gap-4"
           >
             <div className="flex items-center gap-2">
@@ -613,33 +660,43 @@ function CompletionForm({ item, onDone }: { item: HealthAgendaItem; onDone: () =
               <Label htmlFor={`neg-${item.id}`}>Negativo</Label>
             </div>
           </RadioGroup>
+          <ErroDoCampo campo={idResultado} texto={erroDe(idResultado)} />
         </div>
       )}
       <div>
-        <Label htmlFor={`c-data-${item.id}`} className="mb-1 block text-xs">
+        <Label htmlFor={idData} className="mb-1 block text-xs">
           Data da realização
         </Label>
         <Input
-          id={`c-data-${item.id}`}
+          id={idData}
           type="date"
           max={hojeLocal()}
           value={dataAplicacao}
-          onChange={(e) => setDataAplicacao(e.target.value)}
+          onChange={(e) => {
+            setDataAplicacao(e.target.value);
+            limpar();
+          }}
+          {...marcar(idData)}
         />
+        <ErroDoCampo campo={idData} texto={erroDe(idData)} />
       </div>
       {item.tipo === "MEDICAMENTO_TRATAMENTO" && (
         <div>
-          <Label htmlFor={`c-prox-${item.id}`} className="mb-1 block text-xs">
+          <Label htmlFor={idProxima} className="mb-1 block text-xs">
             Próxima dose (opcional)
           </Label>
           <Input
-            id={`c-prox-${item.id}`}
+            id={idProxima}
             type="date"
             min={dataAplicacao || undefined}
             value={proximaDose}
-            onChange={(e) => setProximaDose(e.target.value)}
-            aria-describedby={`c-prox-hint-${item.id}`}
+            onChange={(e) => {
+              setProximaDose(e.target.value);
+              limpar();
+            }}
+            {...marcar(idProxima, `c-prox-hint-${item.id}`)}
           />
+          <ErroDoCampo campo={idProxima} texto={erroDe(idProxima)} />
           <p id={`c-prox-hint-${item.id}`} className="mt-1 text-xs text-muted-foreground">
             Sem próxima dose, o tratamento é encerrado.
           </p>
