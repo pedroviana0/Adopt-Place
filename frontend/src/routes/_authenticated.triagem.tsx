@@ -211,7 +211,7 @@ function TriagemPage() {
           </p>
         </div>
 
-        <form noValidate onSubmit={form.handleSubmit(onSubmit)} className="mt-8 space-y-6">
+        <form method="post" noValidate onSubmit={form.handleSubmit(onSubmit)} className="mt-8 space-y-6">
           <FormSection
             icon={HeartHandshake}
             title="Sobre a adoção"

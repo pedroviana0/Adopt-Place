@@ -80,8 +80,8 @@ function Page() {
   if (perfil.isError || !perfil.data) {
     return <p className="text-muted-foreground">Não foi possível carregar o perfil.</p>;
   }
-  if (perfil.data.tipoPerfil === "ORGANIZACAO") return <OrgProfile perfil={perfil.data} />;
-  if (perfil.data.tipoPerfil === "ACOLHEDOR") return <AcoProfile perfil={perfil.data} />;
+  if (perfil.data.tipoPerfil === "ORGANIZACAO") return <OrgProfile key={perfil.data.id} perfil={perfil.data} />;
+  if (perfil.data.tipoPerfil === "ACOLHEDOR") return <AcoProfile key={perfil.data.id} perfil={perfil.data} />;
   return null;
 }
 
@@ -203,7 +203,7 @@ function OrgProfile({ perfil }: { perfil: PerfilDTO }) {
       <p className="mt-1 text-sm text-muted-foreground">Atualize seus dados de organização.</p>
 
       <ProfileImageEditor perfil={perfil} />
-      <form onSubmit={onSubmit} className="mt-6 space-y-6">
+      <form method="post" onSubmit={onSubmit} className="mt-6 space-y-6">
         <section className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2">
           <Field
             id="razaoSocial"
@@ -316,7 +316,7 @@ function AcoProfile({ perfil }: { perfil: PerfilDTO }) {
       <p className="mt-1 text-sm text-muted-foreground">Atualize seus dados de acolhedor.</p>
 
       <ProfileImageEditor perfil={perfil} />
-      <form onSubmit={onSubmit} className="mt-6 space-y-6">
+      <form method="post" onSubmit={onSubmit} className="mt-6 space-y-6">
         <section className="grid gap-4 rounded-xl border bg-card p-4 sm:grid-cols-2">
           <Field
             id="nomeCompleto"

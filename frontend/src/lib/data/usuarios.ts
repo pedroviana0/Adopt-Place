@@ -4,7 +4,7 @@ import type {
   CadastroAdotanteInput,
   CadastroOrganizacaoInput,
 } from "../schemas/cadastro";
-import { login } from "./sessao";
+import { conferirAposRecusa, login } from "./sessao";
 
 // ============================================================================
 // Issue #30 (T050/T051): real registration / profile / screening over /api.
@@ -42,6 +42,7 @@ async function apiFetch(
     | Record<string, unknown>
     | null;
   if (!res.ok) {
+    conferirAposRecusa(res.status);
     const errObj = (
       data as {
         error?: {

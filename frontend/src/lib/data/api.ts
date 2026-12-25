@@ -3,6 +3,8 @@
 // unwraps the standard error envelope. `details` remains accepted only for
 // backward compatibility with responses emitted before the fieldErrors contract.
 
+import { conferirAposRecusa } from "./sessao";
+
 export interface ApiError extends Error {
   code?: string;
   fieldErrors?: Record<string, string[] | undefined>;
@@ -24,6 +26,7 @@ export async function apiRequest<T>(
   });
   const data = (await res.json().catch(() => null)) as unknown;
   if (!res.ok) {
+    conferirAposRecusa(res.status);
     const envelope = (
       data as {
         error?: {
