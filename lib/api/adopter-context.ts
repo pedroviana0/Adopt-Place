@@ -17,7 +17,7 @@ export function apiError(
 }
 
 export async function requireActiveAdopter(): Promise<
-  { adotanteId: string } | { response: NextResponse }
+  { adotanteId: string; userId: string } | { response: NextResponse }
 > {
   const session = await getServerSession();
 
@@ -60,5 +60,5 @@ export async function requireActiveAdopter(): Promise<
     };
   }
 
-  return { adotanteId: user.adotante.id };
+  return { adotanteId: user.adotante.id, userId: session.user.id };
 }

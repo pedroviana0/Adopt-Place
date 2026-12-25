@@ -13,8 +13,9 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
-import { AvisoSemResposta } from "../components/app/AvisoSemResposta";
+import { FaixaConta } from "../components/app/conta/FaixaConta";
 import { Navbar } from "../components/app/Navbar";
+import { Rodape } from "../components/app/Rodape";
 import { vigiarSessao } from "../lib/vigiar-sessao";
 import { Toaster } from "../components/ui/sonner";
 
@@ -187,7 +188,7 @@ function RootComponent() {
             Pular para o conteúdo principal
           </a>
           <Navbar />
-          <AvisoSemResposta />
+          <FaixaConta />
           <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 overflow-clip">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div
@@ -202,14 +203,7 @@ function RootComponent() {
               </motion.div>
             </AnimatePresence>
           </main>
-          <footer className="border-t border-border/60 bg-card/40 px-4 py-6 text-center text-xs leading-relaxed text-muted-foreground">
-            <img
-              src="/logo.png"
-              alt="AdoptPlace"
-              className="mx-auto mb-2 h-8 w-auto dark:rounded-md dark:bg-white dark:p-1 dark:shadow-sm"
-            />
-            AdoptPlace · Volta Redonda/RJ · TCC IFRJ Pinheiral 2026
-          </footer>
+          <Rodape />
         </div>
         <Toaster richColors closeButton />
       </MotionConfig>

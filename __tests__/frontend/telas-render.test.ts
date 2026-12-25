@@ -1,19 +1,6 @@
-// React, router e query do próprio frontend: ver a nota em dashboard-render.test.ts.
-import { createElement } from "../../frontend/node_modules/react";
-import { renderToString } from "../../frontend/node_modules/react-dom/server";
-// A entrada ESM, a mesma que as telas usam: pela pasta viria a cópia CJS, com outro contexto.
-import {
-  QueryClient,
-  QueryClientProvider,
-} from "../../frontend/node_modules/@tanstack/react-query/build/modern/index.js";
-import {
-  createMemoryHistory,
-  createRootRoute,
-  createRouter,
-  RouterProvider,
-} from "../../frontend/node_modules/@tanstack/react-router/dist/esm/index.js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
+import { renderRota } from "../../frontend/src/lib/render-de-teste";
 import { fetchPublicAnimal } from "../../frontend/src/lib/data/animais";
 import { fetchSolicitacoesGerenciadas } from "../../frontend/src/lib/data/solicitacoes";
 import { Route as AnimalRoute } from "../../frontend/src/routes/animais.$animalId";
@@ -51,34 +38,9 @@ function responder(status: number, corpo: unknown) {
   );
 }
 
-// Monta a tela da rota num router em memória, com a consulta já respondida.
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-async function render(
-  rota: any,
-  path: string,
-  url: string,
-  queryKey: string[],
-  queryFn: () => Promise<unknown>,
-) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false, retryOnMount: false, staleTime: Infinity } },
-  });
-  await client.prefetchQuery({ queryKey, queryFn });
-  const root = createRootRoute();
-  const tela = rota.update({ id: path, path, getParentRoute: () => root });
-  const router = createRouter({
-    routeTree: root.addChildren([tela]),
-    history: createMemoryHistory({ initialEntries: [url] }),
-  });
-  await router.load();
-  return renderToString(
-    createElement(QueryClientProvider, { client }, createElement(RouterProvider, { router })),
-  );
-}
-
 const animal = (status: number, corpo: unknown) => {
   responder(status, corpo);
-  return render(AnimalRoute, "/animais/$animalId", "/animais/a1", ["animal", "a1"], () =>
+  return renderRota(AnimalRoute, "/animais/$animalId", "/animais/a1", ["animal", "a1"], () =>
     fetchPublicAnimal("a1"),
   );
 };
@@ -143,7 +105,7 @@ describe("lista de solicitações do painel", () => {
       ],
     });
     const path = "/dashboard/solicitacoes";
-    const html = await render(SolicitacoesRoute, path, path, ["solicitacoes-gerenciadas"], () =>
+    const html = await renderRota(SolicitacoesRoute, path, path, ["solicitacoes-gerenciadas"], () =>
       fetchSolicitacoesGerenciadas(),
     );
     expect(html).toMatch(/href="\/dashboard\/animais\/a1"[^>]*>Luke/);

@@ -1,9 +1,10 @@
 import { Fragment, useEffect, useState } from "react";
-import { createFileRoute, Outlet, redirect, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Outlet, redirect, useRouter, useRouterState } from "@tanstack/react-router";
+import { devePedirAceite } from "@/lib/data/conta";
 import { AsyncState } from "@/components/app/AsyncState";
 import { ensureSessaoLoaded, SESSAO_INDISPONIVEL_MESSAGE } from "@/lib/data/sessao";
 import { useSessao, useSessaoIndisponivel } from "@/lib/data/hooks";
-import { focarConteudo, irAoLoginSemSessao } from "@/lib/ir-ao-login";
+import { focarConteudo, irAoAceite, irAoLoginSemSessao } from "@/lib/ir-ao-login";
 
 function AuthPending() {
   return (
@@ -23,6 +24,14 @@ function AuthenticatedLayout() {
   const sessao = useSessao();
   const indisponivel = useSessaoIndisponivel();
   const router = useRouter();
+  const path = useRouterState({ select: (s) => s.location.pathname });
+  // Termos novos pedem aceite no próximo acesso (spec 013, RF-05). Fica aqui, e não
+  // no beforeLoad, porque ele não roda no navegador depois de recarregar a página.
+  const pedirAceite = sessao !== null && path !== "/aceite" && devePedirAceite(sessao);
+  useEffect(() => {
+    if (pedirAceite) void irAoAceite(router);
+  }, [pedirAceite, path, router]);
+
   // Página aberta direto pelo endereço: o beforeLoad não roda, então a ida ao login sai
   // daqui. Só na montagem, para não disputar com quem acabou de sair da conta.
   useEffect(() => {
@@ -34,7 +43,7 @@ function AuthenticatedLayout() {
   }, [router]);
 
   if (indisponivel) return <SessaoIndisponivel />;
-  if (!sessao) return <AuthPending />;
+  if (!sessao || pedirAceite) return <AuthPending />;
   // A chave recomeça a página quando a conta muda: nada digitado em uma passa para a outra.
   return (
     <Fragment key={sessao.usuarioId}>

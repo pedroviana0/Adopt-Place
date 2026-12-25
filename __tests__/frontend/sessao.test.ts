@@ -2,17 +2,20 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { organizationRegistrationSchema } from "@/lib/schemas/perfil";
 import {
+  contaDesativada,
   ensureSessaoLoaded,
   getSessao,
   login,
   logout,
   sessaoIndisponivel,
 } from "../../frontend/src/lib/data/sessao";
-import { destinoDoLogin } from "../../frontend/src/lib/caminho-interno";
-import { cadastrarOrganizacao, contaFoiCriada } from "../../frontend/src/lib/data/usuarios";
-import { cadastroOrganizacaoSchema } from "../../frontend/src/lib/schemas/cadastro";
+import { destinoDoAceite, destinoDoLogin } from "../../frontend/src/lib/caminho-interno";
+import { apiRequest } from "../../frontend/src/lib/data/api";
+import { cadastrarOrganizacao, contaFoiCriada, fetchPerfil } from "../../frontend/src/lib/data/usuarios";
+import { ACEITES_VAZIOS, cadastroOrganizacaoSchema } from "../../frontend/src/lib/schemas/cadastro";
 import { numeroOpcional } from "../../frontend/src/lib/schemas/common";
 
+const VERSOES = { termos: "2026-12-01", privacidade: "2026-12-01" };
 const SESSAO = {
   user: { id: "u1", email: "a@example.com", tipoPerfil: "ADOTANTE", ativo: true },
   expires: "x",
@@ -67,12 +70,48 @@ describe("leitura da sessão", () => {
 
   it("só o 403 diz que a conta está desativada", async () => {
     sessaoResponde(403);
-    await expect(login("a@example.com", "x")).rejects.toThrow("Conta desativada");
+    await expect(login("a@example.com", "x")).rejects.toMatchObject({ code: "ACCOUNT_DISABLED" });
     sessaoResponde(401);
     await expect(login("a@example.com", "x")).rejects.toThrow("Tente de novo");
     expect(getSessao()).toBeNull();
     expect(sessaoIndisponivel()).toBe(false);
   });
+});
+
+describe("conta desativada", () => {
+  const entrar = (code: string) => {
+    vi.stubGlobal("window", { location: { origin: "http://localhost" } });
+    const url = `http://localhost/login?error=CredentialsSignin&code=${code}`;
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ csrfToken: "x", url }))));
+    return login("a@example.com", "x").catch((erro: unknown) => erro);
+  };
+
+  it("vem do código do servidor, e o resto continua credencial inválida", async () => {
+    expect(contaDesativada(await entrar("ACCOUNT_DISABLED"))).toBe(true);
+    const outra = await entrar("credentials");
+    expect(contaDesativada(outra)).toBe(false);
+    expect((outra as Error).message).toBe("E-mail ou senha inválidos");
+  });
+
+  it("no meio do uso, não manda procurar um administrador", async () => {
+    const error = { code: "INACTIVE_ACCOUNT", message: "Entre em contato com o administrador" };
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error }), { status: 403 })));
+    await expect(apiRequest("/api/x")).rejects.toThrow("Esta conta está desativada.");
+    await expect(fetchPerfil()).rejects.toThrow("Esta conta está desativada.");
+  });
+});
+
+describe("destino depois do aceite", () => {
+  it.each([
+    ["/dashboard?a=1", "/dashboard?a=1"],
+    ["/aceite", "/"],
+    ["/aceite/", "/"],
+    ["/aceite?next=%2Fdashboard", "/dashboard"],
+    ["/aceite?next=%2Faceite", "/"],
+    ["//fora.example", "/"],
+    ["/aceite?next=https%3A%2F%2Ffora.example", "/"],
+    [undefined, "/"],
+  ])("%j leva a %s", (next, destino) => expect(destinoDoAceite(next)).toBe(destino));
 });
 
 describe("destino depois do login", () => {
@@ -106,7 +145,7 @@ describe("destino depois do login", () => {
 describe("cadastro de organização", () => {
   it("conta criada sem conseguir entrar diz isso, e não 'tente de novo'", async () => {
     sessaoResponde(500);
-    const erro = await cadastrarOrganizacao({ email: "o@example.com", senha: "x" } as never).catch(
+    const erro = await cadastrarOrganizacao({ email: "o@example.com", senha: "x" } as never, VERSOES).catch(
       (e: unknown) => e,
     );
     expect(contaFoiCriada(erro)).toBe(true);
@@ -120,15 +159,17 @@ describe("cadastro de organização", () => {
       email: "ong@example.com",
       senha: "ficticia-1",
       razaoSocial: "Patas de Teste",
+      semCnpj: false,
       cnpj: "04.252.011/0001-10",
       telefone: "(24) 99999-1234",
       endereco: "Rua de Teste, 1",
       cep: "27200-000",
       responsavelNome: "Pessoa de Teste",
       capacidadeMaxima: numeroOpcional(""),
+      ...Object.fromEntries(Object.keys(ACEITES_VAZIOS).map((campo) => [campo, true])),
     });
     // O JSON do pedido deixa de fora o campo indefinido.
-    const corpo = JSON.parse(JSON.stringify({ ...dados, password: senha }));
+    const corpo = JSON.parse(JSON.stringify({ ...dados, versaoTermos: VERSOES.termos, versaoPrivacidade: VERSOES.privacidade, password: senha }));
     expect(corpo).not.toHaveProperty("capacidadeMaxima");
     expect(organizationRegistrationSchema.safeParse(corpo).success).toBe(true);
   });

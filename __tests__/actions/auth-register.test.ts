@@ -28,7 +28,15 @@ vi.mock("@/lib/localizacao", () => ({
   }),
 }));
 
-import { createOrganizationAccount } from "@/lib/actions/auth-register";
+vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-ip": "203.0.113.7" }) }));
+vi.mock("@/lib/login-rate-limit", async (original) => ({
+  ...(await original<typeof import("@/lib/login-rate-limit")>()),
+  cabeNoIp: vi.fn(),
+}));
+
+import { createOrganizationAccount, registerAdopter } from "@/lib/actions/auth-register";
+import { VERSOES_LEGAIS } from "@/lib/legal";
+import { cabeNoIp } from "@/lib/login-rate-limit";
 import { prisma } from "@/lib/prisma";
 
 const findUser = vi.mocked(prisma.usuario.findUnique);
@@ -54,12 +62,18 @@ describe("createOrganizationAccount", () => {
       email: "org@example.com",
       password: "SenhaSegura123!",
       razaoSocial: "  PROTEÇÃO   À VIDA  ",
+      semCnpj: false,
       cnpj: "12345678000199",
       telefone: "24999999999",
       endereco: "Rua A",
       cep: "27200-000",
       responsavelNome: "Ana Responsavel",
       capacidadeMaxima: 20,
+      aceitaTermos: true,
+      cientePrivacidade: true,
+      maiorDeIdade: true,
+      versaoTermos: VERSOES_LEGAIS.termos,
+      versaoPrivacidade: VERSOES_LEGAIS.privacidade,
     });
 
     expect(createUser).toHaveBeenCalledWith(
@@ -75,4 +89,31 @@ describe("createOrganizationAccount", () => {
       }),
     );
   });
+});
+
+it("registerAdopter respeita o limite de cadastros por IP", async () => {
+  vi.stubEnv("LOGIN_IP_HEADER", "x-ip");
+  vi.mocked(cabeNoIp).mockResolvedValue(false);
+  const formulario = new FormData();
+  for (const [campo, valor] of Object.entries({
+    email: "ana@example.com",
+    password: "SenhaSegura123!",
+    nomeCompleto: "Ana Silva",
+    cpf: "52998224725",
+    telefone: "24999999999",
+    endereco: "Rua A",
+    cep: "27255000",
+    aceitaTermos: "on",
+    cientePrivacidade: "on",
+    maiorDeIdade: "on",
+    versaoTermos: VERSOES_LEGAIS.termos,
+    versaoPrivacidade: VERSOES_LEGAIS.privacidade,
+  })) {
+    formulario.set(campo, valor);
+  }
+  const estado = await registerAdopter({ ok: false }, formulario);
+  expect(JSON.stringify(estado)).toContain("Muitas tentativas");
+  expect(cabeNoIp).toHaveBeenCalledWith("cadastro", "203.0.113.7");
+  expect(createUser).not.toHaveBeenCalled();
+  vi.unstubAllEnvs();
 });

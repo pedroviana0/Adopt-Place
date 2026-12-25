@@ -17,7 +17,9 @@ import {
 } from "@/components/ui/select";
 import { animalSchema, type AnimalInput } from "@/lib/schemas/animal";
 import { fetchCatalogosGerenciamento } from "@/lib/data/catalogos";
+import { receberTrava, travaDoErro, type Trava } from "@/lib/data/conta";
 import { useSessao } from "@/lib/data/hooks";
+import { AvisoTrava } from "@/components/app/conta/AvisoTrava";
 import { fetchLaresTemporarios } from "@/lib/data/lares-temporarios";
 import {
   Porte,
@@ -64,6 +66,7 @@ export function AnimalForm({ animal, mode }: Props) {
     queryFn: fetchCatalogosGerenciamento,
   });
   const [saving, setSaving] = useState(false);
+  const [trava, setTrava] = useState<Trava | null>(null);
   const [photos, setPhotos] = useState<File[]>([]);
   const [createdAnimalId, setCreatedAnimalId] = useState<string | null>(null);
   // Fotos que ja chegaram ao servidor. Se o envio falhar no meio, uma nova
@@ -178,6 +181,7 @@ export function AnimalForm({ animal, mode }: Props) {
     };
     let persistedAnimalId = createdAnimalId;
     setSaving(true);
+    setTrava(null);
     try {
       if (mode === "create") {
         // O animal precisa existir para receber fotos, mas só pode ser
@@ -228,6 +232,14 @@ export function AnimalForm({ animal, mode }: Props) {
         toast.success("Animal atualizado");
       }
     } catch (err) {
+      const pendencia = travaDoErro(err);
+      if (pendencia) {
+        // No cadastro, a recusa vem só na publicação: animal e fotos já estão salvos.
+        setTrava(pendencia);
+        receberTrava(pendencia);
+        void queryClient.invalidateQueries({ queryKey: ["animais-gerenciados"] });
+        return;
+      }
       const message = err instanceof Error ? err.message : "Erro ao salvar";
       toast.error(
         mode === "create" && persistedAnimalId
@@ -451,6 +463,19 @@ export function AnimalForm({ animal, mode }: Props) {
         )}
       </div>
 
+      {trava && (
+        <AvisoTrava
+          key={trava}
+          trava={trava}
+          acao="anunciar o animal"
+          observacao={
+            mode === "create"
+              ? "O cadastro e as fotos já estão salvos, com o animal fora da vitrine."
+              : "As alterações deste formulário ainda não foram salvas."
+          }
+        />
+      )}
+
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button
           type="button"
@@ -465,7 +490,10 @@ export function AnimalForm({ animal, mode }: Props) {
               ? "Salvando e enviando fotos..."
               : "Salvando..."
             : mode === "create"
-              ? "Cadastrar animal"
+              ? // Depois da recusa, o cadastro já existe: o que falta é só anunciar.
+                trava && createdAnimalId
+                ? "Tentar anunciar de novo"
+                : "Cadastrar animal"
               : "Salvar alterações"}
         </Button>
       </div>

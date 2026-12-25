@@ -105,6 +105,20 @@ export function removerPulado(animalId: string): string[] {
   return proximo;
 }
 
+const CHAVE_DONO = "adoptplace:feels:dono";
+
+/** Os pulados são de uma conta só: a próxima, na mesma aba, começa sem nenhum. */
+export function trocarDonoDosPulados(usuarioId: string | null): void {
+  try {
+    if (usuarioId !== null && sessionStorage.getItem(CHAVE_DONO) === usuarioId) return;
+    sessionStorage.removeItem(CHAVE_PULADOS);
+    if (usuarioId === null) sessionStorage.removeItem(CHAVE_DONO);
+    else sessionStorage.setItem(CHAVE_DONO, usuarioId);
+  } catch {
+    // Sem storage não há pulados guardados.
+  }
+}
+
 /**
  * Posição do navegador, relida a cada abertura do Feels. O aviso de permissão
  * só aparece na primeira vez — depois o navegador resolve ou nega em silêncio,

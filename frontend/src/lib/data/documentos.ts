@@ -127,6 +127,15 @@ const uploader = genUploader<FrontendDocumentRouter>({
   fetch: uploadThingFetch,
 });
 
+type DocumentUploadFiles = (
+  endpoint: "healthDocument",
+  options: {
+    files: File[];
+    input: { animalId: string; registroSaudeId?: string; tipoDocumento: TipoDocumentoSaude };
+    onUploadProgress: (event: { totalProgress: number }) => void;
+  },
+) => Promise<{ serverData?: { documentId: string; animalId: string } | null }[]>;
+
 export interface NovoDocumento {
   animalId: string;
   tipoDocumento: TipoDocumentoSaude;
@@ -137,10 +146,11 @@ export interface NovoDocumento {
 export async function uploadDocumento(
   input: NovoDocumento,
   onProgress?: (progress: number) => void,
+  uploadFiles: DocumentUploadFiles = uploader.uploadFiles,
 ): Promise<{ documentId: string; animalId: string }> {
   validateDocumentFile(input.file);
   try {
-    const uploaded = await uploader.uploadFiles("healthDocument", {
+    const uploaded = await uploadFiles("healthDocument", {
       files: [withDocumentType(input.file)],
       input: {
         animalId: input.animalId,

@@ -10,6 +10,12 @@ export interface ApiError extends Error {
   fieldErrors?: Record<string, string[] | undefined>;
 }
 
+/** O servidor manda procurar um administrador, que a pessoa não tem como achar. */
+export const mensagemDoServidor = (erro?: { code?: string; message?: string }): string =>
+  erro?.code === "INACTIVE_ACCOUNT"
+    ? "Esta conta está desativada."
+    : (erro?.message ?? "Não foi possível concluir a operação");
+
 export async function apiRequest<T>(
   path: string,
   init: RequestInit & { json?: unknown } = {},
@@ -37,7 +43,7 @@ export async function apiRequest<T>(
         };
       }
     )?.error;
-    const err: ApiError = new Error(envelope?.message ?? "Não foi possível concluir a operação");
+    const err: ApiError = new Error(mensagemDoServidor(envelope));
     err.code = envelope?.code;
     err.fieldErrors = envelope?.fieldErrors ?? envelope?.details;
     throw err;

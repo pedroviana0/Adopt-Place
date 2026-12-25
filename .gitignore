@@ -158,3 +158,6 @@ Thumbs.db
 
 # Saida do build para a Vercel
 .vercel/
+
+# E-mails de desenvolvimento (spec 013)
+.caixa-local/

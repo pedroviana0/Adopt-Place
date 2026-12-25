@@ -1,9 +1,11 @@
+import { mensagemDoServidor } from "./api";
 import type { TriagemInput } from "../schemas/triagem";
 import type {
   CadastroAcolhedorInput,
   CadastroAdotanteInput,
   CadastroOrganizacaoInput,
 } from "../schemas/cadastro";
+import type { VersoesLegais } from "./conta";
 import { conferirAposRecusa, login } from "./sessao";
 
 // ============================================================================
@@ -52,7 +54,7 @@ async function apiFetch(
         };
       }
     )?.error;
-    const err: ApiError = new Error(errObj?.message ?? "Não foi possível concluir a operação");
+    const err: ApiError = new Error(mensagemDoServidor(errObj));
     err.code = errObj?.code;
     err.fieldErrors = errObj?.fieldErrors;
     throw err;
@@ -61,6 +63,12 @@ async function apiFetch(
 }
 
 // ---- Registration: POST /api/cadastro/{tipo}, then real login (no auto-session) ----
+
+// As versões acompanham o aceite: fica registrado qual texto a pessoa tinha na tela.
+const comVersoes = (versoes: VersoesLegais) => ({
+  versaoTermos: versoes.termos,
+  versaoPrivacidade: versoes.privacidade,
+});
 
 const CONTA_CRIADA = "CONTA_CRIADA";
 
@@ -80,27 +88,44 @@ async function entrarAposCadastro(email: string, senha: string): Promise<void> {
 
 export const contaFoiCriada = (erro: unknown) => (erro as ApiError | null)?.code === CONTA_CRIADA;
 
-export async function cadastrarAdotante(input: CadastroAdotanteInput): Promise<void> {
+export async function cadastrarAdotante(
+  input: CadastroAdotanteInput,
+  versoes: VersoesLegais,
+): Promise<void> {
   const { senha, instagram, ...rest } = input;
   await apiFetch("/api/cadastro/adotante", {
     method: "POST",
-    json: { ...rest, password: senha, ...(instagram ? { instagram } : {}) },
+    json: {
+      ...rest,
+      ...comVersoes(versoes),
+      password: senha,
+      ...(instagram ? { instagram } : {}),
+    },
   });
   await entrarAposCadastro(input.email, senha);
 }
 
-export async function cadastrarOrganizacao(input: CadastroOrganizacaoInput): Promise<void> {
+export async function cadastrarOrganizacao(
+  input: CadastroOrganizacaoInput,
+  versoes: VersoesLegais,
+): Promise<void> {
   const { senha, ...rest } = input;
   await apiFetch("/api/cadastro/organizacao", {
     method: "POST",
-    json: { ...rest, password: senha },
+    json: { ...rest, ...comVersoes(versoes), password: senha },
   });
   await entrarAposCadastro(input.email, senha);
 }
 
-export async function cadastrarAcolhedor(input: CadastroAcolhedorInput): Promise<void> {
+export async function cadastrarAcolhedor(
+  input: CadastroAcolhedorInput,
+  versoes: VersoesLegais,
+): Promise<void> {
   const { senha, ...rest } = input;
-  await apiFetch("/api/cadastro/acolhedor", { method: "POST", json: { ...rest, password: senha } });
+  await apiFetch("/api/cadastro/acolhedor", {
+    method: "POST",
+    json: { ...rest, ...comVersoes(versoes), password: senha },
+  });
   await entrarAposCadastro(input.email, senha);
 }
 
@@ -118,8 +143,10 @@ export interface PerfilDTO {
   cidade?: string;
   estado?: string;
   razaoSocial?: string;
-  cnpj?: string;
+  cnpj?: string | null;
   responsavelNome?: string;
+  /** Só na resposta para a própria organização. */
+  responsavelCpf?: string | null;
   capacidadeMaxima?: number | null;
   capacidadeAtual?: number;
   descricao?: string | null;

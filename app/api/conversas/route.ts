@@ -19,8 +19,8 @@ export async function GET(request: Request) {
   }
 
   const [conversations, unreadCount] = await Promise.all([
-    getConversationList(parsed.data),
-    getUnreadMessageCount(),
+    getConversationList(parsed.data, current.session),
+    getUnreadMessageCount(current.session),
   ]);
   return NextResponse.json({ conversations, unreadCount });
 }

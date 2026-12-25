@@ -10,6 +10,7 @@ declare module "next-auth" {
       adotanteId: string | null;
       organizacaoId: string | null;
       acolhedorId: string | null;
+      versaoSessao?: number;
     } & DefaultSession["user"];
   }
 
@@ -19,6 +20,7 @@ declare module "next-auth" {
     adotanteId: string | null;
     organizacaoId: string | null;
     acolhedorId: string | null;
+    versaoSessao?: number;
   }
 }
 
@@ -29,5 +31,6 @@ declare module "next-auth/jwt" {
     adotanteId: string | null;
     organizacaoId: string | null;
     acolhedorId: string | null;
+    versaoSessao?: number;
   }
 }

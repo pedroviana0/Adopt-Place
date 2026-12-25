@@ -67,7 +67,10 @@ export function actionErrorResponse(result: {
   const status =
     code === "UNAUTHENTICATED"
       ? 401
-      : code === "FORBIDDEN" || code === "INACTIVE_ACCOUNT"
+      : code === "FORBIDDEN" ||
+          code === "INACTIVE_ACCOUNT" ||
+          code === "EMAIL_NOT_CONFIRMED" ||
+          code === "TERMS_PENDING"
         ? 403
         : code === "NOT_FOUND"
           ? 404

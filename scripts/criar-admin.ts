@@ -4,13 +4,8 @@ import { Writable } from "node:stream";
 import { Prisma, TipoPerfil } from "@prisma/client";
 import { hash } from "bcryptjs";
 
-import { emailSchema, passwordSchema } from "../lib/schemas/common";
+import { adminPasswordSchema, emailSchema } from "../lib/schemas/common";
 import { executar } from "./executar";
-
-const senhaDeAdminSchema = passwordSchema.min(
-  12,
-  "A senha de administrador deve ter pelo menos 12 caracteres.",
-);
 
 async function perguntar(texto: string, oculta = false): Promise<string> {
   if (!process.stdin.isTTY) {
@@ -58,7 +53,7 @@ executar(async (prisma) => {
     throw new Error(existente);
   }
 
-  const senha = senhaDeAdminSchema.safeParse(await lerSenha());
+  const senha = adminPasswordSchema.safeParse(await lerSenha());
   if (!senha.success) throw new Error(senha.error.issues[0].message);
 
   try {

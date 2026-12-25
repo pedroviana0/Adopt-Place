@@ -1,4 +1,5 @@
 import { StatusAnimal, TipoPerfil } from "@prisma/client";
+import type { NextAuthConfig } from "next-auth";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,27 +8,35 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * existir. Aqui `lib/auth` e o de verdade: so o NextAuth, que le o cookie, e
  * simulado, sempre com o que foi gravado no login (conta ativa).
  */
-const { lerCookie, rotaDoNextAuth } = vi.hoisted(() => ({
+const { lerCookie, rotaDoNextAuth, configuracao } = vi.hoisted(() => ({
+  configuracao: { atual: null as unknown as NextAuthConfig },
   lerCookie: vi.fn(),
   rotaDoNextAuth: vi.fn(),
 }));
 
 vi.unmock("@/lib/auth");
 vi.mock("next-auth", () => ({
-  default: () => ({
-    auth: lerCookie,
-    signIn: vi.fn(),
-    signOut: vi.fn(),
-    handlers: { GET: rotaDoNextAuth, POST: rotaDoNextAuth },
-  }),
+  default: (config: NextAuthConfig) => {
+    configuracao.atual = config;
+    return {
+      auth: lerCookie,
+      signIn: vi.fn(),
+      signOut: vi.fn(),
+      handlers: { GET: rotaDoNextAuth, POST: rotaDoNextAuth },
+    };
+  },
   AuthError: class extends Error {},
+  CredentialsSignin: class extends Error {},
 }));
 
+import { mockContaEmDia } from "@/__tests__/apoio/conta";
 import { GET as authGet, POST as authPost } from "@/app/api/auth/[...nextauth]/route";
 import { DELETE as deleteAnimalRoute } from "@/app/api/animais/gerenciados/[id]/route";
 import { GET as listAnimals } from "@/app/api/animais/gerenciados/route";
 import { DELETE as deleteFavorite } from "@/app/api/favoritos/[animalId]/route";
 import { GET as listFavorites } from "@/app/api/favoritos/route";
+import { GET as listConversations } from "@/app/api/conversas/route";
+import { GET as readAgenda } from "@/app/api/saude/agenda/route";
 import { DELETE as deleteDocument } from "@/app/api/saude/documentos/[id]/route";
 import { GET as openDocument } from "@/app/api/saude/documentos/[id]/arquivo/route";
 import { GET as readSession } from "@/app/api/session/route";
@@ -45,7 +54,7 @@ import { authorizeProfileImageUpload } from "@/lib/upload-router";
 const animalId = "cm00000000000000000013001";
 const perfilId = "cm00000000000000000013002";
 
-type Conta = { ativo: boolean } | null;
+type Conta = { ativo: boolean; versaoSessao?: number } | null;
 
 /** Cookie emitido com a conta ativa; `conta` e o que o banco diz agora. */
 function entrarComo(tipoPerfil: TipoPerfil, conta: Conta) {
@@ -68,6 +77,7 @@ function entrarComo(tipoPerfil: TipoPerfil, conta: Conta) {
       email: "pessoa@example.com",
       tipoPerfil,
       ativo: conta.ativo,
+      versaoSessao: conta.versaoSessao ?? 0,
       adotante: perfil(TipoPerfil.ADOTANTE),
       organizacao: perfil(TipoPerfil.ORGANIZACAO),
       acolhedor: perfil(TipoPerfil.ACOLHEDOR),
@@ -97,6 +107,7 @@ const nadaFoiTocado = () => {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  mockContaEmDia();
 });
 
 describe("getServerSession", () => {
@@ -115,10 +126,21 @@ describe("getServerSession", () => {
   it("o perfil vem do banco, e nao do cookie", async () => {
     entrarComo(TipoPerfil.ADMIN, { ativo: true });
     vi.mocked(prisma.usuario.findUnique).mockResolvedValue({
+      email: "novo@example.com",
       ativo: true,
       tipoPerfil: TipoPerfil.ADOTANTE,
+      versaoSessao: 0,
+      adotante: { id: perfilId },
+      organizacao: null,
+      acolhedor: null,
     } as never);
-    expect((await getServerSession())?.user.tipoPerfil).toBe(TipoPerfil.ADOTANTE);
+    expect((await getServerSession())?.user).toMatchObject({
+      email: "novo@example.com",
+      tipoPerfil: TipoPerfil.ADOTANTE,
+      adotanteId: perfilId,
+      organizacaoId: null,
+      acolhedorId: null,
+    });
   });
 
   it("conta que nao existe mais fica sem sessao", async () => {
@@ -160,11 +182,68 @@ describe("/api/auth/session", () => {
   });
 });
 
+it("sessao aberta depois da troca de senha vale; cookie de outra versao, nao", async () => {
+  const comVersao = async (cookie: number, banco: number) => {
+    entrarComo(TipoPerfil.ADOTANTE, { ativo: true, versaoSessao: banco });
+    const sessao = await lerCookie();
+    lerCookie.mockResolvedValue({ ...sessao, user: { ...sessao.user, versaoSessao: cookie } });
+    return (await getServerSession()) !== null;
+  };
+  expect(await comVersao(1, 1)).toBe(true);
+  expect(await comVersao(0, 1)).toBe(false);
+  expect(await comVersao(2, 1)).toBe(false);
+});
+
+it("quem entra depois de trocar a senha leva a versao atual no cookie e na sessao", async () => {
+  entrarComo(TipoPerfil.ADOTANTE, { ativo: true, versaoSessao: 3 });
+  const { jwt, session } = configuracao.atual.callbacks!;
+  const user = {
+    id: "user-1",
+    tipoPerfil: TipoPerfil.ADOTANTE,
+    ativo: true,
+    adotanteId: perfilId,
+    organizacaoId: null,
+    acolhedorId: null,
+    versaoSessao: 3,
+  };
+  const token = await jwt!({ token: { sub: "user-1" }, user } as never);
+  // O cookie e texto: passa pelo mesmo caminho de ida e volta.
+  const lido = await session!({
+    session: { expires: "2099-01-01T00:00:00.000Z", user: { email: "pessoa@example.com" } },
+    token: JSON.parse(JSON.stringify(token)),
+  } as never);
+  lerCookie.mockResolvedValue(lido);
+  expect((await getServerSession())?.user.id).toBe("user-1");
+});
+
+describe("consultas repetidas", () => {
+  it("a lista de conversas consulta a conta uma vez so", async () => {
+    entrarComo(TipoPerfil.ADOTANTE, { ativo: true });
+    vi.mocked(prisma.conversaParticipante.findMany).mockResolvedValue([]);
+    expect((await listConversations(pedido("/api/conversas"))).status).toBe(200);
+    expect(prisma.usuario.findUnique).toHaveBeenCalledTimes(1);
+  });
+
+  it("a agenda de saude usa a conta que a rota ja conferiu", async () => {
+    entrarComo(TipoPerfil.ORGANIZACAO, { ativo: true });
+    vi.mocked(prisma.cuidadoPlanejado.findMany).mockResolvedValue([]);
+    expect((await readAgenda(pedido("/api/saude/agenda"))).status).toBe(200);
+    expect(prisma.usuario.findUnique).toHaveBeenCalledTimes(2);
+    expect(prisma.cuidadoPlanejado.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: expect.objectContaining({ animal: { organizacaoId: perfilId } }),
+      }),
+    );
+  });
+});
+
 describe.each([
   ["desativada", { ativo: false }],
   ["inexistente", null],
+  // SC-05: o cookie foi emitido na versao 0; trocar a senha subiu para 1.
+  ["com a senha trocada", { ativo: true, versaoSessao: 1 }],
 ] as [string, Conta][])("conta %s, com sessao ja aberta", (_nome, conta) => {
-  const status = conta ? 403 : 401;
+  const status = conta?.ativo === false ? 403 : 401;
 
   it("adotante: favoritos e solicitacoes, leitura e escrita", async () => {
     entrarComo(TipoPerfil.ADOTANTE, conta);

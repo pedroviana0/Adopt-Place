@@ -1,6 +1,12 @@
 import type { AnyRouter } from "@tanstack/react-router";
 import { ensureSessaoLoaded } from "./data/sessao";
 
+const indoParaAreaLogada = (router: AnyRouter) =>
+  router.matchRoutes(router.latestLocation).some((m) => m.routeId === "/_authenticated");
+
+const destinoAtual = (router: AnyRouter) =>
+  router.latestLocation.pathname + router.latestLocation.searchStr;
+
 /**
  * Página da área logada aberta sem sessão: vai ao login e guarda o endereço.
  *
@@ -16,12 +22,20 @@ export async function irAoLoginSemSessao(router: AnyRouter, ativo = () => true):
   } catch {
     return; // Sem resposta não é "sem sessão": o layout mostra o erro.
   }
-  const indo = router.latestLocation;
-  if (sessao || !ativo()) return;
-  if (!router.matchRoutes(indo).some((m) => m.routeId === "/_authenticated")) return;
+  if (sessao || !ativo() || !indoParaAreaLogada(router)) return;
   await router.navigate({
     to: "/login",
-    search: { next: indo.pathname + indo.searchStr },
+    search: { next: destinoAtual(router) },
+    replace: true,
+  });
+}
+
+/** Termos novos: pede o aceite, menos a quem já está saindo da área logada. */
+export async function irAoAceite(router: AnyRouter): Promise<void> {
+  if (!indoParaAreaLogada(router)) return;
+  await router.navigate({
+    to: "/aceite",
+    search: { next: destinoAtual(router) },
     replace: true,
   });
 }

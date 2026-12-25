@@ -6,6 +6,8 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { AsyncState } from "@/components/app/AsyncState";
+import { TrocarEmail } from "@/components/app/conta/TrocarEmail";
+import { TrocarSenha } from "@/components/app/conta/TrocarSenha";
 
 export const Route = createFileRoute("/_authenticated/meu-perfil")({
   head: () => ({
@@ -88,6 +90,8 @@ function Page() {
           </Card>
         )}
       </AsyncState>
+      {perfil.data && <TrocarEmail emailAtual={perfil.data.email} />}
+      <TrocarSenha />
     </div>
   );
 }

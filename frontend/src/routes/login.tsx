@@ -1,6 +1,6 @@
-import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { z } from "zod";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -17,7 +17,8 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { destinoDoLogin } from "@/lib/caminho-interno";
-import { login } from "@/lib/data/sessao";
+import { ContaDesativada } from "@/components/app/conta/ContaDesativada";
+import { contaDesativada, login } from "@/lib/data/sessao";
 import { toast } from "sonner";
 import { loginSchema, type LoginInput } from "@/lib/schemas/cadastro";
 
@@ -59,24 +60,31 @@ const glassField =
 
 function LoginPage() {
   const search = Route.useSearch();
+  const navigate = useNavigate();
   const router = useRouter();
   const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", senha: "" },
   });
 
+  const [desativada, setDesativada] = useState(false);
+
   const fazerLogin = async (email: string, senha: string) => {
-    await login(email, senha);
+    const sessao = await login(email, senha);
+    const destino = destinoDoLogin(search.next);
     toast.success("Bem-vindo(a)!");
+    if (sessao.aceitePendente) navigate({ to: "/aceite", search: { next: destino } });
     // Pelo histórico, e não por `to`, para levar junto os parâmetros do endereço.
-    router.history.push(destinoDoLogin(search.next));
+    else router.history.push(destino);
   };
 
   const onSubmit = async (data: LoginInput) => {
+    setDesativada(false);
     try {
       await fazerLogin(data.email, data.senha);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro no login");
+      if (contaDesativada(e)) setDesativada(true);
+      else toast.error(e instanceof Error ? e.message : "Erro no login");
     }
   };
 
@@ -110,6 +118,7 @@ function LoginPage() {
         <form method="post" onSubmit={form.handleSubmit(onSubmit)}>
           <GlassCardContent>
             <div className="flex flex-col gap-6">
+              {desativada && <ContaDesativada />}
               <div className="grid gap-2">
                 <Label htmlFor="email" className="text-white">
                   E-mail
@@ -155,6 +164,13 @@ function LoginPage() {
               disabled={form.formState.isSubmitting}
             >
               {form.formState.isSubmitting ? "Entrando…" : "Entrar"}
+            </Button>
+            <Button
+              variant="link"
+              asChild
+              className="min-h-11 text-white underline-offset-4 hover:text-white"
+            >
+              <Link to="/esqueci-senha">Esqueci minha senha</Link>
             </Button>
           </GlassCardFooter>
         </form>

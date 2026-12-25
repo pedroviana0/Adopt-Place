@@ -1,12 +1,19 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { Home, MapPin, UserRound } from "lucide-react";
+import { Home, MapPin, ScrollText, UserRound } from "lucide-react";
 import { CampoLocalizacao } from "@/components/app/CampoLocalizacao";
 import { CadastroField, CadastroSection, CadastroShell, CadastroSubmit } from "@/components/app/CadastroVisual";
+import { MarcacoesLegais } from "@/components/app/conta/MarcacoesLegais";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
-import { cadastroAcolhedorSchema, type CadastroAcolhedorInput } from "@/lib/schemas/cadastro";
+import { codigoDoErro, versoesLegaisQuery } from "@/lib/data/conta";
+import {
+  ACEITES_VAZIOS,
+  cadastroAcolhedorSchema,
+  type CadastroAcolhedorInput,
+} from "@/lib/schemas/cadastro";
 import { cadastrarAcolhedor, contaFoiCriada, type ApiError } from "@/lib/data/usuarios";
 import { toast } from "sonner";
 
@@ -17,16 +24,29 @@ export const Route = createFileRoute("/cadastro/acolhedor")({
 
 function Page() {
   const navigate = useNavigate();
-  const f = useForm<CadastroAcolhedorInput>({ resolver: zodResolver(cadastroAcolhedorSchema), mode: "onBlur", reValidateMode: "onChange" });
+  const versoes = useQuery(versoesLegaisQuery);
+  const f = useForm<CadastroAcolhedorInput>({ resolver: zodResolver(cadastroAcolhedorSchema), mode: "onBlur", reValidateMode: "onChange", defaultValues: ACEITES_VAZIOS });
   const onSubmit = async (data: CadastroAcolhedorInput) => {
+    // Sem a versão dos textos, a seção do aceite já mostra o erro e a nova tentativa.
+    if (!versoes.data) {
+      toast.error("Ainda não deu para carregar os termos. Tente de novo em instantes.");
+      return;
+    }
     try {
-      await cadastrarAcolhedor(data);
+      await cadastrarAcolhedor(data, versoes.data);
       toast.success("Acolhedor cadastrado!");
       navigate({ to: "/dashboard" });
     } catch (error) {
       if (contaFoiCriada(error)) {
         toast.warning((error as Error).message);
         navigate({ to: "/login", search: { next: "/dashboard" } });
+        return;
+      }
+      if (codigoDoErro(error) === "TERMS_OUTDATED") {
+        f.setValue("aceitaTermos", false);
+        f.setValue("cientePrivacidade", false);
+        void versoes.refetch();
+        toast.error("Os termos mudaram agora há pouco. Leia a versão nova e marque de novo.");
         return;
       }
       for (const [field, messages] of Object.entries((error as ApiError).fieldErrors ?? {})) {
@@ -66,6 +86,16 @@ function Page() {
           <CadastroField label="Endereço" htmlFor="endereco" error={f.formState.errors.endereco?.message}>
             <Input id="endereco" maxLength={200} autoComplete="street-address" placeholder="Rua, número e complemento" aria-invalid={Boolean(f.formState.errors.endereco)} {...f.register("endereco")} />
           </CadastroField>
+        </CadastroSection>
+
+        <CadastroSection icon={ScrollText} title="Termos e privacidade" description="Leia e marque cada item para criar a conta.">
+          <MarcacoesLegais
+            valores={f.watch()}
+            erros={f.formState.errors}
+            onMudar={(campo, valor) => f.setValue(campo, valor, { shouldValidate: true })}
+            falhouCarregar={versoes.isError}
+            onTentarDeNovo={() => void versoes.refetch()}
+          />
         </CadastroSection>
 
         <CadastroSubmit pending={f.formState.isSubmitting} />

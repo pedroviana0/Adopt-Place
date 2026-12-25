@@ -14,6 +14,11 @@ export const passwordSchema = z
   .min(8, "A senha deve ter pelo menos 8 caracteres.")
   .max(128, "A senha deve ter no maximo 128 caracteres.");
 
+export const adminPasswordSchema = passwordSchema.min(
+  12,
+  "A senha de administrador deve ter pelo menos 12 caracteres.",
+);
+
 const digits = (value: string) => value.replace(/\D/g, "");
 
 function validCpf(value: string) {

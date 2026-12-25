@@ -106,6 +106,8 @@ vi.mock("@/lib/prisma", () => ({
       create: vi.fn(),
       count: vi.fn(),
     },
+    aceiteLegal: { createMany: vi.fn() },
+    tokenConta: { count: vi.fn(), create: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
     tentativaLogin: {
       update: vi.fn(),
       create: vi.fn(),
@@ -114,6 +116,7 @@ vi.mock("@/lib/prisma", () => ({
     },
     usuario: {
       findUnique: vi.fn(),
+      findUniqueOrThrow: vi.fn(),
       update: vi.fn(),
       create: vi.fn(),
       findMany: vi.fn(),
@@ -156,6 +159,10 @@ vi.mock("@/lib/prisma", () => ({
   },
 }));
 
+// `after` do Next so existe dentro de um pedido real. Quem testa o trabalho
+// agendado pega a tarefa em vi.mocked(depoisDaResposta).mock.calls e a executa.
+vi.mock("@/lib/depois-da-resposta", () => ({ depoisDaResposta: vi.fn() }));
+
 vi.mock("@/lib/auth", () => ({
   INACTIVE_ACCOUNT_MESSAGE: "Conta desativada. Entre em contato com o administrador",
   getServerSession: vi.fn(),
@@ -164,4 +171,6 @@ vi.mock("@/lib/auth", () => ({
 // Mock getServerSession - cada teste sobrescreve conforme necessario
 vi.mock("next-auth", () => ({
   getServerSession: vi.fn(),
+  AuthError: class extends Error {},
+  CredentialsSignin: class extends Error {},
 }));

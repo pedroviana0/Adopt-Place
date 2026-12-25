@@ -36,9 +36,9 @@ vi.mock("../../frontend/node_modules/react-hook-form/dist/index.esm.mjs", async 
   };
 });
 
-import { AvisoSemResposta } from "../../frontend/src/components/app/AvisoSemResposta";
+import { FaixaConta } from "../../frontend/src/components/app/conta/FaixaConta";
 import { logout } from "../../frontend/src/lib/data/sessao";
-import { irAoLoginSemSessao } from "../../frontend/src/lib/ir-ao-login";
+import { irAoAceite, irAoLoginSemSessao } from "../../frontend/src/lib/ir-ao-login";
 import { Route as Layout } from "../../frontend/src/routes/_authenticated";
 import { Route as Perfil } from "../../frontend/src/routes/_authenticated.dashboard.perfil";
 import { Route as Organizacao } from "../../frontend/src/routes/cadastro.organizacao";
@@ -50,7 +50,7 @@ function site(url: string, isServer = false) {
   const lento = () => new Promise<void>((pronto) => setTimeout(pronto, 300));
   const raiz = createRootRoute({
     component: () => [
-      createElement(AvisoSemResposta, { key: "aviso" }),
+      createElement(FaixaConta, { key: "aviso" }),
       createElement(Outlet, { key: "tela" }),
     ],
   });
@@ -60,10 +60,11 @@ function site(url: string, isServer = false) {
     component: Layout.options.component,
   });
   const painel = createRoute({ path: "/dashboard", getParentRoute: () => area });
+  const aceite = createRoute({ path: "/aceite", getParentRoute: () => area });
   const inicio = createRoute({ path: "/", getParentRoute: () => raiz, loader: lento });
   const login = createRoute({ path: "/login", getParentRoute: () => raiz, loader: lento });
   return createRouter({
-    routeTree: raiz.addChildren([area.addChildren([painel]), inicio, login]),
+    routeTree: raiz.addChildren([area.addChildren([painel, aceite]), inicio, login]),
     history: createMemoryHistory({ initialEntries: [url] }),
     isServer,
   });
@@ -119,6 +120,22 @@ describe("página da área logada sem sessão", () => {
     await router.load();
     await irAoLoginSemSessao(router, () => false);
     expect(router.latestLocation.pathname).toBe("/dashboard");
+  });
+});
+
+describe("aceite dos termos novos", () => {
+  it("guarda o endereço, e não puxa de volta quem está saindo da área logada", async () => {
+    const router = site("/dashboard?status=ADOTADO");
+    await router.load();
+    const saida = router.navigate({ to: "/" });
+    await vi.waitFor(() => expect(router.latestLocation.pathname).toBe("/"), { interval: 5 });
+    await Promise.all([saida, irAoAceite(router)]);
+    expect(router.latestLocation.pathname).toBe("/");
+
+    await router.navigate({ to: "/dashboard", search: { status: "ADOTADO" } });
+    await irAoAceite(router);
+    expect(router.latestLocation.pathname).toBe("/aceite");
+    expect(router.latestLocation.search).toEqual({ next: "/dashboard?status=ADOTADO" });
   });
 });
 

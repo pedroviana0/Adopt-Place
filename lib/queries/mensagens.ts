@@ -8,8 +8,8 @@ import {
   type ConversationFilters,
 } from "@/lib/schemas/dashboard-filters";
 
-async function requireMessageParticipant(): Promise<AppSession> {
-  const session = await requireSession();
+async function requireMessageParticipant(provided?: AppSession): Promise<AppSession> {
+  const session = provided ?? (await requireSession());
   if (![
     "ADOTANTE",
     "ORGANIZACAO",
@@ -64,8 +64,11 @@ async function unreadByConversation(
   return counts;
 }
 
-export async function getConversationList(rawFilters: ConversationFilters = {}) {
-  const session = await requireMessageParticipant();
+export async function getConversationList(
+  rawFilters: ConversationFilters = {},
+  provided?: AppSession,
+) {
+  const session = await requireMessageParticipant(provided);
   const filters = conversationFilterSchema.parse(rawFilters);
   const status = conversationStatus(filters.status);
   const participants = await prisma.conversaParticipante.findMany({
@@ -140,8 +143,8 @@ export async function getConversationList(rawFilters: ConversationFilters = {}) 
   });
 }
 
-export async function getConversationDetail(conversationId: string) {
-  const session = await requireMessageParticipant();
+export async function getConversationDetail(conversationId: string, provided?: AppSession) {
+  const session = await requireMessageParticipant(provided);
   const participant = await prisma.conversaParticipante.findUnique({
     where: {
       conversaId_usuarioId: {
@@ -212,8 +215,8 @@ export async function getConversationDetail(conversationId: string) {
   };
 }
 
-export async function getUnreadMessageCount(): Promise<number> {
-  const session = await requireMessageParticipant();
+export async function getUnreadMessageCount(provided?: AppSession): Promise<number> {
+  const session = await requireMessageParticipant(provided);
   const participants = await prisma.conversaParticipante.findMany({
     where: { usuarioId: session.user.id },
     select: { conversaId: true, ultimaLeituraEm: true },

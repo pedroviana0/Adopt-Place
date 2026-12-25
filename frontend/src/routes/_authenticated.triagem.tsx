@@ -53,6 +53,7 @@ function TriagemPage() {
 
   const form = useForm<TriagemInput>({ resolver: zodResolver(triagemSchema), mode: "onBlur", reValidateMode: "onChange", shouldFocusError: false });
   const formulario = useRef<HTMLFormElement>(null);
+  const botaoEnviar = useRef<HTMLButtonElement>(null);
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [pendingTriagem, setPendingTriagem] = useState<TriagemInput | null>(null);
   const [saving, setSaving] = useState(false);
@@ -466,6 +467,7 @@ function TriagemPage() {
               Revise suas respostas antes de concluir.
             </div>
             <Button
+              ref={botaoEnviar}
               type="submit"
               size="lg"
               className="w-full sm:w-auto sm:min-w-48"
@@ -485,9 +487,10 @@ function TriagemPage() {
           }}
         >
           <AlertDialogContent
-            // Recusa do servidor: ao fechar, vai ao campo recusado, e não ao botão de envio.
+            // Ao fechar, o foco vai ao campo que o servidor recusou ou volta ao botão de envio.
             onCloseAutoFocus={(evento) => {
-              if (focarPrimeiroErro(formulario.current)) evento.preventDefault();
+              evento.preventDefault();
+              if (!focarPrimeiroErro(formulario.current)) botaoEnviar.current?.focus();
             }}
           >
             <AlertDialogHeader>

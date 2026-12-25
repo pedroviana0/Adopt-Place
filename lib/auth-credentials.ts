@@ -1,4 +1,5 @@
 import { compare } from "bcryptjs";
+import { CredentialsSignin } from "next-auth";
 import { z } from "zod";
 
 import { iniciarTentativa, ipDoVisitante } from "@/lib/login-rate-limit";
@@ -6,6 +7,15 @@ import { prisma } from "@/lib/prisma";
 
 export const INACTIVE_ACCOUNT_MESSAGE =
   "Conta desativada. Entre em contato com o administrador";
+
+/**
+ * O NextAuth leva `code` ao navegador, no endereco da resposta:
+ * `/login?error=CredentialsSignin&code=ACCOUNT_DISABLED`. Senha errada, e-mail
+ * inexistente e conta travada vao com `code=credentials`.
+ */
+export class ContaDesativadaError extends CredentialsSignin {
+  code = "ACCOUNT_DISABLED";
+}
 
 // SEC-02 (revisao de seguranca da banca, 29/11/2026): hash descartavel para
 // e-mail inexistente. Sem ele, o login so chama o bcrypt (lento) quando a conta
@@ -67,7 +77,7 @@ export async function authorizeCredentials(
   // So depois da senha certa: assim a conta desativada nao confirma, para quem
   // nao sabe a senha, que aquele e-mail esta cadastrado.
   if (!usuario.ativo) {
-    throw new Error(INACTIVE_ACCOUNT_MESSAGE);
+    throw new ContaDesativadaError(INACTIVE_ACCOUNT_MESSAGE);
   }
 
   return {
@@ -78,5 +88,6 @@ export async function authorizeCredentials(
     adotanteId: usuario.adotante?.id ?? null,
     organizacaoId: usuario.organizacao?.id ?? null,
     acolhedorId: usuario.acolhedor?.id ?? null,
+    versaoSessao: usuario.versaoSessao,
   };
 }

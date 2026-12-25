@@ -47,7 +47,8 @@ function Page() {
 
   if (!s || (s.tipoPerfil !== "ORGANIZACAO" && s.tipoPerfil !== "ACOLHEDOR")) return null;
 
-  if (animalQuery.isLoading || animalQuery.isError || !animalQuery.data)
+  // Com o animal na tela, uma releitura que falha não troca o formulário pelo erro.
+  if (!animalQuery.data)
     return (
       <AsyncState
         isLoading={animalQuery.isLoading}

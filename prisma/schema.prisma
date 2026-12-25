@@ -152,6 +152,9 @@ model Usuario {
   tipoPerfil            TipoPerfil
   ativo                 Boolean                @default(true)
   criadoEm              DateTime               @default(now())
+  emailConfirmadoEm     DateTime?
+  // Sobe a cada troca de senha: sessao com numero anterior deixa de valer.
+  versaoSessao          Int                    @default(0)
   adotante              Adotante?
   organizacao           Organizacao?
   acolhedor             AcolhedorIndependente?
@@ -160,6 +163,44 @@ model Usuario {
   notificacoes          Notificacao[]
   accounts              Account[]
   sessions              Session[]
+  tokensConta           TokenConta[]
+  aceites               AceiteLegal[]
+}
+
+enum TipoTokenConta {
+  CONFIRMAR_EMAIL
+  REDEFINIR_SENHA
+}
+
+// Link enviado por e-mail. O token em si nunca e gravado, so o hash dele.
+model TokenConta {
+  id        String         @id @default(cuid())
+  usuarioId String
+  usuario   Usuario        @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  tipo      TipoTokenConta
+  tokenHash String         @unique
+  expiraEm  DateTime
+  usadoEm   DateTime?
+  criadoEm  DateTime       @default(now())
+
+  @@index([usuarioId, tipo], map: "idx_token_conta_usuario_tipo")
+}
+
+enum DocumentoLegal {
+  TERMOS
+  PRIVACIDADE
+  MAIORIDADE
+}
+
+model AceiteLegal {
+  id        String         @id @default(cuid())
+  usuarioId String
+  usuario   Usuario        @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  documento DocumentoLegal
+  versao    String
+  aceitoEm  DateTime       @default(now())
+
+  @@unique([usuarioId, documento, versao])
 }
 
 model Adotante {
@@ -222,7 +263,10 @@ model Organizacao {
   razaoSocialNormalizada String
   descricao              String?
   fotoUrl                String?
-  cnpj                   String              @unique
+  cnpj                   String?             @unique
+  // Preenchido so quando a organizacao nao tem CNPJ. Nunca sai em resposta publica.
+  responsavelCpf         String?             @unique
+  instagram              String?
   telefone               String
   endereco               String
   cidade                 String

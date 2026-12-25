@@ -189,11 +189,11 @@ export async function montar(component: ComponentType, path: string, url: string
     // O React termina a limpeza logo depois, e ainda procura por window.
     await new Promise((pronto) => setTimeout(pronto, 20));
   };
-  /** Preenche os campos pelo nome e envia o formulário da tela. */
+  /** Preenche os campos pelo nome ou id e envia o formulário da tela. */
   const enviar = async (valores: Record<string, string>) => {
     const nos = todos(caixa);
     for (const [name, value] of Object.entries(valores)) {
-      const campo = nos.find((n) => propsDe(n).name === name)!;
+      const campo = nos.find((n) => propsDe(n).name === name || n.getAttribute("id") === name)!;
       await propsDe(campo).onChange({ type: "change", target: { name, value } });
     }
     const form = nos.find((n) => n.nodeName === "FORM")!;
