@@ -174,6 +174,7 @@ describe("health, chat, and dashboard integrated flows", () => {
             }
             return { count: 0 };
           }),
+          findMany: vi.fn().mockResolvedValue([]),
         },
         animal: {
           update: vi.fn(async ({ data }) => {
@@ -253,7 +254,7 @@ describe("health, chat, and dashboard integrated flows", () => {
       expect.objectContaining({ id: conversationId, status: "ATIVA" }),
     ]);
 
-    await expect(completeAdoption(requestId)).resolves.toEqual({ success: true });
+    await expect(completeAdoption(requestId, { documentoConferido: true, contratoAssinado: true })).resolves.toEqual({ success: true });
     const completedDashboard = await getOperationalDashboard(reference);
     expect(completedDashboard.adoptionFunnel.completedInPeriod).toBe(1);
     expect(completedDashboard.animalStatusCounts.ADOTADO).toBe(1);

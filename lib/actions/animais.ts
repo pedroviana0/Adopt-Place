@@ -8,6 +8,7 @@ import {
   isCanonicalSpeciesName,
 } from "@/lib/animal-catalog";
 import {
+  confirmarIdadeMinima,
   countAnimalPhotos,
   isPublishTransition,
   MIN_PHOTOS_TO_PUBLISH,
@@ -36,6 +37,8 @@ type OwnedAnimal = {
   organizacaoId: string | null;
   acolhedorId: string | null;
   status: StatusAnimal;
+  idadeMinimaConfirmadaEm: Date | null;
+  especie: { nome: string };
   situacaoLT?: SituacaoLT;
   larTemporarioId?: string | null;
 };
@@ -58,6 +61,8 @@ async function findAnimalById(id: string): Promise<OwnedAnimal | null> {
       organizacaoId: true,
       acolhedorId: true,
       status: true,
+      idadeMinimaConfirmadaEm: true,
+      especie: { select: { nome: true } },
       situacaoLT: true,
       larTemporarioId: true,
     },
@@ -67,7 +72,7 @@ async function findAnimalById(id: string): Promise<OwnedAnimal | null> {
 async function validateTaxonomy(
   especieId: string,
   racaId: string | null | undefined,
-): Promise<Pick<AnimalActionResult, "error" | "code"> | null> {
+): Promise<{ especie: string } | { error: string; code: string }> {
   const species = await prisma.especie.findUnique({
     where: { id: especieId },
     select: { id: true, nome: true },
@@ -80,7 +85,7 @@ async function validateTaxonomy(
   }
 
   if (!racaId) {
-    return null;
+    return { especie: species.nome };
   }
 
   const breed = await prisma.raca.findUnique({
@@ -90,7 +95,7 @@ async function validateTaxonomy(
 
   return breed?.especieId === especieId &&
     isCanonicalBreedForSpecies(species.nome, breed.nome)
-    ? null
+    ? { especie: species.nome }
     : {
         error: "A raca nao pertence a especie informada",
         code: "INVALID_BREED",
@@ -124,14 +129,16 @@ export async function createAnimal(
     };
   }
 
-  const taxonomyError = await validateTaxonomy(
+  const taxonomy = await validateTaxonomy(
     parsed.data.especieId,
     parsed.data.racaId,
   );
-  if (taxonomyError) {
-    return taxonomyError;
+  if ("error" in taxonomy) {
+    return taxonomy;
   }
 
+  // Animal novo ainda nao e anunciado: a idade minima se confirma ao publicar.
+  const { idadeMinimaConfirmada: _confirmada, ...animalData } = parsed.data;
   const { context } = contextResult;
   const owner =
     context.tipoPerfil === TipoPerfil.ORGANIZACAO
@@ -149,7 +156,7 @@ export async function createAnimal(
 
   const animal = await prisma.animal.create({
     data: {
-      ...parsed.data,
+      ...animalData,
       ...foster.data,
       ...owner,
     },
@@ -203,12 +210,24 @@ export async function updateAnimal(
     }
   }
 
-  const taxonomyError = await validateTaxonomy(
+  const taxonomy = await validateTaxonomy(
     parsed.data.especieId,
     parsed.data.racaId,
   );
-  if (taxonomyError) {
-    return taxonomyError;
+  if ("error" in taxonomy) {
+    return taxonomy;
+  }
+
+  const { idadeMinimaConfirmada, ...animalData } = parsed.data;
+  const idade = isPublishTransition(animal.status, animalData.status)
+    ? confirmarIdadeMinima(
+        taxonomy.especie,
+        animal.idadeMinimaConfirmadaEm,
+        idadeMinimaConfirmada,
+      )
+    : { data: {} };
+  if ("error" in idade) {
+    return idade;
   }
 
   // Campos de LT ausentes mantem o valor atual; ADOTADO zera (spec 009).
@@ -223,7 +242,7 @@ export async function updateAnimal(
 
   await prisma.animal.update({
     where: { id: parsedId.data },
-    data: { ...parsed.data, ...foster.data },
+    data: { ...animalData, ...foster.data, ...idade.data },
   });
 
   return { success: true };
@@ -232,6 +251,7 @@ export async function updateAnimal(
 export async function updateAnimalStatus(
   id: string,
   status: StatusAnimal,
+  idadeMinimaConfirmada?: boolean,
 ): Promise<AnimalActionResult> {
   const parsedId = idSchema.safeParse(id);
   const parsedStatus = animalStatusSchema.safeParse(status);
@@ -256,6 +276,7 @@ export async function updateAnimalStatus(
     return { error: "Acesso negado", code: "FORBIDDEN" };
   }
 
+  let idade: { idadeMinimaConfirmadaEm?: Date } = {};
   if (isPublishTransition(animal.status, parsedStatus.data)) {
     const trava = await travaDaConta(contextResult.context.userId);
     if (trava) return trava;
@@ -266,6 +287,13 @@ export async function updateAnimalStatus(
         code: PHOTOS_REQUIRED_TO_PUBLISH,
       };
     }
+    const confirmacao = confirmarIdadeMinima(
+      animal.especie.nome,
+      animal.idadeMinimaConfirmadaEm,
+      idadeMinimaConfirmada === true,
+    );
+    if ("error" in confirmacao) return confirmacao;
+    idade = confirmacao.data;
   }
 
   await prisma.animal.update({
@@ -273,7 +301,7 @@ export async function updateAnimalStatus(
     data:
       parsedStatus.data === StatusAnimal.ADOTADO
         ? { status: parsedStatus.data, ...FOSTER_RESET_ON_ADOPTION }
-        : { status: parsedStatus.data },
+        : { status: parsedStatus.data, ...idade },
   });
 
   return { success: true };

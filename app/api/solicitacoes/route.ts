@@ -17,6 +17,7 @@ import {
   getAdopterRequests,
   toAdopterRequestDTO,
 } from "@/lib/queries/adopter-requests";
+import { animalDeResponsavelAtivoWhere } from "@/lib/responsavel-ativo";
 import { adoptionRequestSchema } from "@/lib/schemas/solicitacao";
 
 export async function GET() {
@@ -69,7 +70,7 @@ export async function POST(request: Request) {
   }
 
   const animal = await prisma.animal.findUnique({
-    where: { id: parsed.data.animalId },
+    where: { id: parsed.data.animalId, ...animalDeResponsavelAtivoWhere },
     select: {
       status: true,
       nome: true,
@@ -111,6 +112,7 @@ export async function POST(request: Request) {
         adotanteId: current.adotanteId,
         animalId: parsed.data.animalId,
         status: StatusSolicitacao.EM_ANALISE,
+        orientacaoConfirmadaEm: new Date(),
       },
       select: adopterRequestSelect,
     });

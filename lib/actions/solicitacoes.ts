@@ -12,8 +12,11 @@ import { travaDaConta } from "@/lib/conta/travas";
 import { FOSTER_RESET_ON_ADOPTION } from "@/lib/lar-temporario";
 import { notificar } from "@/lib/notificacoes";
 import { prisma } from "@/lib/prisma";
-import { adoptionRequestSchema } from "@/lib/schemas/solicitacao";
+import { animalDeResponsavelAtivoWhere } from "@/lib/responsavel-ativo";
+import { adoptionRequestSchema, type AdoptionRequestInput } from "@/lib/schemas/solicitacao";
 import {
+  adoptionCompletionSchema,
+  type AdoptionCompletionInput,
   requestDecisionSchema,
   type RequestDecisionInput,
 } from "@/lib/schemas/solicitacao-decisao";
@@ -43,7 +46,7 @@ async function resolveResponsibleContext(
 }
 
 export async function createAdoptionRequest(
-  animalId: string,
+  data: AdoptionRequestInput,
 ): Promise<ActionResult> {
   const session = await getServerSession();
 
@@ -53,8 +56,8 @@ export async function createAdoptionRequest(
     return { error: "Apenas adotantes podem solicitar adoção" };
   }
 
-  const parsed = adoptionRequestSchema.safeParse({ animalId });
-  if (!parsed.success) return { error: "Identificador do animal inválido." };
+  const parsed = adoptionRequestSchema.safeParse(data);
+  if (!parsed.success) return { error: firstValidationError(parsed.error) };
   if (!session.user.adotanteId) {
     return { error: "Perfil de adotante não encontrado." };
   }
@@ -75,7 +78,7 @@ export async function createAdoptionRequest(
   }
 
   const animal = await prisma.animal.findUnique({
-    where: { id: validatedAnimalId },
+    where: { id: validatedAnimalId, ...animalDeResponsavelAtivoWhere },
     select: {
       status: true,
       nome: true,
@@ -104,6 +107,7 @@ export async function createAdoptionRequest(
       adotanteId,
       animalId: validatedAnimalId,
       status: StatusSolicitacao.EM_ANALISE,
+      orientacaoConfirmadaEm: new Date(),
     },
     select: { id: true, adotante: { select: { nomeCompleto: true } } },
   });
@@ -163,6 +167,8 @@ export async function decideAdoptionRequest(
     };
   }
 
+  const decididaEm = new Date();
+  let recusadosJunto: { adotante: { usuarioId: string } }[] = [];
   try {
     await prisma.$transaction(async (tx) => {
       const changed = await tx.solicitacaoAdocao.updateMany({
@@ -173,6 +179,7 @@ export async function decideAdoptionRequest(
         data: {
           status: parsed.data.decision,
           observacoes: parsed.data.observacoes,
+          decididaEm,
         },
       });
       if (changed.count !== 1) throw new InvalidTransitionError();
@@ -194,7 +201,16 @@ export async function decideAdoptionRequest(
           status: StatusSolicitacao.EM_ANALISE,
           id: { not: solicitacaoId },
         },
-        data: { status: StatusSolicitacao.RECUSADA },
+        data: { status: StatusSolicitacao.RECUSADA, decididaEm },
+      });
+      // updateMany nao devolve as linhas: a data desta decisao diz quais foram.
+      recusadosJunto = await tx.solicitacaoAdocao.findMany({
+        where: {
+          animalId: request.animalId,
+          status: StatusSolicitacao.RECUSADA,
+          decididaEm,
+        },
+        select: { adotante: { select: { usuarioId: true } } },
       });
 
       const conversation = await tx.conversaAdocao.upsert({
@@ -227,27 +243,45 @@ export async function decideAdoptionRequest(
     throw error;
   }
 
-  // Avisa o adotante do resultado da análise.
+  // Avisa do resultado quem foi analisado e quem foi recusado junto (RF-15).
   const aprovada = parsed.data.decision === StatusSolicitacao.APROVADA;
-  await notificar({
-    usuarioId: request.adotante.usuarioId,
-    tipo: aprovada ? "SOLICITACAO_APROVADA" : "SOLICITACAO_RECUSADA",
-    titulo: aprovada ? "Solicitação aprovada" : "Solicitação recusada",
-    mensagem: aprovada
-      ? `Sua solicitação para ${request.animal.nome} foi aprovada. Converse com o responsável para combinar os próximos passos.`
-      : `Sua solicitação para ${request.animal.nome} não foi aprovada desta vez.`,
-    href: aprovada ? "/mensagens" : "/minhas-solicitacoes",
-  });
+  await notificar([
+    {
+      usuarioId: request.adotante.usuarioId,
+      tipo: aprovada ? "SOLICITACAO_APROVADA" : "SOLICITACAO_RECUSADA",
+      titulo: aprovada ? "Solicitação aprovada" : "Solicitação recusada",
+      mensagem: aprovada
+        ? `Sua solicitação para ${request.animal.nome} foi aprovada. Converse com o responsável para combinar os próximos passos.`
+        : `Sua solicitação para ${request.animal.nome} não foi aprovada desta vez.`,
+      href: aprovada ? "/mensagens" : "/minhas-solicitacoes",
+    },
+    ...recusadosJunto.map(({ adotante }) => ({
+      usuarioId: adotante.usuarioId,
+      tipo: "SOLICITACAO_RECUSADA" as const,
+      titulo: "Solicitação recusada",
+      mensagem: `Sua solicitação para ${request.animal.nome} não foi aprovada, porque outra pessoa foi escolhida.`,
+      href: "/minhas-solicitacoes",
+    })),
+  ]);
 
   return { success: true };
 }
 
 export async function completeAdoption(
   solicitacaoId: string,
+  data: AdoptionCompletionInput,
   providedContext?: ResponsibleContext,
 ): Promise<ActionResult> {
   const current = await resolveResponsibleContext(providedContext);
   if ("error" in current) return current;
+
+  const parsed = adoptionCompletionSchema.safeParse(data);
+  if (!parsed.success) {
+    return {
+      error: firstValidationError(parsed.error),
+      code: "VALIDATION_ERROR",
+    };
+  }
 
   const request = await prisma.solicitacaoAdocao.findFirst({
     where: {
@@ -272,6 +306,7 @@ export async function completeAdoption(
     };
   }
 
+  const conferidoEm = new Date();
   try {
     await prisma.$transaction(async (tx) => {
       const changed = await tx.solicitacaoAdocao.updateMany({
@@ -279,7 +314,13 @@ export async function completeAdoption(
           id: solicitacaoId,
           status: StatusSolicitacao.APROVADA,
         },
-        data: { status: StatusSolicitacao.CONCLUIDA },
+        // decididaEm fica como esta: e a data da aprovacao (RF-12).
+        data: {
+          status: StatusSolicitacao.CONCLUIDA,
+          documentoConferidoEm: conferidoEm,
+          contratoAssinadoEm: conferidoEm,
+          conferidoPorUsuarioId: current.context.userId,
+        },
       });
       if (changed.count !== 1) throw new InvalidTransitionError();
 

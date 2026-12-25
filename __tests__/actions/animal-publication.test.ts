@@ -71,6 +71,8 @@ function ownedAnimal(status: StatusAnimal) {
     organizacaoId,
     acolhedorId: null,
     status,
+    idadeMinimaConfirmadaEm: null,
+    especie: { nome: "Cachorro" },
   } as never);
 }
 
@@ -139,6 +141,7 @@ describe("regra de anuncio: minimo de duas fotos", () => {
       const result = await updateAnimal(animalId, {
         ...baseAnimalInput,
         status: StatusAnimal.DISPONIVEL,
+        idadeMinimaConfirmada: true,
       });
 
       expect(result).toEqual({ success: true });

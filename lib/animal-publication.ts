@@ -1,5 +1,6 @@
 import { StatusAnimal } from "@prisma/client";
 
+import { isCanonicalSpeciesName } from "@/lib/animal-catalog";
 import { prisma } from "@/lib/prisma";
 
 // Regra de anuncio: um animal so aparece na vitrine publica com pelo menos
@@ -13,6 +14,27 @@ export const PUBLISHED_MIN_PHOTOS = "PUBLISHED_MIN_PHOTOS";
 export const photosRequiredToPublishMessage = `O anuncio exige pelo menos ${MIN_PHOTOS_TO_PUBLISH} fotos do animal`;
 
 export const publishedMinPhotosMessage = `Um animal anunciado precisa manter pelo menos ${MIN_PHOTOS_TO_PUBLISH} fotos. Envie outra foto ou tire o animal da vitrine antes de remover esta`;
+
+export const MIN_AGE_CONFIRMATION_REQUIRED = "MIN_AGE_CONFIRMATION_REQUIRED";
+
+/**
+ * Cao e gato so sao anunciados com 90 dias ou mais (spec 013, RF-18). Quem
+ * publica confirma uma vez, e a data fica gravada no animal. `especie` e o nome
+ * lido do banco. Devolve o que gravar junto com a publicacao, ou o erro.
+ */
+export function confirmarIdadeMinima(
+  especie: string,
+  confirmadaEm: Date | null,
+  confirmada: boolean | undefined,
+): { data: { idadeMinimaConfirmadaEm?: Date } } | { error: string; code: string } {
+  if (confirmadaEm || !isCanonicalSpeciesName(especie)) return { data: {} };
+  return confirmada
+    ? { data: { idadeMinimaConfirmadaEm: new Date() } }
+    : {
+        error: "Confirme que o animal tem 90 dias ou mais para publicar o anúncio",
+        code: MIN_AGE_CONFIRMATION_REQUIRED,
+      };
+}
 
 export const newAnimalCannotPublishMessage =
   "Cadastre o animal, envie as fotos e depois publique o anuncio";

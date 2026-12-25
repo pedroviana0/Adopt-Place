@@ -12,7 +12,7 @@ import {
 } from "@/lib/api/responsible-http";
 import { getOwnerRequestDetail } from "@/lib/queries/owner-request-detail";
 import { idSchema } from "@/lib/schemas/common";
-import { requestDecisionSchema } from "@/lib/schemas/solicitacao-decisao";
+import { adoptionCompletionSchema, requestDecisionSchema } from "@/lib/schemas/solicitacao-decisao";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -65,7 +65,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
     : NextResponse.json({ success: true });
 }
 
-export async function POST(_request: Request, routeContext: RouteContext) {
+export async function POST(request: Request, routeContext: RouteContext) {
   const current = await requireActiveResponsible();
   if ("response" in current) return current.response;
 
@@ -73,7 +73,19 @@ export async function POST(_request: Request, routeContext: RouteContext) {
   if (!id) {
     return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
   }
-  const result = await completeAdoption(id, current.context);
+  const json = await readJson(request);
+  if ("response" in json) return json.response;
+  const input = adoptionCompletionSchema.safeParse(json.body);
+  if (!input.success) {
+    return responsibleApiError(
+      400,
+      "VALIDATION_ERROR",
+      "Revise os campos informados",
+      input.error.flatten().fieldErrors,
+    );
+  }
+
+  const result = await completeAdoption(id, input.data, current.context);
   return result.error
     ? actionErrorResponse(result)
     : NextResponse.json({ success: true });

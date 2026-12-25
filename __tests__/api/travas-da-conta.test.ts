@@ -94,11 +94,11 @@ describe.each([
     entrarComo(TipoPerfil.ADOTANTE);
     animalEsta(StatusAnimal.DISPONIVEL);
     const resposta = await pedirAdocao(
-      new Request("http://localhost", { method: "POST", body: JSON.stringify({ animalId }) }),
+      new Request("http://localhost", { method: "POST", body: JSON.stringify({ animalId, orientacaoConfirmada: true }) }),
     );
     expect(resposta.status).toBe(403);
     expect((await resposta.json()).error.code).toBe(code);
-    expect(await createAdoptionRequest(animalId)).toMatchObject({ code });
+    expect(await createAdoptionRequest({ animalId, orientacaoConfirmada: true })).toMatchObject({ code });
     expect(prisma.solicitacaoAdocao.create).not.toHaveBeenCalled();
   });
 });

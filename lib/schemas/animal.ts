@@ -28,6 +28,8 @@ export const animalInputSchema = z
     // resolveFosterState, nao no schema.
     situacaoLT: z.nativeEnum(SituacaoLT).optional(),
     larTemporarioId: idSchema.nullable().optional(),
+    // So conta ao publicar, e uma vez por animal (spec 013, RF-18).
+    idadeMinimaConfirmada: z.boolean().optional(),
   })
   .strict("Revise os campos informados");
 
