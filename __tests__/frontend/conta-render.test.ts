@@ -133,31 +133,31 @@ describe("perfil", () => {
 });
 
 describe("pendências da conta", () => {
+  const EM_OUTRA_ABA = /<a (?=[^>]*target="_blank")[^>]*href="\/aceite\?outraAba=true"/;
   const sessao = { email: "a@example.com", emailConfirmado: true, aceitePendente: false };
 
   it("a faixa mostra uma pendência por vez, o aceite primeiro", async () => {
     const email = await renderComponente(AvisosDaConta, {
       sessao: { ...sessao, emailConfirmado: false },
-      path: "/vitrine",
     });
     expect(email).toContain("Confirme seu e-mail");
     expect(email).toContain("Reenviar e-mail");
     expect(email).not.toContain("Ler e aceitar");
     const aceite = await renderComponente(AvisosDaConta, {
       sessao: { ...sessao, emailConfirmado: false, aceitePendente: true },
-      path: "/vitrine",
     });
-    expect(aceite).toMatch(/href="\/aceite\?next=%2Fvitrine"/);
+    expect(aceite).toMatch(EM_OUTRA_ABA);
     expect(aceite).not.toContain("Confirme seu e-mail");
   });
 
   it("a trava oferece o caminho de cada caso", async () => {
-    const base = { acao: "anunciar o animal", voltarPara: "/dashboard/animais/a1" };
+    const base = { acao: "anunciar o animal" };
     const email = await renderComponente(AvisoTrava, { ...base, trava: "EMAIL_NOT_CONFIRMED" });
     expect(texto(email)).toContain("Para anunciar o animal, confirme seu e-mail.");
     expect(email).toContain("Reenviar e-mail");
     const termos = await renderComponente(AvisoTrava, { ...base, trava: "TERMS_PENDING" });
-    expect(termos).toMatch(/href="\/aceite\?next=%2Fdashboard%2Fanimais%2Fa1"/);
+    expect(termos).toMatch(EM_OUTRA_ABA);
+    expect(texto(termos)).toContain("(abre em outra aba)");
     expect(termos).not.toContain("Reenviar");
   });
 });

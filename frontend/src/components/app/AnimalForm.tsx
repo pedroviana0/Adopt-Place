@@ -472,11 +472,6 @@ export function AnimalForm({ animal, mode }: Props) {
               ? "O cadastro e as fotos já estão salvos, com o animal fora da vitrine."
               : "As alterações deste formulário ainda não foram salvas."
           }
-          voltarPara={
-            createdAnimalId
-              ? `/dashboard/animais/${createdAnimalId}`
-              : `/dashboard/animais/${animal?.id ?? ""}`
-          }
         />
       )}
 

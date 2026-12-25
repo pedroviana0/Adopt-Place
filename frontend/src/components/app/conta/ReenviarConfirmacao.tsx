@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useRouterState } from "@tanstack/react-router";
 import { Button } from "@/components/ui/button";
 import { MensagemConta } from "@/components/app/conta/MensagemConta";
 import {
@@ -39,6 +39,7 @@ export function resultadoDoReenvio(erro: unknown): Resultado {
 export function ReenviarConfirmacao({ className }: { className?: string }) {
   const sessao = useSessao();
   const perfil = sessao && perfilDaConta(sessao.tipoPerfil);
+  const noPerfil = useRouterState({ select: (s) => s.location.pathname }) === perfil;
   const [enviando, setEnviando] = useState(false);
   const [resultado, setResultado] = useState<Resultado | null>(null);
 
@@ -76,9 +77,13 @@ export function ReenviarConfirmacao({ className }: { className?: string }) {
           <Link
             to={perfil}
             hash={ANCORA_TROCAR_EMAIL}
+            // Em outra aba, para não perder um formulário no meio. No perfil, é a mesma página.
+            target={noPerfil ? undefined : "_blank"}
+            rel={noPerfil ? undefined : "noopener"}
             className="inline-flex min-h-11 items-center font-medium underline underline-offset-4"
           >
             O e-mail está errado?
+            {!noPerfil && <span className="sr-only"> (abre em outra aba)</span>}
           </Link>
         )}
       </div>
