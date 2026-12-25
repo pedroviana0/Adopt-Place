@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { z } from "zod";
 import { lazy, Suspense } from "react";
 import { useForm } from "react-hook-form";
@@ -16,7 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
-import { caminhoInterno } from "@/lib/caminho-interno";
+import { destinoDoLogin } from "@/lib/caminho-interno";
 import { login } from "@/lib/data/sessao";
 import { toast } from "sonner";
 import { loginSchema, type LoginInput } from "@/lib/schemas/cadastro";
@@ -60,6 +60,7 @@ const glassField =
 function LoginPage() {
   const search = Route.useSearch();
   const navigate = useNavigate();
+  const router = useRouter();
   const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", senha: "" },
@@ -67,10 +68,11 @@ function LoginPage() {
 
   const fazerLogin = async (email: string, senha: string) => {
     const sessao = await login(email, senha);
-    const destino = caminhoInterno(search.next);
+    const destino = destinoDoLogin(search.next);
     toast.success("Bem-vindo(a)!");
     if (sessao.aceitePendente) navigate({ to: "/aceite", search: { next: destino } });
-    else navigate({ to: destino });
+    // Pelo histórico, e não por `to`, para levar junto os parâmetros do endereço.
+    else router.history.push(destino);
   };
 
   const onSubmit = async (data: LoginInput) => {
