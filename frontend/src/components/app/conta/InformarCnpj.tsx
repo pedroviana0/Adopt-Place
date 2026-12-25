@@ -76,6 +76,7 @@ export function InformarCnpj() {
         A organização já tem CNPJ? Confira bem o número: depois de salvo, não dá para mudar.
       </p>
       <form
+        method="post"
         noValidate
         onSubmit={f.handleSubmit(({ cnpj }) => setParaConfirmar(cnpj))}
         className="mt-4 max-w-md space-y-4"

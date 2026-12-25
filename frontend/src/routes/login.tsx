@@ -18,7 +18,7 @@ import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { destinoDoLogin } from "@/lib/caminho-interno";
 import { ContaDesativada } from "@/components/app/conta/ContaDesativada";
-import { INACTIVE_MESSAGE, login } from "@/lib/data/sessao";
+import { contaDesativada, login } from "@/lib/data/sessao";
 import { toast } from "sonner";
 import { loginSchema, type LoginInput } from "@/lib/schemas/cadastro";
 
@@ -83,7 +83,7 @@ function LoginPage() {
     try {
       await fazerLogin(data.email, data.senha);
     } catch (e) {
-      if (e instanceof Error && e.message === INACTIVE_MESSAGE) setDesativada(true);
+      if (contaDesativada(e)) setDesativada(true);
       else toast.error(e instanceof Error ? e.message : "Erro no login");
     }
   };

@@ -98,16 +98,21 @@ export function CadastroField({
   children: React.ReactNode;
 }) {
   const errorId = htmlFor ? `${htmlFor}-error` : undefined;
+  const hintId = htmlFor ? `${htmlFor}-dica` : undefined;
   const describedChild = isValidElement(children) && errorId
     ? cloneElement(children as ReactElement<{ "aria-describedby"?: string }>, {
-        "aria-describedby": error ? errorId : undefined,
+        "aria-describedby": error ? errorId : hint ? hintId : undefined,
       })
     : children;
   return (
     <div>
       <Label htmlFor={htmlFor}>{label}</Label>
       {describedChild}
-      {hint && !error && <p className="mt-1 text-xs text-muted-foreground">{hint}</p>}
+      {hint && !error && (
+        <p id={hintId} className="mt-1 text-xs text-muted-foreground">
+          {hint}
+        </p>
+      )}
       {error && (
         <p id={errorId} role="alert" className="mt-1 text-xs text-destructive">
           {error}

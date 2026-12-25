@@ -1,3 +1,4 @@
+import { mensagemDoServidor } from "./api";
 import type { TriagemInput } from "../schemas/triagem";
 import type {
   CadastroAcolhedorInput,
@@ -53,7 +54,7 @@ async function apiFetch(
         };
       }
     )?.error;
-    const err: ApiError = new Error(errObj?.message ?? "Não foi possível concluir a operação");
+    const err: ApiError = new Error(mensagemDoServidor(errObj));
     err.code = errObj?.code;
     err.fieldErrors = errObj?.fieldErrors;
     throw err;

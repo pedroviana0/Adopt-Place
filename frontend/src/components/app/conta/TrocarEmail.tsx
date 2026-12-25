@@ -84,7 +84,7 @@ export function TrocarEmail({ emailAtual }: { emailAtual: string }) {
         Você vai precisar confirmar o novo endereço. Até lá, não dá para anunciar animal nem pedir
         adoção.
       </p>
-      <form noValidate onSubmit={onSubmit} className="mt-4 max-w-md space-y-4">
+      <form method="post" noValidate onSubmit={onSubmit} className="mt-4 max-w-md space-y-4">
         <CadastroField label="Novo e-mail" htmlFor="novoEmail" error={erros.email?.message}>
           <Input
             id="novoEmail"

@@ -17,9 +17,8 @@ import {
 } from "@/components/ui/select";
 import { animalSchema, type AnimalInput } from "@/lib/schemas/animal";
 import { fetchCatalogosGerenciamento } from "@/lib/data/catalogos";
-import { travaDoErro, type Trava } from "@/lib/data/conta";
+import { receberTrava, travaDoErro, type Trava } from "@/lib/data/conta";
 import { useSessao } from "@/lib/data/hooks";
-import { revalidarSessao } from "@/lib/data/sessao";
 import { AvisoTrava } from "@/components/app/conta/AvisoTrava";
 import { fetchLaresTemporarios } from "@/lib/data/lares-temporarios";
 import {
@@ -237,7 +236,7 @@ export function AnimalForm({ animal, mode }: Props) {
       if (pendencia) {
         // No cadastro, a recusa vem só na publicação: animal e fotos já estão salvos.
         setTrava(pendencia);
-        void revalidarSessao();
+        receberTrava(pendencia);
         void queryClient.invalidateQueries({ queryKey: ["animais-gerenciados"] });
         return;
       }

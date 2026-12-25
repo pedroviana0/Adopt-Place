@@ -10,7 +10,7 @@ import { AsyncState } from "@/components/app/AsyncState";
 import { MarcacoesLegais } from "@/components/app/conta/MarcacoesLegais";
 import { MensagemConta } from "@/components/app/conta/MensagemConta";
 import { PaginaConta } from "@/components/app/conta/PaginaConta";
-import { destinoDoLogin } from "@/lib/caminho-interno";
+import { destinoDoAceite } from "@/lib/caminho-interno";
 import { adiarAceite, codigoDoErro, registrarAceite, versoesLegaisQuery } from "@/lib/data/conta";
 import { useSessao } from "@/lib/data/hooks";
 import { revalidarSessao } from "@/lib/data/sessao";
@@ -30,7 +30,7 @@ export const Route = createFileRoute("/_authenticated/aceite")({
 function Page() {
   const sessao = useSessao();
   const router = useRouter();
-  const destino = destinoDoLogin(Route.useSearch().next);
+  const destino = destinoDoAceite(Route.useSearch().next);
   const versoes = useQuery(versoesLegaisQuery);
   const [erro, setErro] = useState<string | null>(null);
   const f = useForm<AceitesInput>({
@@ -93,7 +93,7 @@ function Page() {
         onRetry={() => void versoes.refetch()}
         className=""
       >
-        <form noValidate onSubmit={onSubmit} className="space-y-4">
+        <form method="post" noValidate onSubmit={onSubmit} className="space-y-4">
           <MarcacoesLegais
             valores={f.watch()}
             erros={f.formState.errors}

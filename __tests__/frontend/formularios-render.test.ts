@@ -16,6 +16,8 @@ import {
   refreshSessao,
   revalidarSessao,
 } from "../../frontend/src/lib/data/sessao";
+import { devePedirAceite, receberTrava } from "../../frontend/src/lib/data/conta";
+import { lerPulados, registrarPulado } from "../../frontend/src/lib/data/feels";
 import { fetchPerfil } from "../../frontend/src/lib/data/usuarios";
 import { vigiarSessao } from "../../frontend/src/lib/vigiar-sessao";
 
@@ -35,6 +37,7 @@ describe("formulários", () => {
 
 describe("dados de cada conta", () => {
   let conta: string | null = "a";
+  let aceitePendente = false;
   let parar = () => {};
   let client: QueryClient;
   let router: ReturnType<typeof criarRouter>;
@@ -55,10 +58,17 @@ describe("dados de cada conta", () => {
 
   beforeEach(async () => {
     conta = "a";
+    aceitePendente = false;
     documento = Object.assign(new EventTarget(), { visibilityState: "visible" });
     vi.stubGlobal("document", documento);
     // O roteador "do navegador" procura por self.
     vi.stubGlobal("self", globalThis);
+    const guardado = new Map<string, string>();
+    vi.stubGlobal("sessionStorage", {
+      getItem: (chave: string) => guardado.get(chave) ?? null,
+      setItem: (chave: string, valor: string) => guardado.set(chave, valor),
+      removeItem: (chave: string) => guardado.delete(chave),
+    });
     vi.stubGlobal("window", { location: { origin: "http://localhost" } });
     vi.stubGlobal(
       "fetch",
@@ -67,7 +77,7 @@ describe("dados de cada conta", () => {
           return new Response(JSON.stringify({ csrfToken: "x", url: "http://localhost/" }));
         }
         if (!conta) return new Response("{}", { status: 401 });
-        const user = { id: conta, email: `${conta}@example.com`, tipoPerfil: "ORGANIZACAO", ativo: true };
+        const user = { id: conta, email: `${conta}@example.com`, tipoPerfil: "ORGANIZACAO", ativo: true, aceitePendente };
         return new Response(JSON.stringify({ user, expires: "x" }));
       }),
     );
@@ -148,6 +158,52 @@ describe("dados de cada conta", () => {
     documento.dispatchEvent(new Event("visibilitychange"));
     await vi.waitFor(() => expect(getSessao()?.usuarioId).toBe("b"));
     expect(guardados()).toBe(0);
+  });
+
+  it("os pulados do Feels não passam para a próxima conta", async () => {
+    registrarPulado("animal-1");
+    await login("a@example.com", "x");
+    expect(lerPulados()).toEqual(["animal-1"]);
+    conta = "b";
+    await login("b@example.com", "x");
+    expect(lerPulados()).toEqual([]);
+    registrarPulado("animal-2");
+    await logout();
+    expect(lerPulados()).toEqual([]);
+  });
+
+  it("recarregar a página guarda os pulados da conta, mas não os de outra", async () => {
+    registrarPulado("animal-1");
+    parar();
+    parar = vigiarSessao(router, client);
+    expect(lerPulados()).toEqual(["animal-1"]);
+    // A sessão venceu com a página fechada: ninguém viu a saída.
+    parar();
+    conta = "b";
+    await refreshSessao();
+    parar = vigiarSessao(router, client);
+    expect(lerPulados()).toEqual([]);
+  });
+
+  it("recusa por aceite pendente não troca a página pela tela do aceite", async () => {
+    // Sem a vigia, para valer só o que o formulário faz.
+    parar();
+    aceitePendente = true;
+    receberTrava("TERMS_PENDING");
+    await vi.waitFor(() => expect(getSessao()?.aceitePendente).toBe(true));
+    expect(devePedirAceite(getSessao()!)).toBe(false);
+  });
+
+  it("termos novos no meio do uso também não; no próximo acesso, sim", async () => {
+    conta = "c";
+    await login("c@example.com", "x");
+    aceitePendente = true;
+    await revalidarSessao();
+    expect(getSessao()?.aceitePendente).toBe(true);
+    expect(devePedirAceite(getSessao()!)).toBe(false);
+    conta = "d";
+    await login("d@example.com", "x");
+    expect(devePedirAceite(getSessao()!)).toBe(true);
   });
 
   it("leitura antiga que chega atrasada não desfaz a saída", async () => {

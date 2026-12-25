@@ -9,9 +9,11 @@ import type { SessaoUsuario } from "../domain/types";
 // value is cached in memory for the current page life only.
 //
 
-// Mesmo texto de lib/auth-credentials.ts. A tela mostra o dela: ver ContaDesativada.
-export const INACTIVE_MESSAGE =
-  "Conta desativada. Entre em contato com o administrador";
+const CONTA_DESATIVADA = "ACCOUNT_DISABLED";
+export const contaDesativada = (erro: unknown): boolean =>
+  (erro as { code?: string } | null)?.code === CONTA_DESATIVADA;
+const erroDeContaDesativada = () =>
+  Object.assign(new Error("Esta conta está desativada."), { code: CONTA_DESATIVADA });
 export const SESSAO_INDISPONIVEL_MESSAGE =
   "Não foi possível verificar sua conta agora. Tente de novo.";
 const INVALID_CREDENTIALS_MESSAGE = "E-mail ou senha inválidos";
@@ -217,6 +219,8 @@ export async function login(
   } catch {
     // ignore body parse errors; handled by the status/url checks below
   }
+  // O servidor só diz que a conta está desativada a quem acertou a senha.
+  if (new RegExp(`[?&]code=${CONTA_DESATIVADA}(&|$)`).test(url)) throw erroDeContaDesativada();
   if (!res.ok || /[?&]error=/.test(url)) {
     throw new Error(INVALID_CREDENTIALS_MESSAGE);
   }
@@ -235,7 +239,7 @@ export async function login(
   }
   setSessao(leitura.sessao);
   if (!leitura.sessao) {
-    throw new Error(leitura.desativada ? INACTIVE_MESSAGE : SESSAO_INDISPONIVEL_MESSAGE);
+    throw leitura.desativada ? erroDeContaDesativada() : new Error(SESSAO_INDISPONIVEL_MESSAGE);
   }
   return leitura.sessao;
 }

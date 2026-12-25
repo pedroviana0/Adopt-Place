@@ -9,6 +9,7 @@ import { ReenviarConfirmacao } from "@/components/app/conta/ReenviarConfirmacao"
 import { codigoDoErro, confirmarEmail } from "@/lib/data/conta";
 import { useSessao } from "@/lib/data/hooks";
 import { revalidarSessao } from "@/lib/data/sessao";
+import type { SessaoUsuario } from "@/lib/domain/types";
 import { useTokenDoLink } from "@/lib/token-do-link";
 
 export const Route = createFileRoute("/confirmar-email")({
@@ -44,7 +45,7 @@ export function Confirmar({ token }: { token: string }) {
   );
 
   // Só com o toque da pessoa: programas que abrem links de e-mail sozinhos
-  // gastariam o token, que é de uso único.
+  // confirmariam um endereço que talvez não seja dela.
   const confirmar = async () => {
     setEstado("enviando");
     try {
@@ -56,20 +57,8 @@ export function Confirmar({ token }: { token: string }) {
     }
   };
 
-  if (estado === "invalido") return <LinkInvalido />;
-  if (estado === "feito") {
-    return (
-      <PaginaConta
-        icon={MailCheck}
-        title="E-mail confirmado"
-        description="Pronto. Sua conta já pode anunciar animais ou pedir adoção."
-      >
-        <Button asChild className="min-h-11 w-full">
-          {sessao ? <Link to="/">Continuar</Link> : <Link to="/login">Entrar na conta</Link>}
-        </Button>
-      </PaginaConta>
-    );
-  }
+  if (estado === "invalido") return <LinkInvalido focar />;
+  if (estado === "feito") return <Confirmado sessao={sessao} />;
   return (
     <PaginaConta
       icon={MailCheck}
@@ -93,11 +82,38 @@ export function Confirmar({ token }: { token: string }) {
   );
 }
 
-export function LinkInvalido() {
+export function Confirmado({ sessao }: { sessao: Pick<SessaoUsuario, "aceitePendente"> | null }) {
+  const faltaAceite = sessao?.aceitePendente === true;
+  return (
+    <PaginaConta
+      focar
+      icon={MailCheck}
+      title="E-mail confirmado"
+      description={
+        faltaAceite
+          ? "Para anunciar animal ou pedir adoção, falta aceitar os termos atuais."
+          : "Pronto. O e-mail da sua conta está confirmado."
+      }
+    >
+      <Button asChild className="min-h-11 w-full">
+        {!sessao ? (
+          <Link to="/login">Entrar na conta</Link>
+        ) : faltaAceite ? (
+          <Link to="/aceite">Ler e aceitar os termos</Link>
+        ) : (
+          <Link to="/">Continuar</Link>
+        )}
+      </Button>
+    </PaginaConta>
+  );
+}
+
+export function LinkInvalido({ focar }: { focar?: boolean }) {
   const sessao = useSessao();
   if (sessao?.emailConfirmado) {
     return (
       <PaginaConta
+        focar={focar}
         icon={MailCheck}
         title="E-mail já confirmado"
         description="Não falta nada: o e-mail da sua conta está confirmado."
@@ -110,9 +126,10 @@ export function LinkInvalido() {
   }
   return (
     <PaginaConta
+      focar={focar}
       icon={MailX}
       title="Este link não vale mais"
-      description="O link de confirmação vale por 24 horas e só funciona uma vez. Se você pediu outro, use o do e-mail mais recente."
+      description="O link de confirmação vale por 24 horas. Se você pediu outro, use o do e-mail mais recente."
     >
       {sessao ? (
         <ReenviarConfirmacao />

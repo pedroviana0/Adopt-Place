@@ -7,6 +7,17 @@ export function caminhoInterno(valor: unknown, padrao = "/"): string {
   return /^\/\/|[\\\u0000-\u001f]/.test(valor) ? padrao : valor;
 }
 
+/**
+ * Para onde ir depois do aceite. Quem abriu `/aceite` sem sessão volta do login com a
+ * própria tela como destino: vale o que estava guardado dentro dela.
+ */
+export function destinoDoAceite(valor: unknown): string {
+  const destino = destinoDoLogin(valor);
+  const { pathname, searchParams } = new URL(destino, "http://interno");
+  if (!/^\/aceite\/?$/i.test(pathname)) return destino;
+  return destinoDoAceite(searchParams.get("next"));
+}
+
 /** Para onde ir depois do login: caminho deste site, e nunca o próprio login. */
 export function destinoDoLogin(valor: unknown): string {
   const destino = caminhoInterno(valor);

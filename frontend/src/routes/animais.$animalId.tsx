@@ -13,9 +13,8 @@ import { useSessao } from "@/lib/data/hooks";
 import { fetchFavoritos, setFavorito } from "@/lib/data/favoritos";
 import { criarSolicitacao } from "@/lib/data/solicitacoes";
 import type { ApiError } from "@/lib/data/api";
-import { travaDoErro, type Trava } from "@/lib/data/conta";
+import { receberTrava, travaDoErro, type Trava } from "@/lib/data/conta";
 import {
-  revalidarSessao,
   SESSAO_INDISPONIVEL_MESSAGE,
   sessaoIndisponivel,
 } from "@/lib/data/sessao";
@@ -165,7 +164,7 @@ function AnimalDetail() {
       const pendencia = travaDoErro(e);
       if (pendencia) {
         setTrava(pendencia);
-        void revalidarSessao();
+        receberTrava(pendencia);
       } else if ((e as ApiError).code === "SCREENING_REQUIRED") {
         toast.error("Você precisa concluir a triagem antes de solicitar uma adoção.");
         navigate({ to: "/triagem" });
