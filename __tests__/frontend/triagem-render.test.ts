@@ -30,6 +30,8 @@ const TEXTOS = {
   historicoPercaDescuido: "Nunca",
 };
 
+const PREENCHIDOS = { ...TEXTOS, numAdultosCasa: 2 };
+
 const CONFIRMACAO = "Confirma que suas respostas são verdadeiras?";
 /** Opcionais no servidor: podem ficar sem resposta. */
 const OPCIONAIS = ["janelasTeladas", "murosSeguros"];
@@ -52,7 +54,8 @@ const SALVA = {
   ...TEXTOS,
   ...NO_SERVIDOR,
   tipoMoradia: "SITIO_FAZENDA",
-  numAdultosCasa: 2,
+  numAdultosCasa: 3,
+  condominioPermiteAnimal: "Sim, até dois",
 };
 
 describe("triagem montada", () => {
@@ -99,7 +102,7 @@ describe("triagem montada", () => {
     for (const campo of [...Object.keys(RESPOSTAS), ...OPCIONAIS]) {
       expect([campo, tela.marcado(`${campo}-s`), tela.marcado(`${campo}-n`)]).toEqual([campo, false, false]);
     }
-    await tela.enviar(TEXTOS);
+    await tela.enviar(PREENCHIDOS);
     await vi.waitFor(() => expect(tela.texto()).toContain("Escolha o tipo de moradia."));
     await vi.waitFor(() => expect(tela.foco()).toBe("tipoMoradia"));
     expect(errosDeResposta()).toBe(Object.keys(RESPOSTAS).length);
@@ -107,12 +110,22 @@ describe("triagem montada", () => {
     expect(gravacoes).toEqual([]);
   });
 
+  it("número de adultos começa vazio e é exigido", async () => {
+    await abrir();
+    tela.escolher(0, "CASA");
+    await responder(RESPOSTAS);
+    await tela.enviar(TEXTOS);
+    await vi.waitFor(() => expect(tela.texto()).toContain("Informe a quantidade de adultos."));
+    await vi.waitFor(() => expect(tela.foco()).toBe("numAdultosCasa"));
+    expect(tela.texto()).not.toContain(CONFIRMACAO);
+  });
+
   it("parcial: o foco vai à primeira sem resposta, e responder tira o erro dela", async () => {
     await abrir();
     tela.escolher(0, "CASA");
     const { temCriancas: _c, temOutrosAnimais: _o, ...parte } = RESPOSTAS;
     await responder(parte);
-    await tela.enviar(TEXTOS);
+    await tela.enviar(PREENCHIDOS);
     await vi.waitFor(() => expect(tela.foco()).toBe("temCriancas"));
     expect(errosDeResposta()).toBe(2);
     await responder({ temCriancas: false });
@@ -125,7 +138,7 @@ describe("triagem montada", () => {
     tela.escolher(0, "CASA");
     const { alergicosNaCasa: _a, ...parte } = RESPOSTAS;
     await responder({ ...parte, temCriancas: true });
-    await tela.enviar(TEXTOS);
+    await tela.enviar(PREENCHIDOS);
     await vi.waitFor(() => expect(tela.foco()).toBe("criancasFaixaEtaria"));
     expect(errosDeResposta()).toBe(1);
     await responder({ temCriancas: false, alergicosNaCasa: false });
@@ -137,11 +150,11 @@ describe("triagem montada", () => {
     await abrir();
     tela.escolher(0, "CASA");
     await responder(RESPOSTAS);
-    await tela.enviar(TEXTOS);
+    await tela.enviar(PREENCHIDOS);
     await vi.waitFor(() => expect(tela.texto()).toContain(CONFIRMACAO));
     await tela.tocar("Confirmo e desejo enviar");
     expect(gravacoes).toMatchObject([
-      { ...TEXTOS, ...NO_SERVIDOR, tipoMoradia: "CASA", janelasTeladas: null, murosSeguros: null },
+      { ...PREENCHIDOS, ...NO_SERVIDOR, tipoMoradia: "CASA", janelasTeladas: null, murosSeguros: null },
     ]);
   });
 

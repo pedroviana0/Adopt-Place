@@ -83,11 +83,13 @@ function TriagemPage() {
       // Sem resposta salva fica vazio: quem adota escolhe, a tela não responde por ela.
       tipoMoradia: (t.tipoMoradia ?? "") as TipoMoradia,
       moradiaPropria: resposta(t.moradiaPropria),
-      numAdultosCasa: (t.numAdultosCasa as number) ?? 1,
+      numAdultosCasa: (t.numAdultosCasa ?? null) as number,
       temCriancas: resposta(t.temCriancas),
       criancasFaixaEtaria: (t.criancasFaixaEtaria as string) ?? "",
       // backend column carries a historical typo (todosConordamAdocao)
       todosConcordamAdocao: resposta(t.todosConordamAdocao),
+      // A tela não pergunta; volta como veio, para o reenvio não apagar o que está gravado.
+      condominioPermiteAnimal: (t.condominioPermiteAnimal as string) ?? "",
       janelasTeladas: resposta(t.janelasTeladas),
       acessoRua: (t.acessoRua as string) ?? "",
       murosSeguros: resposta(t.murosSeguros),
@@ -328,6 +330,8 @@ function TriagemPage() {
                 <Input
                   id="numAdultosCasa"
                   type="number"
+                  inputMode="numeric"
+                  aria-required
                   min={1}
                   aria-invalid={Boolean(form.formState.errors.numAdultosCasa)}
                   aria-describedby={

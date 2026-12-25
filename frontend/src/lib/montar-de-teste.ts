@@ -190,7 +190,7 @@ export async function montar(component: ComponentType, path: string, url: string
     await new Promise((pronto) => setTimeout(pronto, 20));
   };
   /** Preenche os campos pelo nome e envia o formulário da tela. */
-  const enviar = async (valores: Record<string, string>) => {
+  const enviar = async (valores: Record<string, string | number>) => {
     const nos = todos(caixa);
     for (const [name, value] of Object.entries(valores)) {
       const campo = nos.find((n) => propsDe(n).name === name)!;
