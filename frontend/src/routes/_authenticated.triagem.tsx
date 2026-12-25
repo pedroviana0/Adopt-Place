@@ -1,5 +1,5 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery } from "@tanstack/react-query";
@@ -16,6 +16,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { triagemSchema, type TriagemInput } from "@/lib/schemas/triagem";
+import { focarPrimeiroErro } from "@/lib/focar-erro";
 import { useSessao } from "@/lib/data/hooks";
 import { fetchTriagem, salvarTriagem, type ApiError } from "@/lib/data/usuarios";
 import { toast } from "sonner";
@@ -50,11 +51,18 @@ function TriagemPage() {
   // Prefill from the real screening (GET /api/triagem); adopter-only endpoint.
   const triagem = useQuery({ queryKey: ["triagem"], queryFn: fetchTriagem, enabled: isAdopter });
 
-  const form = useForm<TriagemInput>({ resolver: zodResolver(triagemSchema), mode: "onBlur", reValidateMode: "onChange", shouldFocusError: true });
+  const form = useForm<TriagemInput>({ resolver: zodResolver(triagemSchema), mode: "onBlur", reValidateMode: "onChange", shouldFocusError: false });
+  const formulario = useRef<HTMLFormElement>(null);
   const [confirmationOpen, setConfirmationOpen] = useState(false);
   const [pendingTriagem, setPendingTriagem] = useState<TriagemInput | null>(null);
   const [saving, setSaving] = useState(false);
   const { reset } = form;
+  const envios = form.formState.submitCount;
+
+  // Depois do desenho, quando os campos já estão marcados com o erro.
+  useEffect(() => {
+    if (envios > 0) focarPrimeiroErro(formulario.current);
+  }, [envios]);
 
   useEffect(() => {
     const t = triagem.data as Record<string, unknown> | undefined;
@@ -124,7 +132,7 @@ function TriagemPage() {
       if (fieldErrors) {
         for (const [field, messages] of Object.entries(fieldErrors)) {
           if (messages?.[0]) {
-            form.setError(field as keyof TriagemInput, { type: "server", message: messages[0] }, { shouldFocus: true });
+            form.setError(field as keyof TriagemInput, { type: "server", message: messages[0] });
           }
         }
       }
@@ -212,7 +220,7 @@ function TriagemPage() {
           </p>
         </div>
 
-        <form method="post" noValidate onSubmit={form.handleSubmit(onSubmit)} className="mt-8 space-y-6">
+        <form ref={formulario} method="post" noValidate onSubmit={form.handleSubmit(onSubmit)} className="mt-8 space-y-6">
           <FormSection
             icon={HeartHandshake}
             title="Sobre a adoção"
@@ -476,7 +484,12 @@ function TriagemPage() {
             if (!open) setPendingTriagem(null);
           }}
         >
-          <AlertDialogContent>
+          <AlertDialogContent
+            // Recusa do servidor: ao fechar, vai ao campo recusado, e não ao botão de envio.
+            onCloseAutoFocus={(evento) => {
+              if (focarPrimeiroErro(formulario.current)) evento.preventDefault();
+            }}
+          >
             <AlertDialogHeader>
               <div className="mb-1 flex items-center gap-2 text-primary">
                 <ShieldCheck className="h-5 w-5" aria-hidden="true" />
