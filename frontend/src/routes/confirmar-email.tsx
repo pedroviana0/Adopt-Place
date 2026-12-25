@@ -8,7 +8,7 @@ import { PaginaConta } from "@/components/app/conta/PaginaConta";
 import { ReenviarConfirmacao } from "@/components/app/conta/ReenviarConfirmacao";
 import { codigoDoErro, confirmarEmail } from "@/lib/data/conta";
 import { useSessao } from "@/lib/data/hooks";
-import { revalidarSessao } from "@/lib/data/sessao";
+import { contaMudou } from "@/lib/data/sessao";
 import type { SessaoUsuario } from "@/lib/domain/types";
 import { useTokenDoLink } from "@/lib/token-do-link";
 
@@ -50,7 +50,7 @@ export function Confirmar({ token }: { token: string }) {
     setEstado("enviando");
     try {
       await confirmarEmail(token);
-      await revalidarSessao();
+      await contaMudou();
       setEstado("feito");
     } catch (erro) {
       setEstado(codigoDoErro(erro) === "TOKEN_INVALID" ? "invalido" : "falhou");

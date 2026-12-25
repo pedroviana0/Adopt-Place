@@ -1,5 +1,5 @@
 import { apiRequest, type ApiError } from "./api";
-import { getSessao, revalidarSessao } from "./sessao";
+import { getSessao, revalidarSessao, setSessao } from "./sessao";
 
 // Conta e aceite legal (spec 013, contrato A2 e A5). O token dos links chega aqui
 // por parâmetro e só vai no corpo do pedido: nunca em URL, log ou medição.
@@ -78,13 +78,20 @@ export function esquecerAdiamento(): void {
 }
 
 /**
- * O servidor recusou por pendência da conta: atualiza a sessão, para a faixa aparecer. O
+ * O servidor recusou por pendência da conta: a sessão passa a dizer isso já, e o aviso fica
+ * até uma leitura mostrar que a pendência acabou. O
  * aceite é adiado antes, senão a tela dele tomaria o lugar da página e do que já foi feito
  * nela; o aviso da própria página leva até lá.
  */
 export function receberTrava(trava: Trava): void {
   const sessao = getSessao();
-  if (trava === "TERMS_PENDING" && sessao) adiarAceite(sessao.usuarioId);
+  if (sessao) {
+    if (trava === "TERMS_PENDING") adiarAceite(sessao.usuarioId);
+    setSessao({
+      ...sessao,
+      ...(trava === "TERMS_PENDING" ? { aceitePendente: true } : { emailConfirmado: false }),
+    });
+  }
   void revalidarSessao();
 }
 

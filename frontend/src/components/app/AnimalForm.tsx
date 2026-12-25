@@ -341,7 +341,8 @@ export function AnimalForm({ animal, mode }: Props) {
         <Field label="Raça" htmlFor="animal-breed">
           <Select
             value={form.racaId ?? undefined}
-            onValueChange={(v) => set("racaId", v)}
+            // O Select avisa "" quando a troca de espécie esvazia a raça; o servidor quer null.
+            onValueChange={(v) => set("racaId", v || null)}
             disabled={!form.especieId || catalogos.isPending || catalogos.isError}
           >
             <SelectTrigger id="animal-breed">
@@ -524,11 +525,6 @@ export function AnimalForm({ animal, mode }: Props) {
             mode === "create"
               ? "O cadastro e as fotos já estão salvos, com o animal fora da vitrine."
               : "As alterações deste formulário ainda não foram salvas."
-          }
-          voltarPara={
-            createdAnimalId
-              ? `/dashboard/animais/${createdAnimalId}`
-              : `/dashboard/animais/${animal?.id ?? ""}`
           }
         />
       )}

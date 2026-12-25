@@ -302,7 +302,7 @@ function AnimalDetail() {
           ) : (
             <div className="mt-6 flex flex-col gap-2">
               {trava && (
-                <AvisoTrava key={trava} trava={trava} acao="pedir a adoção" voltarPara={currentPath} />
+                <AvisoTrava key={trava} trava={trava} acao="pedir a adoção" />
               )}
               {animal.status === "DISPONIVEL" && (
                 <Button
