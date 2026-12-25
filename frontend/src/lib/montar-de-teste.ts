@@ -1,7 +1,7 @@
 // Apoio dos testes de tela em __tests__/frontend; o site não importa este arquivo.
 // Fica aqui para importar React, router e query pelo nome público e receber as mesmas
 // cópias que as telas usam. Monta com o React do navegador sobre um DOM mínimo, para ver
-// a tela mudar depois de montada; clique, foco e medidas não funcionam nele.
+// a tela mudar depois de montada. Só diz quem recebeu o foco; clique e medidas não funcionam.
 import { createElement, type ComponentType } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -12,6 +12,8 @@ import {
   createRouter,
   RouterProvider,
 } from "@tanstack/react-router";
+
+const todos = (no: No): No[] => [no, ...no.filhos.flatMap(todos)];
 
 class No extends EventTarget {
   filhos: No[] = [];
@@ -71,29 +73,92 @@ class No extends EventTarget {
   removeAttribute(nome: string) {
     this.atributos.delete(nome);
   }
+  closest(nome: string): No | null {
+    return this.nodeName === nome.toUpperCase() ? this : (this.parentNode?.closest(nome) ?? null);
+  }
+  /** Só entende `[atributo="valor"]`. */
+  querySelector(seletor: string): No | null {
+    const [, nome, valor] = /^\[([\w-]+)="(.*)"\]$/.exec(seletor)!;
+    return todos(this).find((n) => n !== this && n.getAttribute(nome) === valor) ?? null;
+  }
+  // O Radix põe um `<select>` escondido nos formulários e avisa a tela por ele. Como no
+  // navegador, um valor sem opção correspondente vira "".
+  escolhido = "";
+  get options() {
+    return todos(this).filter((n) => n.nodeName === "OPTION");
+  }
+  dispatchEvent(evento: Event) {
+    if (this.nodeName === "SELECT" && evento.type === "change") this.escolher(this.escolhido);
+    return super.dispatchEvent(evento);
+  }
+  escolher(value: string) {
+    propsDe(this).onChange?.({ target: { value }, currentTarget: { value } });
+  }
+  scrollIntoView() {}
+  focus() {
+    documento.activeElement = this;
+  }
 }
 
 const documento = Object.assign(new No(9, "#document"), {
   visibilityState: "visible",
-  activeElement: null,
+  activeElement: null as No | null,
   defaultView: null as unknown,
+  // As opções do Select fechado são desenhadas a partir daqui.
+  body: new No(1, "BODY"),
+  head: new No(1, "HEAD"),
   createElement: (nome: string) => new No(1, nome.toUpperCase()),
   createElementNS: (_: string, nome: string) => new No(1, nome),
   createTextNode: (texto: string) => new No(3, "#text", texto),
   createComment: (texto: string) => new No(8, "#comment", texto),
 });
 
-/** O que o teste liga em `window` e `document` antes de montar. */
+/**
+ * O que o teste liga em `window` e `document` antes de montar. Tela com Select tem de ser
+ * importada depois disso (`await import`): o Radix confere o `document` ao ser carregado.
+ */
 export function navegadorMinimo() {
   const janela = Object.assign(new EventTarget(), {
     document: documento,
     location: { origin: "http://localhost", href: "http://localhost/" },
+    HTMLElement: No,
     HTMLIFrameElement: class {},
+    setTimeout: globalThis.setTimeout,
+    clearTimeout: globalThis.clearTimeout,
+    // Os campos do Radix dentro de formulário procuram estes.
+    HTMLSelectElement: class {
+      set value(valor: string) {
+        const select = this as unknown as No;
+        const existe = select.options.some((o) => propsDe(o).value === valor);
+        select.escolhido = existe ? valor : "";
+      }
+    },
+    HTMLInputElement: class {
+      set checked(_: boolean) {}
+    },
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
     scrollTo() {},
   });
   documento.defaultView = janela;
-  return { window: janela, document: documento, self: globalThis, scrollTo() {} };
+  class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+  return {
+    window: janela,
+    document: documento,
+    self: globalThis,
+    scrollTo() {},
+    ResizeObserver,
+    HTMLFormElement: class {},
+    DocumentFragment: class extends No {
+      constructor() {
+        super(11, "#document-fragment");
+      }
+    },
+    getComputedStyle: () => ({}),
+  };
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -103,7 +168,6 @@ const propsDe = (no: No): Props => {
   const chave = Object.keys(no).find((k) => k.startsWith("__reactProps"));
   return chave ? (no as unknown as Record<string, Props>)[chave] : {};
 };
-const todos = (no: No): No[] => [no, ...no.filhos.flatMap(todos)];
 
 /** Monta uma tela no endereço dado e devolve o texto que está nela a cada momento. */
 export async function montar(component: ComponentType, path: string, url: string) {
@@ -125,15 +189,27 @@ export async function montar(component: ComponentType, path: string, url: string
     // O React termina a limpeza logo depois, e ainda procura por window.
     await new Promise((pronto) => setTimeout(pronto, 20));
   };
-  /** Preenche os campos pelo nome e envia o formulário da tela. */
+  /** Preenche os campos pelo nome ou id e envia o formulário da tela. */
   const enviar = async (valores: Record<string, string>) => {
     const nos = todos(caixa);
     for (const [name, value] of Object.entries(valores)) {
-      const campo = nos.find((n) => n.nodeName === "INPUT" && propsDe(n).name === name)!;
+      const campo = nos.find((n) => propsDe(n).name === name || n.getAttribute("id") === name)!;
       await propsDe(campo).onChange({ type: "change", target: { name, value } });
     }
     const form = nos.find((n) => n.nodeName === "FORM")!;
     await propsDe(form).onSubmit({ preventDefault() {}, persist() {} });
   };
-  return { client, router, enviar, texto: () => caixa.textContent, desmontar };
+  /** Escolhe pelo valor, no Select de número `indice` da tela; falha se a opção não existir. */
+  const escolher = (indice: number, valor: string) => {
+    const select = todos(caixa).filter((n) => n.nodeName === "SELECT")[indice];
+    if (!select?.options.some((o) => propsDe(o).value === valor)) throw new Error("Sem a opção.");
+    select.escolher(valor);
+  };
+  /** O que está escrito no elemento com este `id`. */
+  const textoDe = (id: string) =>
+    todos(caixa).find((n) => n.getAttribute("id") === id)?.textContent ?? null;
+  const tocar = (rotulo: string) =>
+    propsDe(todos(caixa).find((n) => n.nodeName === "BUTTON" && n.textContent === rotulo)!).onClick({});
+  const foco = () => documento.activeElement?.getAttribute("id") ?? null;
+  return { client, router, enviar, escolher, textoDe, tocar, foco, texto: () => caixa.textContent, desmontar };
 }

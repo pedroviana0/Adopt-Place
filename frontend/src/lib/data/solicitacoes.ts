@@ -30,8 +30,12 @@ export async function fetchMinhasSolicitacoes(): Promise<AdopterRequestDTO[]> {
 
 // Backend enforces screening-required, animal-availability and duplicate guards
 // and returns a stable error code/message consumed by the caller.
+// Só se chama depois de a pessoa ler e confirmar a orientação (spec 013, RF-16).
 export async function criarSolicitacao(animalId: string): Promise<void> {
-  await apiRequest("/api/solicitacoes", { method: "POST", json: { animalId } });
+  await apiRequest("/api/solicitacoes", {
+    method: "POST",
+    json: { animalId, orientacaoConfirmada: true },
+  });
 }
 
 // ============================================================================
@@ -45,11 +49,10 @@ export async function criarSolicitacao(animalId: string): Promise<void> {
 // type so field names/optionality stay aligned to the backend DTO (which maps
 // the Prisma column typos `todosConordamAdocao`/`ciendeNaoRepassar` back to the
 // correct `todosConcordamAdocao`/`cienteNaoRepassar` at its boundary).
-export type OwnerRequestAdotante = Pick<
+export type TriagemAdotante = Pick<
   Adotante,
   | "id"
   | "nomeCompleto"
-  | "telefone"
   | "cidade"
   | "estado"
   | "triagemConcluida"
@@ -85,6 +88,20 @@ export type OwnerRequestAdotante = Pick<
   | "outrosAnimaisDescricao"
 >;
 
+/**
+ * Quanto dos dados do adotante o responsável vê (spec 013, contrato B2). Vem pronto do
+ * servidor: com vários pedidos da mesma pessoa vale o de maior acesso, então não se deduz
+ * do status. Nem de campo `null`, que também é resposta em branco.
+ */
+export type AcessoAdotante = "ANALISE" | "COMPLETO" | "REDUZIDO" | "EXPIRADO";
+
+export type OwnerRequestAdotante = TriagemAdotante & {
+  acesso: AcessoAdotante;
+  telefone: string | null;
+  endereco: string | null;
+  cep: string | null;
+};
+
 export interface OwnerRequestListItem {
   id: string;
   status: StatusSolicitacao;
@@ -104,7 +121,7 @@ export interface OwnerRequestDetail {
   adotante: OwnerRequestAdotante;
 }
 
-export type DecisaoSolicitacao = "APROVADA" | "RECUSADA";
+export type DecisaoSolicitacao = "APROVADA" | "RECUSADA" | "DESFAZER_APROVACAO";
 
 export async function fetchSolicitacoesGerenciadas(
   status?: StatusSolicitacao,
@@ -136,6 +153,10 @@ export async function decidirSolicitacao(
   });
 }
 
+/** Só se chama com as duas confirmações feitas pela pessoa (spec 013, RF-17). */
 export async function concluirAdocao(id: string): Promise<void> {
-  await apiRequest(`/api/solicitacoes/gerenciadas/${id}`, { method: "POST" });
+  await apiRequest(`/api/solicitacoes/gerenciadas/${id}`, {
+    method: "POST",
+    json: { documentoConferido: true, contratoAssinado: true },
+  });
 }

@@ -188,6 +188,12 @@ export async function revalidarSessao(): Promise<void> {
   if (perdeu) aoPerderSessao();
 }
 
+/** A própria pessoa mudou algo da conta aqui (aceite, e-mail): as outras abas releem também. */
+export function contaMudou(): Promise<void> {
+  avisarOutrasAbas();
+  return revalidarSessao();
+}
+
 /** Uma resposta 401 com alguém na tela: a sessão que se conhece já não vale. */
 export function conferirAposRecusa(status: number): void {
   if (status === 401 && cachedSessao) void revalidarSessao();

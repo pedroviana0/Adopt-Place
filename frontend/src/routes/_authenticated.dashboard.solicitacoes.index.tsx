@@ -9,6 +9,7 @@ import {
 import { StatusSolicitacaoBadge } from "@/components/app/StatusBadge";
 import { Button } from "@/components/ui/button";
 import { AsyncState } from "@/components/app/AsyncState";
+import { ConcluirAdocao } from "@/components/app/ConcluirAdocao";
 import { ConfirmDestructiveAction } from "@/components/app/ConfirmDestructiveAction";
 import { toast } from "sonner";
 import { formatarData } from "@/lib/date";
@@ -134,14 +135,12 @@ function Page() {
                     </>
                   )}
                   {s.status === "APROVADA" && (
-                    <ConfirmDestructiveAction
-                      title="Concluir esta adoção?"
-                      item={`${s.adotante.nomeCompleto} → ${s.animal.nome}`}
-                      consequence="O animal e a solicitação passarão ao estado final de adoção conforme as regras atuais."
-                      confirmLabel="Concluir adoção"
+                    <ConcluirAdocao
+                      adotante={s.adotante.nomeCompleto}
+                      animal={s.animal.nome}
                       disabled={busy}
-                      onConfirm={() => doConcluir(s.id)}
-                      trigger={<Button size="sm">Concluir adoção</Button>}
+                      tamanho="sm"
+                      onConcluir={() => doConcluir(s.id)}
                     />
                   )}
                 </div>

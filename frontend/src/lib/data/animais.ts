@@ -130,6 +130,8 @@ export interface OwnedAnimalSummary {
 export interface OwnedAnimalDetail extends OwnedAnimalSummary {
   descricao: string | null;
   criadoEm: string;
+  /** Cão ou gato já confirmado com 90 dias ou mais (spec 013, RF-18). */
+  idadeMinimaConfirmada: boolean;
   fotos: (OwnedFoto & { criadoEm: string })[];
 }
 
@@ -147,6 +149,8 @@ export interface AnimalInputDTO {
   // Opcionais: o backend mantem o valor atual quando ausentes (RF-013a).
   situacaoLT?: SituacaoLT;
   larTemporarioId?: string | null;
+  // Só vai na primeira publicação de cão ou gato (spec 013, RF-18).
+  idadeMinimaConfirmada?: true;
 }
 
 export type FiltroLT = SituacaoLT | "EM_LT_SEM_VINCULO";

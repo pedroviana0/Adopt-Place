@@ -1,6 +1,7 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { useRouterState } from "@tanstack/react-router";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { BotaoAceite } from "@/components/app/conta/BotaoAceite";
 import { ReenviarConfirmacao } from "@/components/app/conta/ReenviarConfirmacao";
 import { useSessao, useSessaoIndisponivel } from "@/lib/data/hooks";
 import {
@@ -29,7 +30,7 @@ export function FaixaConta() {
       {/* A região existe desde o começo: leitor de tela só anuncia o que entra em uma que já estava lá. */}
       <div role="status">{indisponivel && !areaLogada && <AvisoSemResposta />}</div>
       {sessao && pendente && !SEM_FAIXA.includes(path) && (
-        <AvisosDaConta sessao={sessao} path={path} />
+        <AvisosDaConta sessao={sessao} />
       )}
     </>
   );
@@ -65,10 +66,8 @@ export function AvisoSemResposta() {
 // vem antes porque se resolve ali mesmo.
 export function AvisosDaConta({
   sessao,
-  path,
 }: {
   sessao: Pick<SessaoUsuario, "email" | "aceitePendente">;
-  path: string;
 }) {
   return (
     <aside
@@ -81,11 +80,7 @@ export function AvisosDaConta({
             <p>
               <strong>Falta o seu aceite dos termos</strong> para anunciar animal ou pedir adoção.
             </p>
-            <Button asChild variant="outline" className="min-h-11 shrink-0 text-foreground">
-              <Link to="/aceite" search={{ next: path }}>
-                Ler e aceitar
-              </Link>
-            </Button>
+            <BotaoAceite rotulo="Ler e aceitar" className="shrink-0" />
           </>
         ) : (
           <>
