@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate, useRouter } from "@tanstack/react-router";
 import { z } from "zod";
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -17,7 +17,8 @@ import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
 import { destinoDoLogin } from "@/lib/caminho-interno";
-import { login } from "@/lib/data/sessao";
+import { ContaDesativada } from "@/components/app/conta/ContaDesativada";
+import { INACTIVE_MESSAGE, login } from "@/lib/data/sessao";
 import { toast } from "sonner";
 import { loginSchema, type LoginInput } from "@/lib/schemas/cadastro";
 
@@ -66,6 +67,8 @@ function LoginPage() {
     defaultValues: { email: "", senha: "" },
   });
 
+  const [desativada, setDesativada] = useState(false);
+
   const fazerLogin = async (email: string, senha: string) => {
     const sessao = await login(email, senha);
     const destino = destinoDoLogin(search.next);
@@ -76,10 +79,12 @@ function LoginPage() {
   };
 
   const onSubmit = async (data: LoginInput) => {
+    setDesativada(false);
     try {
       await fazerLogin(data.email, data.senha);
     } catch (e) {
-      toast.error(e instanceof Error ? e.message : "Erro no login");
+      if (e instanceof Error && e.message === INACTIVE_MESSAGE) setDesativada(true);
+      else toast.error(e instanceof Error ? e.message : "Erro no login");
     }
   };
 
@@ -113,6 +118,7 @@ function LoginPage() {
         <form onSubmit={form.handleSubmit(onSubmit)}>
           <GlassCardContent>
             <div className="flex flex-col gap-6">
+              {desativada && <ContaDesativada />}
               <div className="grid gap-2">
                 <Label htmlFor="email" className="text-white">
                   E-mail

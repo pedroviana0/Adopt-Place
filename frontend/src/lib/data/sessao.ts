@@ -9,7 +9,8 @@ import type { SessaoUsuario } from "../domain/types";
 // value is cached in memory for the current page life only.
 //
 
-const INACTIVE_MESSAGE =
+// Mesmo texto de lib/auth-credentials.ts. A tela mostra o dela: ver ContaDesativada.
+export const INACTIVE_MESSAGE =
   "Conta desativada. Entre em contato com o administrador";
 export const SESSAO_INDISPONIVEL_MESSAGE =
   "Não foi possível verificar sua conta agora. Tente de novo.";

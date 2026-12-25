@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { contatoDaEquipe } from "@/lib/contato";
 
 const LINKS = [
   { to: "/quem-somos", label: "Quem somos" },
@@ -7,6 +8,7 @@ const LINKS = [
 ] as const;
 
 export function Rodape() {
+  const contato = contatoDaEquipe();
   return (
     <footer className="border-t border-border/60 bg-card/40 px-4 py-6 text-center text-xs leading-relaxed text-muted-foreground">
       <img
@@ -24,6 +26,14 @@ export function Rodape() {
             {label}
           </Link>
         ))}
+        {contato && (
+          <a
+            href={`mailto:${contato}`}
+            className="inline-flex min-h-11 items-center text-sm underline-offset-4 hover:text-foreground hover:underline"
+          >
+            Fale com a equipe
+          </a>
+        )}
       </nav>
       AdoptPlace · Volta Redonda/RJ · TCC IFRJ Pinheiral 2026
     </footer>
