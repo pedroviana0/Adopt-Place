@@ -42,7 +42,7 @@ export function AvisoTrava({
             : `Para ${acao}, aceite os termos atuais.`}
         </strong>{" "}
         {trava === "EMAIL_NOT_CONFIRMED" &&
-          "Abra o link que enviamos para ele e depois tente de novo aqui."}
+          "Abra o link que chegar nele e depois tente de novo aqui. Se não chegar, peça outro."}
       </p>
       {observacao && <p>{observacao}</p>}
       {trava === "EMAIL_NOT_CONFIRMED" ? (
