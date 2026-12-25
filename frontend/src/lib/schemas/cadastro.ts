@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { addressSchema, cnpjSchema, cpfSchema, emailSchema, passwordSchema, personNameSchema, phoneSchema } from "./common";
+import { capacidadeSchema, addressSchema, cnpjSchema, cpfSchema, emailSchema, passwordSchema, personNameSchema, phoneSchema } from "./common";
 
 const cepSchema = z
   .string()
@@ -30,7 +30,7 @@ export const cadastroOrganizacaoSchema = z.object({
   cep: cepSchema,
   municipioId: z.string().optional(),
   responsavelNome: personNameSchema,
-  capacidadeMaxima: z.number({ invalid_type_error: "Informe um número inteiro." }).finite().int("Informe um número inteiro.").min(0, "Informe zero ou mais.").max(10000, "Informe no máximo 10.000.").optional(),
+  capacidadeMaxima: capacidadeSchema.optional(),
 });
 export type CadastroOrganizacaoInput = z.infer<typeof cadastroOrganizacaoSchema>;
 

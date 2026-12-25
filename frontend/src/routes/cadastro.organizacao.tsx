@@ -68,7 +68,7 @@ function Page() {
               <Input id="responsavelNome" maxLength={120} autoComplete="name" aria-invalid={Boolean(f.formState.errors.responsavelNome)} {...f.register("responsavelNome")} />
             </CadastroField>
             <CadastroField label="Capacidade máxima (opcional)" htmlFor="capacidadeMaxima" error={f.formState.errors.capacidadeMaxima?.message} hint="Quantidade máxima de animais sob cuidado simultâneo.">
-              <Input id="capacidadeMaxima" inputMode="numeric" maxLength={5} aria-invalid={Boolean(f.formState.errors.capacidadeMaxima)} {...f.register("capacidadeMaxima", { setValueAs: numeroOpcional })} />
+              <Input id="capacidadeMaxima" inputMode="numeric" aria-invalid={Boolean(f.formState.errors.capacidadeMaxima)} {...f.register("capacidadeMaxima", { setValueAs: numeroOpcional })} />
             </CadastroField>
           </div>
         </CadastroSection>
