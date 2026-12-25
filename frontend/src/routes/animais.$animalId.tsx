@@ -67,7 +67,7 @@ function AnimalDetail() {
   });
   const isAdopter = sessao?.tipoPerfil === "ADOTANTE";
   const favoritosQuery = useQuery({
-    queryKey: ["favoritos"],
+    queryKey: ["favoritos", sessao?.usuarioId],
     queryFn: fetchFavoritos,
     enabled: isAdopter,
   });

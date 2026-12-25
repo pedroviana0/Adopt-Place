@@ -10,6 +10,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useSessao } from "@/lib/data/hooks";
 import {
   fetchNotificacoes,
   marcarNotificacoesLidas,
@@ -30,8 +31,9 @@ function tempoRelativo(iso: string): string {
 
 export function NotificationBell() {
   const queryClient = useQueryClient();
+  const usuarioId = useSessao()?.usuarioId;
   const query = useQuery({
-    queryKey: ["notificacoes"],
+    queryKey: ["notificacoes", usuarioId],
     queryFn: fetchNotificacoes,
     refetchInterval: 60_000,
   });

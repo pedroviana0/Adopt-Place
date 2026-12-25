@@ -128,6 +128,11 @@ export function getSessao(): SessaoUsuario | null {
   return cachedSessao;
 }
 
+/** Já se sabe quem está na conta, ou que não há ninguém. */
+export function sessaoConhecida(): boolean {
+  return bootstrapped;
+}
+
 /** Verdadeiro quando a leitura falhou e não há sessão conhecida para mostrar. */
 export function sessaoIndisponivel(): boolean {
   return indisponivel && cachedSessao === null;
