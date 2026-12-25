@@ -340,7 +340,8 @@ export function AnimalForm({ animal, mode }: Props) {
         </Field>
         <Field label="Raça" htmlFor="animal-breed">
           <Select
-            value={form.racaId ?? undefined}
+            // Com undefined, o Select volta a mostrar a última raça que guardou por dentro.
+            value={form.racaId ?? ""}
             // O Select avisa "" quando a troca de espécie esvazia a raça; o servidor quer null.
             onValueChange={(v) => set("racaId", v || null)}
             disabled={!form.especieId || catalogos.isPending || catalogos.isError}

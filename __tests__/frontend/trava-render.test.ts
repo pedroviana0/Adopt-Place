@@ -99,6 +99,24 @@ describe("aviso de pendência com o formulário aberto", () => {
     expect(gravacoes).toMatchObject([{ nome: "Luke", cor: "Caramelo" }]);
   });
 
+  it.each([
+    ["TERMS_PENDING", { aceitePendente: false }, "Aceite registrado.", "confirme seu e-mail"],
+    ["EMAIL_NOT_CONFIRMED", { emailConfirmado: true }, "E-mail confirmado.", "aceite os termos atuais"],
+  ])("%s com as duas pendências: resolvida uma, diz qual falta", async (codigo, resolve, feito, falta) => {
+    const tela = await recusar(codigo, { aceitePendente: true, emailConfirmado: false });
+    await pausa();
+    user = { ...user, ...resolve };
+    voltarParaAAba();
+    await vi.waitFor(() => expect(tela.texto()).toContain(feito));
+    expect(tela.texto()).toContain(falta);
+    expect(tela.texto()).not.toContain("Agora você já pode");
+
+    user = { ...user, aceitePendente: false, emailConfirmado: true };
+    voltarParaAAba();
+    await vi.waitFor(() => expect(tela.texto()).toContain("Agora você já pode anunciar o animal"));
+    expect(tela.texto()).not.toContain(falta);
+  });
+
   it("sem resposta sobre a conta desde a recusa, o aviso aparece e fica", async () => {
     const tela = await recusar("TERMS_PENDING", { aceitePendente: true }, true);
     await pausa();

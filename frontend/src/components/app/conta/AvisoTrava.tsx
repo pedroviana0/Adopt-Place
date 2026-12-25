@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
 /**
  * O servidor recusou por pendência da conta (contrato A6). Fica na tela, ao
  * contrário de um toast, porque a pessoa precisa agir antes de tentar de novo. Quando
- * a sessão passa a dizer que a pendência acabou, vira a confirmação de que já pode.
+ * a sessão passa a dizer que ela acabou, mostra a outra, se houver, ou que já pode.
  */
 export function AvisoTrava({
   trava,
@@ -23,9 +23,13 @@ export function AvisoTrava({
 }) {
   const ref = useRef<HTMLDivElement>(null);
   const sessao = useSessao();
-  const resolvida =
-    sessao !== null &&
-    (trava === "EMAIL_NOT_CONFIRMED" ? sessao.emailConfirmado : !sessao.aceitePendente);
+  const pendente = (qual: Trava) =>
+    qual === "EMAIL_NOT_CONFIRMED" ? !sessao?.emailConfirmado : sessao?.aceitePendente !== false;
+  const outra = trava === "EMAIL_NOT_CONFIRMED" ? "TERMS_PENDING" : "EMAIL_NOT_CONFIRMED";
+  const falta = pendente(trava) ? trava : pendente(outra) ? outra : null;
+  const feito =
+    falta !== trava &&
+    (trava === "EMAIL_NOT_CONFIRMED" ? "E-mail confirmado." : "Aceite registrado.");
   // Num formulário longo, o aviso pode nascer fora da tela do celular.
   // As chaves importam: há navegador em que scrollIntoView devolve uma promessa, e o
   // React tentaria usá-la como função de limpeza.
@@ -34,8 +38,8 @@ export function AvisoTrava({
   }, []);
   // O foco estava no link que acabou de sair da tela. Se a pessoa já foi a outro campo, fica lá.
   useEffect(() => {
-    if (resolvida && document.activeElement === document.body) ref.current?.focus();
-  }, [resolvida]);
+    if (feito && document.activeElement === document.body) ref.current?.focus();
+  }, [feito, falta]);
 
   return (
     <div
@@ -44,21 +48,18 @@ export function AvisoTrava({
       tabIndex={-1}
       className={cn(
         "space-y-3 rounded-xl p-4 text-sm leading-relaxed",
-        resolvida
-          ? "bg-success-muted text-success-muted-foreground"
-          : "bg-warning-muted text-warning-muted-foreground",
+        falta
+          ? "bg-warning-muted text-warning-muted-foreground"
+          : "bg-success-muted text-success-muted-foreground",
       )}
     >
-      {resolvida ? (
+      {feito && (
         <p>
-          <strong>
-            {trava === "EMAIL_NOT_CONFIRMED" ? "E-mail confirmado." : "Aceite registrado."}
-          </strong>{" "}
-          Agora você já pode {acao}: tente de novo aqui.
+          <strong>{feito}</strong>{" "}
+          {falta ? "Ainda falta um passo." : `Agora você já pode ${acao}: tente de novo aqui.`}
         </p>
-      ) : (
-        <Pendencia trava={trava} acao={acao} observacao={observacao} />
       )}
+      {falta && <Pendencia trava={falta} acao={acao} observacao={observacao} />}
     </div>
   );
 }

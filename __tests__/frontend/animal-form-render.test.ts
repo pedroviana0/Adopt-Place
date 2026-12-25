@@ -1,11 +1,12 @@
 import { createElement } from "../../frontend/node_modules/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { montar, navegadorMinimo } from "../../frontend/src/lib/montar-de-teste";
 
 const especies = [
   { id: "e1", nome: "Cachorro", racas: [{ id: "r1", nome: "Poodle" }] },
   { id: "e2", nome: "Coelho", racas: [] },
+  { id: "e3", nome: "Gato", racas: [{ id: "r3", nome: "Siamês" }] },
 ];
 const animal = {
   id: "a1",
@@ -20,10 +21,11 @@ const animal = {
   fotos: [],
 };
 
-afterEach(() => vi.unstubAllGlobals());
+let gravacoes: unknown[];
+let tela: Awaited<ReturnType<typeof montar>>;
 
-it("trocar a espécie manda a raça vazia como null, que é o que o servidor aceita", async () => {
-  const gravacoes: unknown[] = [];
+beforeEach(async () => {
+  gravacoes = [];
   for (const [nome, valor] of Object.entries(navegadorMinimo())) vi.stubGlobal(nome, valor);
   vi.stubGlobal(
     "fetch",
@@ -33,16 +35,44 @@ it("trocar a espécie manda a raça vazia como null, que é o que o servidor ace
     }),
   );
   const { AnimalForm } = await import("../../frontend/src/components/app/AnimalForm");
-  const tela = await montar(
+  tela = await montar(
     () => createElement(AnimalForm, { mode: "edit", animal } as never),
     "/",
     "/",
   );
+});
+afterEach(async () => {
+  await tela.desmontar();
+  vi.unstubAllGlobals();
+});
+
+// O aviso do Select vem depois do desenho.
+const pausa = () => new Promise((pronto) => setTimeout(pronto, 50));
+
+it("trocar a espécie manda a raça vazia como null, que é o que o servidor aceita", async () => {
   await vi.waitFor(() => tela.escolher(0, "e2"));
   await vi.waitFor(() => expect(tela.texto()).toContain("Selecione a raça"));
-  // O aviso do Select vem depois do desenho.
-  await new Promise((pronto) => setTimeout(pronto, 50));
+  await pausa();
   await tela.enviar({});
   expect(gravacoes).toMatchObject([{ especieId: "e2", racaId: null }]);
-  await tela.desmontar();
+});
+
+it("voltar à espécie anterior não mostra a raça de antes: o que se vê é o que se grava", async () => {
+  await vi.waitFor(() => tela.escolher(0, "e3"));
+  await vi.waitFor(() => tela.escolher(1, "r3"));
+  await vi.waitFor(() => expect(tela.textoDe("animal-breed")).toBe("Siamês"));
+  await pausa();
+  for (const especie of ["e1", "e3"]) {
+    tela.escolher(0, especie);
+    await pausa();
+    expect(tela.textoDe("animal-breed")).toBe("Selecione a raça");
+  }
+  await tela.enviar({});
+  expect(gravacoes).toMatchObject([{ especieId: "e3", racaId: null }]);
+
+  // E a raça continua podendo ser escolhida.
+  tela.escolher(1, "r3");
+  await vi.waitFor(() => expect(tela.textoDe("animal-breed")).toBe("Siamês"));
+  await tela.enviar({});
+  expect(gravacoes[1]).toMatchObject({ especieId: "e3", racaId: "r3" });
 });

@@ -56,7 +56,11 @@ function Page() {
         focar
         icon={ScrollText}
         title={registrado ? "Aceite registrado" : "Seu aceite está em dia"}
-        description="Feche esta aba e volte à anterior: o que você preencheu continua lá."
+        description={
+          registrado
+            ? "Feche esta aba e volte à anterior: o que você preencheu continua lá."
+            : "Você já aceitou a versão atual dos textos. Pode fechar esta aba."
+        }
       >
         <Button type="button" variant="outline" className="min-h-11 w-full" onClick={seguir}>
           Ir para o início
