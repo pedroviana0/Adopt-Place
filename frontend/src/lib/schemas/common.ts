@@ -50,4 +50,4 @@ export const addressSchema = z.string().trim().min(3, "Informe um endereço vál
 
 /** Campo numérico que pode ficar em branco: vazio é ausente, e não um número inválido. */
 export const numeroOpcional = (valor: unknown) =>
-  valor === "" || valor == null ? undefined : Number(valor);
+  valor == null || String(valor).trim() === "" ? undefined : Number(valor);
