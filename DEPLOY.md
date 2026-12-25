@@ -30,6 +30,16 @@ Contas, pagamentos, segredos e qualquer ação em produção dependem do ok do P
 | `UPLOADTHING_TOKEN` | token V7 completo do app do UploadThing daquele ambiente (a chave `sk_...` não serve) |
 | `LOGIN_IP_HEADER` | opcional. Sem ela, vale só o limite de login por e-mail. Antes de criar, prove qual cabeçalho traz o IP do visitante |
 
+| `APP_URL` | URL pública do **frontend** daquele ambiente, com `https://`. É a base dos links enviados por e-mail |
+| `RESEND_API_KEY` | chave de envio do Resend, uma por ambiente |
+| `EMAIL_REMETENTE` | `AdoptPlace <nome@dominio>`, com o domínio já verificado no Resend |
+| `EMAIL_LIMITE_DIARIO` | opcional, padrão 100. Total de e-mails por dia; 30% ficam guardados para a redefinição de senha. Não passe do limite do plano do Resend |
+| `VITE_CONTATO_EMAIL` | opcional. Canal de contato citado nos e-mails; sem ela, nenhum contato é prometido |
+
+Sem `APP_URL`, `RESEND_API_KEY` ou `EMAIL_REMETENTE`, cadastro e login funcionam, mas nenhum e-mail
+sai: ninguém confirma a conta nem redefine a senha. O log do backend mostra `SEM_APP_URL` ou
+`SEM_CONFIGURACAO`.
+
 **Frontend**, todas lidas no build (mudou, precisa de novo deploy):
 
 | Nome | Produção | Demonstração |
@@ -142,6 +152,22 @@ O seed desloga todo mundo e troca os ids dos animais. Se a senha mudou, atualize
 5. Prova do encaminhamento em preview (seção abaixo) e merge.
 6. Frontend, com as variáveis de demo criadas antes no projeto da demo.
 7. Produção nova e cópia de segurança.
+
+### Ordem da spec 013, fatia A
+
+1. Domínio de envio verificado no Resend, com os registros de DNS que ele pedir.
+2. `APP_URL`, `RESEND_API_KEY`, `EMAIL_REMETENTE` e, se for o caso, `EMAIL_LIMITE_DIARIO` no backend.
+3. Cópia manual (`npm run backup:criar`) e a migration `20261224180000_contas_e_confianca_a`. Ela
+   retira a obrigação do CNPJ, então vale o passo 3 da lista acima: ensaiar na cópia restaurada.
+4. Envio real de teste, pelo painel do Resend ou por um ambiente que não seja a produção, para uma
+   caixa de fora do domínio. Conferir se chegou e se não caiu no spam.
+5. Merge. Em seguida, criar uma conta de teste no site e abrir o link recebido.
+
+**Voltar o código depois da primeira ONG sem CNPJ.** O código anterior a esta fatia espera um CNPJ em
+toda organização e não conhece a coluna vazia. Antes de voltar, conte as organizações sem CNPJ. Se
+houver alguma, prefira corrigir para a frente com um PR novo. Não preencha CNPJ inventado e não
+devolva a obrigação à coluna. Voltar o código também desliga a confirmação de e-mail e a saída das
+outras sessões ao trocar a senha.
 
 ### Provar o encaminhamento em preview
 
