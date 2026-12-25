@@ -826,42 +826,57 @@ describe.skipIf(!temBancoLocal)("fatia B da spec 013 no Postgres", () => {
       }
     });
 
-    it("pedido novo em corrida com a aprovacao nao fica pendente, na rota e na action", async () => {
+    it("pedido que chega com a aprovacao pela metade nao fica pendente", async () => {
       const corpo = (animalId: string) => ({ animalId, orientacaoConfirmada: true as const });
-      for (const pedirNovo of [
-        async (id: string) => void (await pedir(comCorpo(corpo(id)))),
-        async (id: string) => void (await createAdoptionRequest(corpo(id))),
-      ]) {
-        for (let volta = 0; volta < 4; volta += 1) {
-          const animal = await criarAnimal("ong");
-          const pedido = await criarPedido(
-            animal.id,
-            StatusSolicitacao.EM_ANALISE,
-            {},
-            c.outroAdotante.perfilId,
-          );
-          entrar(c.adotante);
-          const contexto = {
-            userId: c.ong.usuarioId,
-            tipoPerfil: TipoPerfil.ORGANIZACAO,
-            responsavelId: c.ong.perfilId,
-            organizacaoId: c.ong.perfilId,
-            acolhedorId: null,
-          };
-          const acoes = [
-            async () =>
-              void (await decideAdoptionRequest(pedido.id, { decision: "APROVADA" }, contexto)),
-            () => pedirNovo(animal.id),
-          ];
-          await emCorrida(animal.id, volta % 2 ? acoes.reverse() : acoes);
-          expect((await pedidoAtual(pedido.id)).status).toBe("APROVADA");
-          expect(
-            await prisma.solicitacaoAdocao.count({
-              where: { animalId: animal.id, status: "EM_ANALISE" },
-            }),
-          ).toBe(0);
-        }
+      entrar(c.adotante);
+      for (const [pedirNovo, recusa] of [
+        [
+          async (id: string) => ler(await pedir(comCorpo(corpo(id)))),
+          { status: 409, corpo: { error: { code: "ANIMAL_UNAVAILABLE" } } },
+        ],
+        [
+          (id: string) => createAdoptionRequest(corpo(id)),
+          { error: "Animal indisponível para adoção" },
+        ],
+      ] as const) {
+        const animal = await criarAnimal("ong");
+        let resposta: Promise<unknown> | undefined;
+        // O mesmo que a aprovacao grava, parado logo antes de confirmar.
+        await prisma.$transaction(
+          async (tx) => {
+            await tx.animal.update({
+              where: { id: animal.id },
+              data: { status: StatusAnimal.EM_PROCESSO_ADOCAO },
+            });
+            resposta = pedirNovo(animal.id);
+            await new Promise((resolve) => setTimeout(resolve, 500));
+          },
+          { timeout: 20_000 },
+        );
+        expect(await resposta).toMatchObject(recusa);
+        expect(await prisma.solicitacaoAdocao.count({ where: { animalId: animal.id } })).toBe(0);
       }
+    });
+
+    it("pedido que chega antes da aprovacao e recusado junto", async () => {
+      const animal = await criarAnimal("ong");
+      const pedido = await criarPedido(
+        animal.id,
+        StatusSolicitacao.EM_ANALISE,
+        {},
+        c.outroAdotante.perfilId,
+      );
+      entrar(c.adotante);
+      expect(
+        (await pedir(comCorpo({ animalId: animal.id, orientacaoConfirmada: true }))).status,
+      ).toBe(201);
+      entrar(c.ong);
+      expect((await decidirPedido(pedido.id, "APROVADA")).status).toBe(200);
+      expect(
+        await prisma.solicitacaoAdocao.count({
+          where: { animalId: animal.id, status: "EM_ANALISE" },
+        }),
+      ).toBe(0);
     });
 
     it("concluir aprovacao antiga guarda a data que ela tinha", async () => {
