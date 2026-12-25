@@ -62,7 +62,7 @@ export function Navbar() {
   const isAdopter = sessao?.tipoPerfil === "ADOTANTE";
   const isResponsible = sessao?.tipoPerfil === "ORGANIZACAO" || sessao?.tipoPerfil === "ACOLHEDOR";
   const unreadQuery = useQuery({
-    queryKey: ["mensagens-unread"],
+    queryKey: ["mensagens-unread", sessao?.usuarioId],
     queryFn: fetchUnreadCount,
     enabled: isAdopter,
     refetchInterval: 60_000,
@@ -203,7 +203,7 @@ export function Navbar() {
             </>
           ) : (
             <>
-              <NotificationBell />
+              <NotificationBell key={sessao.usuarioId} />
               <DropdownMenu modal={false}>
                 <DropdownMenuTrigger asChild>
                   <Button variant="ghost" size="sm" className="max-w-72 gap-2 rounded-full px-2">
