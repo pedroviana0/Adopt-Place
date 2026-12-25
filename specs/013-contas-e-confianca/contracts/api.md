@@ -38,9 +38,12 @@ Fonte comum de `backend` e `frontend`. Erros no formato atual: `{ "error": { "co
 - A base do link vem de variável (`APP_URL`), nunca do cabeçalho `Host`.
 - Administrador troca a senha por `/esqueci-senha`; não ganha tela de perfil nesta fatia. A senha dele tem 12 caracteres ou mais, também em `trocar-senha`.
 - **Limites de envio**, contados no banco e guardados com HMAC:
-  - por destino: 3 por hora para confirmação e 3 para senha. A chave ignora maiúsculas e o que vem depois de `+`; o endereço gravado na conta não muda;
-  - geral por dia: `EMAIL_LIMITE_DIARIO` (padrão 100), com 30% reservados à redefinição de senha, que o cadastro e a confirmação não podem usar;
-  - cadastro por IP, com `LOGIN_IP_HEADER` configurada: 10 por hora, 429.
+  - confirmação: 3 por hora por conta e por destino. A chave do destino ignora maiúsculas e o que vem depois de `+`; o endereço gravado na conta não muda;
+  - senha: 3 por hora pelo **endereço exato** da conta, contados só depois de achar a conta. Pedido para endereço sem conta não gasta limite de ninguém: senão, um anônimo bloquearia a recuperação de outra pessoa;
+  - aviso de troca de e-mail ao endereço antigo: só o limite por conta;
+  - geral por dia: `EMAIL_LIMITE_DIARIO` (padrão 100), com 30% reservados à redefinição de senha e ao aviso de troca de e-mail, que o cadastro e a confirmação não podem usar. O dia vira à meia-noite UTC, como a cota do Resend;
+  - por IP, com `LOGIN_IP_HEADER` configurada: cadastro, 10 por hora, 429; `esqueci-senha`, 10 por hora, mantendo o 202. A variável é **condição para abrir o cadastro ao público**, depois de provado qual cabeçalho traz o IP do visitante.
+  - Demonstração e site de teste ficam sem `RESEND_API_KEY`, ou com conta própria: a cota é por conta do Resend.
   - Acima do limite de destino ou do geral, o cadastro e a troca de e-mail continuam funcionando, sem envio, e o reenvio responde 429 ou 503.
 - Trocar o e-mail só grava se a senha conferida ainda for a atual; senão, 400 `WRONG_PASSWORD`.
 - Cadastro e troca de e-mail não dependem do envio: se ele falhar, a conta fica criada ou o e-mail trocado, e a pessoa usa o reenvio.
