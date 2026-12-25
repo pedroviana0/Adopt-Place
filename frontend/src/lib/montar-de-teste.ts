@@ -96,6 +96,15 @@ export function navegadorMinimo() {
   return { window: janela, document: documento, self: globalThis, scrollTo() {} };
 }
 
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Props = Record<string, any>;
+/** As propriedades que o React deu ao elemento: o DOM mínimo não dispara eventos por elas. */
+const propsDe = (no: No): Props => {
+  const chave = Object.keys(no).find((k) => k.startsWith("__reactProps"));
+  return chave ? (no as unknown as Record<string, Props>)[chave] : {};
+};
+const todos = (no: No): No[] => [no, ...no.filhos.flatMap(todos)];
+
 /** Monta uma tela no endereço dado e devolve o texto que está nela a cada momento. */
 export async function montar(component: ComponentType, path: string, url: string) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -116,5 +125,15 @@ export async function montar(component: ComponentType, path: string, url: string
     // O React termina a limpeza logo depois, e ainda procura por window.
     await new Promise((pronto) => setTimeout(pronto, 20));
   };
-  return { client, router, texto: () => caixa.textContent, desmontar };
+  /** Preenche os campos pelo nome e envia o formulário da tela. */
+  const enviar = async (valores: Record<string, string>) => {
+    const nos = todos(caixa);
+    for (const [name, value] of Object.entries(valores)) {
+      const campo = nos.find((n) => n.nodeName === "INPUT" && propsDe(n).name === name)!;
+      await propsDe(campo).onChange({ type: "change", target: { name, value } });
+    }
+    const form = nos.find((n) => n.nodeName === "FORM")!;
+    await propsDe(form).onSubmit({ preventDefault() {}, persist() {} });
+  };
+  return { client, router, enviar, texto: () => caixa.textContent, desmontar };
 }
