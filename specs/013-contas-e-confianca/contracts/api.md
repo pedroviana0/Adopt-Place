@@ -27,8 +27,8 @@ Fonte comum de `backend` e `frontend`. Erros no formato atual: `{ "error": { "co
 ### A5. Conta
 | Rota | Entrada | Resposta |
 |---|---|---|
-| `POST /api/conta/confirmar-email` | `{ token }`, sem login | 200; inválido, vencido ou usado: 400 `TOKEN_INVALID` |
-| `POST /api/conta/reenviar-confirmacao` | logado | 202; acima de 3 por hora: 429 `TOO_MANY_REQUESTS`; já confirmado: 409 `ALREADY_CONFIRMED` |
+| `POST /api/conta/confirmar-email` | `{ token }`, sem login | 200; inválido, vencido, substituído ou de e-mail já trocado: 400 `TOKEN_INVALID`. O mesmo link, repetido dentro do prazo, responde 200 sem mudar nada |
+| `POST /api/conta/reenviar-confirmacao` | logado | 202 só depois que o provedor aceitou o e-mail; falha no envio: 503 `EMAIL_UNAVAILABLE`, sem contar no limite; acima de 3 por hora: 429 `TOO_MANY_REQUESTS`; já confirmado: 409 `ALREADY_CONFIRMED` |
 | `POST /api/conta/esqueci-senha` | `{ email }` | **sempre** 202 com o mesmo corpo, também acima do limite. O trabalho roda depois da resposta |
 | `POST /api/conta/redefinir-senha` | `{ token, password }` | 200; 400 `TOKEN_INVALID`. Confirma também o e-mail |
 | `POST /api/conta/trocar-senha` | `{ senhaAtual, novaSenha }`, logado | 200; 400 `WRONG_PASSWORD`. Mesmo limite de tentativas do login: 429 `TOO_MANY_REQUESTS`. A pessoa entra de novo |
@@ -36,7 +36,8 @@ Fonte comum de `backend` e `frontend`. Erros no formato atual: `{ "error": { "co
 - Prazos: confirmação 24 horas, senha 1 hora. Token novo invalida os anteriores do mesmo tipo.
 - Links: `/confirmar-email#token=…` e `/redefinir-senha#token=…`. O token vai depois do `#`, que não chega a log nem a `Referer`.
 - A base do link vem de variável (`APP_URL`), nunca do cabeçalho `Host`.
-- Administrador troca a senha por `/esqueci-senha`; não ganha tela de perfil nesta fatia.
+- Administrador troca a senha por `/esqueci-senha`; não ganha tela de perfil nesta fatia. A senha dele tem 12 caracteres ou mais, também em `trocar-senha`.
+- Cadastro e troca de e-mail não dependem do envio: se ele falhar, a conta fica criada ou o e-mail trocado, e a pessoa usa o reenvio.
 
 ### A5b. `GET` e `PATCH /api/perfil`
 - **E-mail diferente do atual** (três perfis): exige `senhaAtual`; ausente ou errada, 400 `WRONG_PASSWORD`, com o limite de A5.
