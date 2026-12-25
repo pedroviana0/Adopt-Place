@@ -12,7 +12,7 @@ import {
   camposDeLocalizacao,
   resolverLocalizacaoOuFalhar,
 } from "@/lib/localizacao";
-import { ipDoVisitante, podeCadastrar } from "@/lib/login-rate-limit";
+import { cabeNoIp, ipDoVisitante } from "@/lib/login-rate-limit";
 import { normalizarNomeMunicipio } from "@/lib/municipios";
 import { prisma } from "@/lib/prisma";
 import {
@@ -262,7 +262,7 @@ export async function registerAdopter(
     return validationErrorState(parsed.error);
   }
 
-  if (!(await podeCadastrar(ipDoVisitante(await headers())))) {
+  if (!(await cabeNoIp("cadastro", ipDoVisitante(await headers())))) {
     return errorState("Muitas tentativas. Aguarde um pouco e tente de novo.");
   }
 

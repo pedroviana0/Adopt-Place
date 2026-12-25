@@ -10,7 +10,7 @@ import {
 import { muitasTentativas } from "@/lib/api/conta-http";
 import { LegalDesatualizadoError } from "@/lib/legal";
 import { LocationError } from "@/lib/localizacao";
-import { ipDoVisitante, podeCadastrar } from "@/lib/login-rate-limit";
+import { cabeNoIp, ipDoVisitante } from "@/lib/login-rate-limit";
 import { adopterRegistrationSchema } from "@/lib/schemas/adotante";
 import {
   fosterRegistrationSchema,
@@ -68,7 +68,7 @@ export async function POST(
     );
   }
 
-  if (!(await podeCadastrar(ipDoVisitante(request.headers)))) return muitasTentativas();
+  if (!(await cabeNoIp("cadastro", ipDoVisitante(request.headers)))) return muitasTentativas();
 
   try {
     const user =

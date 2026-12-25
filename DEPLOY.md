@@ -28,12 +28,11 @@ Contas, pagamentos, segredos e qualquer ação em produção dependem do ok do P
 | `NEXTAUTH_SECRET` | `openssl rand -base64 32`, um diferente por ambiente |
 | `NEXTAUTH_URL` | URL pública do **frontend** daquele ambiente |
 | `UPLOADTHING_TOKEN` | token V7 completo do app do UploadThing daquele ambiente (a chave `sk_...` não serve) |
-| `LOGIN_IP_HEADER` | opcional. Sem ela, vale só o limite de login por e-mail. Antes de criar, prove qual cabeçalho traz o IP do visitante |
-
+| `LOGIN_IP_HEADER` | nome do cabeçalho que traz o IP do visitante. **Condição para abrir o cadastro ao público**: sem ela, login, cadastro e "esqueci a senha" ficam sem limite por IP. Antes de criar, prove no ambiente publicado qual cabeçalho traz o IP e que o visitante não consegue escrevê-lo |
 | `APP_URL` | URL pública do **frontend** daquele ambiente, com `https://`. É a base dos links enviados por e-mail |
-| `RESEND_API_KEY` | chave de envio do Resend, uma por ambiente |
+| `RESEND_API_KEY` | chave de envio do Resend, só da produção. A cota é por conta do Resend: a demonstração e o site de teste ficam sem chave ou usam conta própria |
 | `EMAIL_REMETENTE` | `AdoptPlace <nome@dominio>`, com o domínio já verificado no Resend |
-| `EMAIL_LIMITE_DIARIO` | opcional, padrão 100. Total de e-mails por dia; 30% ficam guardados para a redefinição de senha. Não passe do limite do plano do Resend |
+| `EMAIL_LIMITE_DIARIO` | opcional, padrão 100. Total de e-mails por dia; 30% ficam guardados para a redefinição de senha e o aviso de troca de e-mail. O dia vira à meia-noite UTC. Não passe do limite do plano do Resend |
 | `VITE_CONTATO_EMAIL` | opcional. Canal de contato citado nos e-mails; sem ela, nenhum contato é prometido |
 
 Sem `APP_URL`, `RESEND_API_KEY` ou `EMAIL_REMETENTE`, cadastro e login funcionam, mas nenhum e-mail
@@ -157,6 +156,7 @@ O seed desloga todo mundo e troca os ids dos animais. Se a senha mudou, atualize
 
 1. Domínio de envio verificado no Resend, com os registros de DNS que ele pedir.
 2. `APP_URL`, `RESEND_API_KEY`, `EMAIL_REMETENTE` e, se for o caso, `EMAIL_LIMITE_DIARIO` no backend.
+   Antes de abrir o cadastro ao público, também `LOGIN_IP_HEADER`, já provada.
 3. Cópia manual (`npm run backup:criar`) e a migration `20261224180000_contas_e_confianca_a`. Ela
    retira a obrigação do CNPJ, então vale o passo 3 da lista acima: ensaiar na cópia restaurada.
 4. Envio real de teste, pelo painel do Resend ou por um ambiente que não seja a produção, para uma

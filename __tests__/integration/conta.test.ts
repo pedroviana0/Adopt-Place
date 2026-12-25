@@ -14,7 +14,12 @@ import { POST as trocar } from "@/app/api/conta/trocar-senha/route";
 import { PATCH as editarPerfil } from "@/app/api/perfil/route";
 import { getServerSession } from "@/lib/auth";
 import { authorizeCredentials } from "@/lib/auth-credentials";
-import { criarToken, enviarConfirmacao, enviarRedefinicao } from "@/lib/conta/tokens";
+import {
+  criarToken,
+  enviarConfirmacao,
+  enviarRedefinicao,
+  invalidarAnteriores,
+} from "@/lib/conta/tokens";
 import { depoisDaResposta } from "@/lib/depois-da-resposta";
 import { enviarEmail, type Email } from "@/lib/email/enviar";
 import { MAX_ENVIOS, MAX_FALHAS } from "@/lib/login-rate-limit";
@@ -57,6 +62,12 @@ async function novaConta(dados: Partial<Prisma.UsuarioCreateInput> = {}) {
     user: { id: usuario.id, email: "do-cookie@example.com", ativo: true },
   } as never);
   return usuario;
+}
+/** Token como o de um e-mail que o provedor aceitou. */
+async function emitir(...dados: Parameters<typeof criarToken>) {
+  const token = await criarToken(...dados);
+  if (token) await invalidarAnteriores(token);
+  return token;
 }
 const reler = (id: string) => prisma.usuario.findUniqueOrThrow({ where: { id } });
 
@@ -116,14 +127,14 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
 
     it("recusa token vencido, de outro tipo, substituido ou malformado", async () => {
       const { id, email } = await novaConta();
-      const vencido = (await criarToken(id, email, "CONFIRMAR_EMAIL"))!;
+      const vencido = (await emitir(id, email, "CONFIRMAR_EMAIL"))!;
       await prisma.tokenConta.updateMany({
         where: { usuarioId: id },
         data: { expiraEm: new Date(Date.now() - 1) },
       });
-      const substituido = (await criarToken(id, email, "CONFIRMAR_EMAIL"))!;
-      const valido = (await criarToken(id, email, "CONFIRMAR_EMAIL"))!;
-      const deSenha = (await criarToken(id, email, "REDEFINIR_SENHA"))!;
+      const substituido = (await emitir(id, email, "CONFIRMAR_EMAIL"))!;
+      const valido = (await emitir(id, email, "CONFIRMAR_EMAIL"))!;
+      const deSenha = (await emitir(id, email, "REDEFINIR_SENHA"))!;
 
       for (const token of [vencido, substituido, deSenha, "inventado", "", null]) {
         expect(await codigo(await confirmar(pedido({ token })))).toBe("TOKEN_INVALID");
@@ -135,8 +146,8 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
 
     it("link substituido nao vale nem com a conta ja confirmada; e nao serve para a senha", async () => {
       const { id, email } = await novaConta();
-      const substituido = (await criarToken(id, email, "CONFIRMAR_EMAIL"))!;
-      const token = (await criarToken(id, email, "CONFIRMAR_EMAIL"))!;
+      const substituido = (await emitir(id, email, "CONFIRMAR_EMAIL"))!;
+      const token = (await emitir(id, email, "CONFIRMAR_EMAIL"))!;
       const naSenha = await redefinir(pedido({ token, password: NOVA }));
       expect([naSenha.status, await codigo(naSenha)]).toEqual([400, "TOKEN_INVALID"]);
       expect((await reler(id)).versaoSessao).toBe(0);
@@ -148,7 +159,7 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
     it.each(["confirmar", "redefinir"])("%s ao mesmo tempo que outro link nao se travam", async (acao) => {
       const { id, email } = await novaConta();
       const tipo = acao === "confirmar" ? "CONFIRMAR_EMAIL" : "REDEFINIR_SENHA";
-      const token = (await criarToken(id, email, tipo))!;
+      const token = (await emitir(id, email, tipo))!;
       let resposta!: Promise<Response>;
       // Segura a conta, como criarToken e a troca de e-mail, e so depois os tokens.
       await prisma.$transaction(
@@ -198,7 +209,7 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
 
     it("pedidos simultaneos deixam um unico token valendo", async () => {
       const { id, email } = await novaConta();
-      await Promise.all(Array.from({ length: 5 }, () => criarToken(id, email, "CONFIRMAR_EMAIL")));
+      await Promise.all(Array.from({ length: 5 }, () => emitir(id, email, "CONFIRMAR_EMAIL")));
       expect(await prisma.tokenConta.count({ where: { usuarioId: id, usadoEm: null } })).toBe(1);
     });
   });
@@ -240,6 +251,86 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
       expect(caixa).toHaveLength(3);
     });
 
+    it("senha: pedidos para variacoes com + nao bloqueiam a dona do endereco", async () => {
+      const nome = randomUUID();
+      const { email } = await novaConta({ email: `${nome}@example.com` });
+      for (let i = 0; i < MAX_ENVIOS; i += 1) await enviarRedefinicao(`${nome}+x@example.com`);
+      expect(caixa).toEqual([]);
+      await enviarRedefinicao(email);
+      expect(caixa.map((e) => e.para)).toEqual([email]);
+      // Endereco sem conta nao deixa rastro no limite: sobram so as contagens acima.
+      const linhas = await prisma.tentativaLogin.count();
+      await enviarRedefinicao(`ninguem-${randomUUID()}@example.com`);
+      expect(await prisma.tentativaLogin.count()).toBe(linhas);
+    });
+
+    it("aviso de troca: usa a parte guardada e conta so por conta", async () => {
+      vi.stubEnv("EMAIL_LIMITE_DIARIO", "10");
+      for (let i = 0; i < 7; i += 1) {
+        const c = await novaConta();
+        expect(await enviarConfirmacao(c.id, c.email)).toBe("enviado");
+      }
+      caixa.length = 0;
+      const nome = randomUUID();
+      const avisados = [];
+      for (let i = 0; i < 2; i += 1) {
+        const { email } = await novaConta({ email: `${nome}+${i}@example.com` });
+        const troca = { email: `novo-${randomUUID()}@example.com`, senhaAtual: SENHA };
+        expect((await editarPerfil(pedido(troca))).status).toBe(200);
+        await terminar();
+        avisados.push(email);
+      }
+      expect(caixa.map((e) => e.para)).toEqual(avisados);
+    });
+
+    it("o dia da cota vira a meia-noite UTC", async () => {
+      vi.stubEnv("EMAIL_LIMITE_DIARIO", "1");
+      const [a, b, c] = [await novaConta(), await novaConta(), await novaConta()];
+      vi.useFakeTimers({ toFake: ["Date"] });
+      try {
+        vi.setSystemTime("2030-01-01T23:50:00.000Z");
+        await enviarRedefinicao(a.email);
+        await enviarRedefinicao(b.email);
+        expect(caixa.map((e) => e.para)).toEqual([a.email]);
+        vi.setSystemTime("2030-01-02T00:00:01.000Z");
+        await enviarRedefinicao(b.email);
+        expect(caixa.map((e) => e.para)).toEqual([a.email, b.email]);
+        vi.setSystemTime("2030-01-02T23:49:00.000Z");
+        await enviarRedefinicao(c.email);
+        expect(caixa).toHaveLength(2);
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it("esqueci a senha por IP: 10 por hora, sempre com a mesma resposta", async () => {
+      vi.stubEnv("LOGIN_IP_HEADER", "x-ip");
+      const { email } = await novaConta();
+      const pedir = async (para: string, ip: string) => {
+        const resposta = await esqueci(pedido({ email: para }, { "x-ip": ip }));
+        await terminar();
+        return [resposta.status, await resposta.text()];
+      };
+      const respostas = [];
+      for (let i = 0; i < 10; i += 1) respostas.push(await pedir("ninguem@example.com", "203.0.113.7"));
+      respostas.push(await pedir(email, "203.0.113.7"));
+      expect(caixa).toEqual([]);
+      respostas.push(await pedir(email, "203.0.113.8"));
+      expect(caixa).toHaveLength(1);
+      expect(new Set(respostas.map((r) => JSON.stringify(r))).size).toBe(1);
+      expect(respostas[0][0]).toBe(202);
+    });
+
+    it("reenvio recusado pelo provedor mantem o link anterior valendo", async () => {
+      const { id, email } = await novaConta();
+      expect((await reenviar()).status).toBe(202);
+      const anterior = tokenDe(caixa[0]);
+      vi.mocked(enviarEmail).mockResolvedValueOnce(false);
+      expect((await reenviar()).status).toBe(503);
+      expect((await confirmar(pedido({ token: anterior }))).status).toBe(200);
+      expect((await reler(id)).email).toBe(email);
+    });
+
     it("sem saldo, trocar o e-mail continua funcionando, sem envio", async () => {
       vi.stubEnv("EMAIL_LIMITE_DIARIO", "0");
       const { id } = await novaConta();
@@ -279,7 +370,7 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
 
     it("dois usos simultaneos do mesmo token trocam a senha uma vez", async () => {
       const { id, email } = await novaConta();
-      const token = (await criarToken(id, email, "REDEFINIR_SENHA"))!;
+      const token = (await emitir(id, email, "REDEFINIR_SENHA"))!;
       const senhas = Array.from({ length: 4 }, (_, i) => `senha-nova-${i}`);
       const status = await Promise.all(
         senhas.map(async (password) => (await redefinir(pedido({ token, password }))).status),
@@ -314,7 +405,7 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
   it("senha nova de administrador tem 12 caracteres, pelo link ou logado", async () => {
     const { id, email } = await novaConta();
     await prisma.usuario.update({ where: { id }, data: { tipoPerfil: "ADMIN" } });
-    const token = (await criarToken(id, email, "REDEFINIR_SENHA"))!;
+    const token = (await emitir(id, email, "REDEFINIR_SENHA"))!;
     const pelaConta = await trocar(pedido({ senhaAtual: SENHA, novaSenha: "onze-carac1" }));
     expect((await pelaConta.json()).error.fieldErrors.novaSenha[0]).toContain("12 caracteres");
     const peloLink = await redefinir(pedido({ token, password: "onze-carac1" }));
@@ -331,7 +422,7 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
   describe("trocar a senha", () => {
     it("exige a atual, encerra as sessoes e invalida link de redefinicao", async () => {
       const { id, email } = await novaConta();
-      const link = (await criarToken(id, email, "REDEFINIR_SENHA"))!;
+      const link = (await emitir(id, email, "REDEFINIR_SENHA"))!;
       const errada = await trocar(pedido({ senhaAtual: "outra", novaSenha: NOVA }));
       expect([errada.status, await codigo(errada)]).toEqual([400, "WRONG_PASSWORD"]);
       expect((await reler(id)).versaoSessao).toBe(0);
@@ -358,8 +449,8 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
     it("exige a senha atual, zera a confirmacao e avisa os dois enderecos", async () => {
       const { id, email } = await novaConta({ emailConfirmadoEm: new Date() });
       const antigos = [
-        (await criarToken(id, email, "CONFIRMAR_EMAIL"))!,
-        (await criarToken(id, email, "REDEFINIR_SENHA"))!,
+        (await emitir(id, email, "CONFIRMAR_EMAIL"))!,
+        (await emitir(id, email, "REDEFINIR_SENHA"))!,
       ];
       const novo = `novo-${randomUUID()}@example.com`;
       for (const senhaAtual of [undefined, "", "errada"]) {
@@ -381,7 +472,7 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
       expect((await redefinir(pedido({ token: antigos[1], password: NOVA }))).status).toBe(400);
       expect((await confirmar(pedido({ token: tokenDe(caixa[1]) }))).status).toBe(200);
       // Link pedido para o endereco antigo, criado depois da troca, nao existe.
-      expect(await criarToken(id, email, "CONFIRMAR_EMAIL")).toBeNull();
+      expect(await emitir(id, email, "CONFIRMAR_EMAIL")).toBeNull();
     });
 
     const pessoa = {
@@ -461,7 +552,7 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
         },
       });
       const { id, email } = await novaConta();
-      const token = (await criarToken(id, email, "REDEFINIR_SENHA"))!;
+      const token = (await emitir(id, email, "REDEFINIR_SENHA"))!;
       let soltar!: () => void;
       const presa = new Promise<void>((resolve) => (soltar = resolve));
       const cep = vi.fn(async () => {

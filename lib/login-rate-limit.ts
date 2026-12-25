@@ -24,11 +24,11 @@ const MAX_VOLTAS = 5;
 type Escopo = "email" | "ip";
 
 export const MAX_ENVIOS = 3;
-export const MAX_CADASTROS_IP = 10;
+export const MAX_PEDIDOS_IP = 10;
 const HORA_MS = 60 * 60 * 1000;
 const LIMITE_DIARIO_PADRAO = 100;
-// Parte do dia guardada para quem precisa recuperar a senha.
-const RESERVA_PARA_SENHA = 0.3;
+// Parte do dia guardada para redefinir a senha e avisar da troca de e-mail.
+const PARTE_GUARDADA = 0.3;
 
 // HMAC, e nao hash simples: sem o segredo do servidor, quem ler a tabela nao
 // consegue testar uma lista de e-mails para descobrir quais aparecem nela.
@@ -230,48 +230,58 @@ function caixaDeEntrada(email: string): string {
   return nome ? nome + dominio : email.toLowerCase();
 }
 
-/**
- * Tres e-mails de cada tipo por hora para a mesma caixa de entrada. Com
- * `usuarioId`, tambem por conta, para que trocar de endereco nao renove o limite.
- */
-export function reservarDestino(
-  tipo: "confirmacao" | "redefinicao" | "aviso",
-  email: string,
-  usuarioId?: string,
-): Promise<Reserva | null> {
-  const cota = (escopo: string, valor: string) => ({
-    chave: chaveDe(escopo, valor),
-    janelaMs: HORA_MS,
-    max: MAX_ENVIOS,
-  });
-  return reservar([
-    cota(tipo, caixaDeEntrada(email)),
-    ...(usuarioId ? [cota(`${tipo}-conta`, usuarioId)] : []),
+const porHora = (escopo: string, valor: string): Cota => ({
+  chave: chaveDe(escopo, valor),
+  janelaMs: HORA_MS,
+  max: MAX_ENVIOS,
+});
+
+/** Por caixa de entrada e por conta: trocar de endereco nao renova o limite. */
+export const reservarConfirmacao = (email: string, usuarioId: string) =>
+  reservar([
+    porHora("confirmacao", caixaDeEntrada(email)),
+    porHora("confirmacao-conta", usuarioId),
   ]);
-}
+
+/**
+ * Pelo endereco exato, e so depois de achar a conta. Qualquer pessoa pode pedir
+ * por qualquer endereco: juntar variacoes, ou contar as que nao tem conta,
+ * deixaria um estranho bloquear a recuperacao de outra pessoa.
+ */
+export const reservarRedefinicao = (email: string) => reservar([porHora("redefinicao", email)]);
+
+export const reservarAviso = (usuarioId: string) =>
+  reservar([porHora("aviso-conta", usuarioId)]);
 
 function limiteDiario(): number {
   const valor = process.env.EMAIL_LIMITE_DIARIO?.trim() ?? "";
   return /^\d+$/.test(valor) ? Number(valor) : LIMITE_DIARIO_PADRAO;
 }
 
-/** Total de e-mails do dia. So a redefinicao de senha alcanca a parte guardada. */
-export function reservarDia(uso: "senha" | "outros"): Promise<Reserva | null> {
+/**
+ * Total de e-mails do dia, que vira a meia-noite UTC, como a cota do provedor.
+ * So o uso essencial alcanca a parte guardada.
+ */
+export function reservarDia(uso: "essencial" | "comum"): Promise<Reserva | null> {
   const total = limiteDiario();
-  const cota = (nome: string, max: number) => ({
-    chave: chaveDe("dia", nome),
-    janelaMs: 24 * HORA_MS,
+  const agora = new Date();
+  const dia = agora.toISOString().slice(0, 10);
+  const fimDoDia = Date.parse(`${dia}T00:00:00.000Z`) + 24 * HORA_MS;
+  const cota = (nome: string, max: number): Cota => ({
+    chave: chaveDe("dia", `${dia}:${nome}`),
+    janelaMs: fimDoDia - agora.getTime(),
     max,
   });
   return reservar([
-    ...(uso === "outros"
-      ? [cota("outros", total - Math.ceil(total * RESERVA_PARA_SENHA))]
-      : []),
+    ...(uso === "comum" ? [cota("comum", total - Math.ceil(total * PARTE_GUARDADA))] : []),
     cota("total", total),
   ]);
 }
 
-/** Verdadeiro sem IP confiavel (ver `ipDoVisitante`). */
-export async function podeCadastrar(ip: string | null): Promise<boolean> {
-  return ip === null || (await contar(chaveDe("cadastro-ip", ip), HORA_MS)) <= MAX_CADASTROS_IP;
+/** Pedidos sem login por hora. Verdadeiro sem IP confiavel (ver `ipDoVisitante`). */
+export async function cabeNoIp(
+  acao: "cadastro" | "esqueci-senha",
+  ip: string | null,
+): Promise<boolean> {
+  return ip === null || (await contar(chaveDe(`${acao}-ip`, ip), HORA_MS)) <= MAX_PEDIDOS_IP;
 }

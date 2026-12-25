@@ -31,12 +31,12 @@ vi.mock("@/lib/localizacao", () => ({
 vi.mock("next/headers", () => ({ headers: async () => new Headers({ "x-ip": "203.0.113.7" }) }));
 vi.mock("@/lib/login-rate-limit", async (original) => ({
   ...(await original<typeof import("@/lib/login-rate-limit")>()),
-  podeCadastrar: vi.fn(),
+  cabeNoIp: vi.fn(),
 }));
 
 import { createOrganizationAccount, registerAdopter } from "@/lib/actions/auth-register";
 import { VERSOES_LEGAIS } from "@/lib/legal";
-import { podeCadastrar } from "@/lib/login-rate-limit";
+import { cabeNoIp } from "@/lib/login-rate-limit";
 import { prisma } from "@/lib/prisma";
 
 const findUser = vi.mocked(prisma.usuario.findUnique);
@@ -93,7 +93,7 @@ describe("createOrganizationAccount", () => {
 
 it("registerAdopter respeita o limite de cadastros por IP", async () => {
   vi.stubEnv("LOGIN_IP_HEADER", "x-ip");
-  vi.mocked(podeCadastrar).mockResolvedValue(false);
+  vi.mocked(cabeNoIp).mockResolvedValue(false);
   const formulario = new FormData();
   for (const [campo, valor] of Object.entries({
     email: "ana@example.com",
@@ -113,7 +113,7 @@ it("registerAdopter respeita o limite de cadastros por IP", async () => {
   }
   const estado = await registerAdopter({ ok: false }, formulario);
   expect(JSON.stringify(estado)).toContain("Muitas tentativas");
-  expect(podeCadastrar).toHaveBeenCalledWith("203.0.113.7");
+  expect(cabeNoIp).toHaveBeenCalledWith("cadastro", "203.0.113.7");
   expect(createUser).not.toHaveBeenCalled();
   vi.unstubAllEnvs();
 });
