@@ -188,7 +188,9 @@ export async function login(
   try {
     leitura = await lerSessao();
   } catch (erro) {
-    // O login passou, só não deu para ler a conta: a próxima leitura parte do zero.
+    // O login passou, só não deu para ler a conta: a próxima leitura parte do zero. A
+    // conta que estava antes na tela já não é a de quem entrou.
+    cachedSessao = null;
     bootstrapped = false;
     marcarIndisponivel();
     throw erro;

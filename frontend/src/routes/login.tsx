@@ -1,4 +1,4 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, Link, useRouter } from "@tanstack/react-router";
 import { z } from "zod";
 import { lazy, Suspense } from "react";
 import { useForm } from "react-hook-form";
@@ -16,6 +16,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { Label } from "@/components/ui/label";
+import { destinoDoLogin } from "@/lib/caminho-interno";
 import { login } from "@/lib/data/sessao";
 import { toast } from "sonner";
 import { loginSchema, type LoginInput } from "@/lib/schemas/cadastro";
@@ -58,7 +59,7 @@ const glassField =
 
 function LoginPage() {
   const search = Route.useSearch();
-  const navigate = useNavigate();
+  const router = useRouter();
   const form = useForm<LoginInput>({
     resolver: zodResolver(loginSchema),
     defaultValues: { email: "", senha: "" },
@@ -67,7 +68,8 @@ function LoginPage() {
   const fazerLogin = async (email: string, senha: string) => {
     await login(email, senha);
     toast.success("Bem-vindo(a)!");
-    navigate({ to: (search.next as string) ?? "/" });
+    // Pelo histórico, e não por `to`, para levar junto os parâmetros do endereço.
+    router.history.push(destinoDoLogin(search.next));
   };
 
   const onSubmit = async (data: LoginInput) => {

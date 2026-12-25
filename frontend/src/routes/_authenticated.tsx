@@ -1,14 +1,9 @@
-import { useEffect, useRef, useState } from "react";
-import {
-  createFileRoute,
-  Outlet,
-  redirect,
-  useNavigate,
-  useRouterState,
-} from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { createFileRoute, Outlet, redirect, useRouter } from "@tanstack/react-router";
 import { AsyncState } from "@/components/app/AsyncState";
 import { ensureSessaoLoaded, SESSAO_INDISPONIVEL_MESSAGE } from "@/lib/data/sessao";
 import { useSessao, useSessaoIndisponivel } from "@/lib/data/hooks";
+import { focarConteudo, irAoLoginSemSessao } from "@/lib/ir-ao-login";
 
 function AuthPending() {
   return (
@@ -27,39 +22,33 @@ function AuthPending() {
 function AuthenticatedLayout() {
   const sessao = useSessao();
   const indisponivel = useSessaoIndisponivel();
-  const navigate = useNavigate();
-  const path = useRouterState({ select: (s) => s.location.pathname });
-  // Página aberta direto pelo endereço, sem sessão: o beforeLoad não roda, então a ida
-  // ao login sai daqui. Só na montagem, para não disputar com quem acabou de sair da conta.
-  const caminhoInicial = useRef(path);
+  const router = useRouter();
+  // Página aberta direto pelo endereço: o beforeLoad não roda, então a ida ao login sai
+  // daqui. Só na montagem, para não disputar com quem acabou de sair da conta.
   useEffect(() => {
     let montado = true;
-    ensureSessaoLoaded().then(
-      (s) => {
-        if (!s && montado) {
-          navigate({ to: "/login", search: { next: caminhoInicial.current }, replace: true });
-        }
-      },
-      () => undefined,
-    );
+    void irAoLoginSemSessao(router, () => montado);
     return () => {
       montado = false;
     };
-  }, [navigate]);
+  }, [router]);
 
-  if (indisponivel) return <SessaoIndisponivel path={path} />;
+  if (indisponivel) return <SessaoIndisponivel />;
   if (!sessao) return <AuthPending />;
   return <Outlet />;
 }
 
-function SessaoIndisponivel({ path }: { path: string }) {
-  const navigate = useNavigate();
+export function SessaoIndisponivel() {
+  const router = useRouter();
   const [tentando, setTentando] = useState(false);
+  // O botão continua na tela durante a tentativa, para o foco não se perder.
   const tentar = async () => {
+    if (tentando) return;
     setTentando(true);
     try {
-      const s = await ensureSessaoLoaded();
-      if (!s) navigate({ to: "/login", search: { next: path } });
+      await ensureSessaoLoaded();
+      focarConteudo();
+      await irAoLoginSemSessao(router);
     } catch {
       // Continua nesta tela, com a mesma oferta.
     } finally {
@@ -69,9 +58,9 @@ function SessaoIndisponivel({ path }: { path: string }) {
   return (
     <div className="mx-auto w-full max-w-2xl px-4 py-10">
       <AsyncState
-        isLoading={tentando}
+        isLoading={false}
         isError
-        error={new Error(SESSAO_INDISPONIVEL_MESSAGE)}
+        error={new Error(tentando ? "Verificando sua conta…" : SESSAO_INDISPONIVEL_MESSAGE)}
         errorTitle="Sem resposta do servidor"
         onRetry={() => void tentar()}
       >
@@ -94,7 +83,7 @@ export const Route = createFileRoute("/_authenticated")({
       return; // Sem resposta não é "sem sessão": o layout mostra o erro e a nova tentativa.
     }
     if (!s) {
-      throw redirect({ to: "/login", search: { next: location.pathname } });
+      throw redirect({ to: "/login", search: { next: location.pathname + location.searchStr } });
     }
   },
   component: AuthenticatedLayout,
