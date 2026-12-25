@@ -13,6 +13,7 @@ import { AnimatePresence, MotionConfig, motion } from "framer-motion";
 
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { AvisoSemResposta } from "../components/app/AvisoSemResposta";
 import { Navbar } from "../components/app/Navbar";
 import { Toaster } from "../components/ui/sonner";
 
@@ -177,6 +178,7 @@ function RootComponent() {
             Pular para o conteúdo principal
           </a>
           <Navbar />
+          <AvisoSemResposta />
           <main id="main-content" tabIndex={-1} className="min-w-0 flex-1 overflow-clip">
             <AnimatePresence mode="wait" initial={false}>
               <motion.div

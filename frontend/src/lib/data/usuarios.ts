@@ -61,13 +61,31 @@ async function apiFetch(
 
 // ---- Registration: POST /api/cadastro/{tipo}, then real login (no auto-session) ----
 
+const CONTA_CRIADA = "CONTA_CRIADA";
+
+/** A conta já existe: falhar daqui em diante não pode soar como cadastro recusado. */
+async function entrarAposCadastro(email: string, senha: string): Promise<void> {
+  try {
+    await login(email, senha);
+  } catch (causa) {
+    const erro: ApiError = new Error(
+      "Sua conta foi criada, mas não conseguimos entrar agora. Entre com seu e-mail e senha.",
+      { cause: causa },
+    );
+    erro.code = CONTA_CRIADA;
+    throw erro;
+  }
+}
+
+export const contaFoiCriada = (erro: unknown) => (erro as ApiError | null)?.code === CONTA_CRIADA;
+
 export async function cadastrarAdotante(input: CadastroAdotanteInput): Promise<void> {
   const { senha, instagram, ...rest } = input;
   await apiFetch("/api/cadastro/adotante", {
     method: "POST",
     json: { ...rest, password: senha, ...(instagram ? { instagram } : {}) },
   });
-  await login(input.email, senha);
+  await entrarAposCadastro(input.email, senha);
 }
 
 export async function cadastrarOrganizacao(input: CadastroOrganizacaoInput): Promise<void> {
@@ -76,13 +94,13 @@ export async function cadastrarOrganizacao(input: CadastroOrganizacaoInput): Pro
     method: "POST",
     json: { ...rest, password: senha },
   });
-  await login(input.email, senha);
+  await entrarAposCadastro(input.email, senha);
 }
 
 export async function cadastrarAcolhedor(input: CadastroAcolhedorInput): Promise<void> {
   const { senha, ...rest } = input;
   await apiFetch("/api/cadastro/acolhedor", { method: "POST", json: { ...rest, password: senha } });
-  await login(input.email, senha);
+  await entrarAposCadastro(input.email, senha);
 }
 
 // ---- Profile: GET/PATCH /api/perfil (role inferred from session) ----

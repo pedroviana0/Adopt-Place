@@ -7,7 +7,8 @@ import { CadastroField, CadastroSection, CadastroShell, CadastroSubmit } from "@
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { cadastroOrganizacaoSchema, type CadastroOrganizacaoInput } from "@/lib/schemas/cadastro";
-import { cadastrarOrganizacao, type ApiError } from "@/lib/data/usuarios";
+import { numeroOpcional } from "@/lib/schemas/common";
+import { cadastrarOrganizacao, contaFoiCriada, type ApiError } from "@/lib/data/usuarios";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/cadastro/organizacao")({
@@ -24,6 +25,11 @@ function Page() {
       toast.success("Organização cadastrada!");
       navigate({ to: "/dashboard" });
     } catch (error) {
+      if (contaFoiCriada(error)) {
+        toast.warning((error as Error).message);
+        navigate({ to: "/login", search: { next: "/dashboard" } });
+        return;
+      }
       for (const [field, messages] of Object.entries((error as ApiError).fieldErrors ?? {})) {
         if (messages?.[0]) f.setError(field as keyof CadastroOrganizacaoInput, { type: "server", message: messages[0] }, { shouldFocus: true });
       }
@@ -61,8 +67,8 @@ function Page() {
             <CadastroField label="Nome do responsável" htmlFor="responsavelNome" error={f.formState.errors.responsavelNome?.message}>
               <Input id="responsavelNome" maxLength={120} autoComplete="name" aria-invalid={Boolean(f.formState.errors.responsavelNome)} {...f.register("responsavelNome")} />
             </CadastroField>
-            <CadastroField label="Capacidade máxima" htmlFor="capacidadeMaxima" error={f.formState.errors.capacidadeMaxima?.message} hint="Quantidade máxima de animais sob cuidado simultâneo.">
-              <Input id="capacidadeMaxima" type="number" min={0} max={10000} step={1} aria-invalid={Boolean(f.formState.errors.capacidadeMaxima)} {...f.register("capacidadeMaxima", { valueAsNumber: true })} />
+            <CadastroField label="Capacidade máxima (opcional)" htmlFor="capacidadeMaxima" error={f.formState.errors.capacidadeMaxima?.message} hint="Quantidade máxima de animais sob cuidado simultâneo.">
+              <Input id="capacidadeMaxima" inputMode="numeric" aria-invalid={Boolean(f.formState.errors.capacidadeMaxima)} {...f.register("capacidadeMaxima", { setValueAs: numeroOpcional })} />
             </CadastroField>
           </div>
         </CadastroSection>

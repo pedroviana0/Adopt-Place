@@ -1,6 +1,9 @@
-import { createFileRoute, Outlet, redirect } from "@tanstack/react-router";
-import { ensureSessaoLoaded } from "@/lib/data/sessao";
-import { useSessao } from "@/lib/data/hooks";
+import { useEffect, useState } from "react";
+import { createFileRoute, Outlet, redirect, useRouter } from "@tanstack/react-router";
+import { AsyncState } from "@/components/app/AsyncState";
+import { ensureSessaoLoaded, SESSAO_INDISPONIVEL_MESSAGE } from "@/lib/data/sessao";
+import { useSessao, useSessaoIndisponivel } from "@/lib/data/hooks";
+import { focarConteudo, irAoLoginSemSessao } from "@/lib/ir-ao-login";
 
 function AuthPending() {
   return (
@@ -18,8 +21,53 @@ function AuthPending() {
 // since protected leaves no longer render before the session exists.
 function AuthenticatedLayout() {
   const sessao = useSessao();
+  const indisponivel = useSessaoIndisponivel();
+  const router = useRouter();
+  // Página aberta direto pelo endereço: o beforeLoad não roda, então a ida ao login sai
+  // daqui. Só na montagem, para não disputar com quem acabou de sair da conta.
+  useEffect(() => {
+    let montado = true;
+    void irAoLoginSemSessao(router, () => montado);
+    return () => {
+      montado = false;
+    };
+  }, [router]);
+
+  if (indisponivel) return <SessaoIndisponivel />;
   if (!sessao) return <AuthPending />;
   return <Outlet />;
+}
+
+export function SessaoIndisponivel() {
+  const router = useRouter();
+  const [tentando, setTentando] = useState(false);
+  // O botão continua na tela durante a tentativa, para o foco não se perder.
+  const tentar = async () => {
+    if (tentando) return;
+    setTentando(true);
+    try {
+      await ensureSessaoLoaded();
+      focarConteudo();
+      await irAoLoginSemSessao(router);
+    } catch {
+      // Continua nesta tela, com a mesma oferta.
+    } finally {
+      setTentando(false);
+    }
+  };
+  return (
+    <div className="mx-auto w-full max-w-2xl px-4 py-10">
+      <AsyncState
+        isLoading={false}
+        isError
+        error={new Error(tentando ? "Verificando sua conta…" : SESSAO_INDISPONIVEL_MESSAGE)}
+        errorTitle="Sem resposta do servidor"
+        onRetry={() => void tentar()}
+      >
+        <span />
+      </AsyncState>
+    </div>
+  );
 }
 
 export const Route = createFileRoute("/_authenticated")({
@@ -28,9 +76,14 @@ export const Route = createFileRoute("/_authenticated")({
   // client-side loading gate above prevents the blank first paint.
   beforeLoad: async ({ location }) => {
     if (typeof window === "undefined") return;
-    const s = await ensureSessaoLoaded();
+    let s;
+    try {
+      s = await ensureSessaoLoaded();
+    } catch {
+      return; // Sem resposta não é "sem sessão": o layout mostra o erro e a nova tentativa.
+    }
     if (!s) {
-      throw redirect({ to: "/login", search: { next: location.pathname } });
+      throw redirect({ to: "/login", search: { next: location.pathname + location.searchStr } });
     }
   },
   component: AuthenticatedLayout,

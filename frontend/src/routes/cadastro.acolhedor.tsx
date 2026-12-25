@@ -7,7 +7,7 @@ import { CadastroField, CadastroSection, CadastroShell, CadastroSubmit } from "@
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { cadastroAcolhedorSchema, type CadastroAcolhedorInput } from "@/lib/schemas/cadastro";
-import { cadastrarAcolhedor, type ApiError } from "@/lib/data/usuarios";
+import { cadastrarAcolhedor, contaFoiCriada, type ApiError } from "@/lib/data/usuarios";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/cadastro/acolhedor")({
@@ -24,6 +24,11 @@ function Page() {
       toast.success("Acolhedor cadastrado!");
       navigate({ to: "/dashboard" });
     } catch (error) {
+      if (contaFoiCriada(error)) {
+        toast.warning((error as Error).message);
+        navigate({ to: "/login", search: { next: "/dashboard" } });
+        return;
+      }
       for (const [field, messages] of Object.entries((error as ApiError).fieldErrors ?? {})) {
         if (messages?.[0]) f.setError(field as keyof CadastroAcolhedorInput, { type: "server", message: messages[0] }, { shouldFocus: true });
       }
