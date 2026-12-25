@@ -115,7 +115,7 @@ function LoginPage() {
           </GlassCardAction>
         </GlassCardHeader>
 
-        <form onSubmit={form.handleSubmit(onSubmit)}>
+        <form method="post" onSubmit={form.handleSubmit(onSubmit)}>
           <GlassCardContent>
             <div className="flex flex-col gap-6">
               {desativada && <ContaDesativada />}

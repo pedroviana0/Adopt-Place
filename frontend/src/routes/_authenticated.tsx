@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { createFileRoute, Outlet, redirect, useRouter, useRouterState } from "@tanstack/react-router";
 import { devePedirAceite } from "@/lib/data/conta";
 import { AsyncState } from "@/components/app/AsyncState";
@@ -44,7 +44,12 @@ function AuthenticatedLayout() {
 
   if (indisponivel) return <SessaoIndisponivel />;
   if (!sessao || pedirAceite) return <AuthPending />;
-  return <Outlet />;
+  // A chave recomeça a página quando a conta muda: nada digitado em uma passa para a outra.
+  return (
+    <Fragment key={sessao.usuarioId}>
+      <Outlet />
+    </Fragment>
+  );
 }
 
 export function SessaoIndisponivel() {

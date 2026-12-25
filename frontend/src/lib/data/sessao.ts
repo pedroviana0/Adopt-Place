@@ -37,6 +37,16 @@ let bootstrapped = false;
 // A última leitura falhou sem resposta sobre a sessão: não se sabe se há uma ou não.
 let indisponivel = false;
 let bootstrapPromise: Promise<SessaoUsuario | null> | null = null;
+// Muda a cada sessão gravada: a resposta de uma leitura que começou antes é descartada.
+let geracao = 0;
+// Ligados por vigiarSessao, só no navegador.
+let avisarOutrasAbas: () => void = () => undefined;
+let aoPerderSessao: () => void = () => undefined;
+
+export function ligarVigia(avisar: () => void, perdeu: () => void): void {
+  avisarOutrasAbas = avisar;
+  aoPerderSessao = perdeu;
+}
 
 function emit(): void {
   for (const l of listeners) l();
@@ -122,6 +132,7 @@ export function sessaoIndisponivel(): boolean {
 }
 
 export function setSessao(s: SessaoUsuario | null): void {
+  geracao += 1;
   cachedSessao = s;
   bootstrapped = true;
   indisponivel = false;
@@ -158,12 +169,21 @@ export async function refreshSessao(): Promise<SessaoUsuario | null> {
 }
 
 /**
- * Relê a sessão sem derrubar ninguém: se a leitura falhar, fica a que já estava.
- * Para atualizar os avisos da conta depois de confirmar o e-mail ou aceitar os termos.
+ * Relê a sessão: outra aba pode ter saído ou trocado de conta, ou o acesso pode ter
+ * vencido. Se a leitura falhar, fica a que já estava.
  */
 export async function revalidarSessao(): Promise<void> {
-  const { sessao } = await lerSessao().catch(() => ({ sessao: null }));
-  if (sessao && cachedSessao?.usuarioId === sessao.usuarioId) setSessao(sessao);
+  const inicio = geracao;
+  const leitura = await lerSessao().catch(() => null);
+  if (!leitura || geracao !== inicio) return;
+  const perdeu = cachedSessao !== null && leitura.sessao === null;
+  setSessao(leitura.sessao);
+  if (perdeu) aoPerderSessao();
+}
+
+/** Uma resposta 401 com alguém na tela: a sessão que se conhece já não vale. */
+export function conferirAposRecusa(status: number): void {
+  if (status === 401 && cachedSessao) void revalidarSessao();
 }
 
 export async function login(
@@ -200,12 +220,14 @@ export async function login(
   if (!res.ok || /[?&]error=/.test(url)) {
     throw new Error(INVALID_CREDENTIALS_MESSAGE);
   }
+  avisarOutrasAbas();
   let leitura: Leitura;
   try {
     leitura = await lerSessao();
   } catch (erro) {
     // O login passou, só não deu para ler a conta: a próxima leitura parte do zero. A
     // conta que estava antes na tela já não é a de quem entrou.
+    geracao += 1;
     cachedSessao = null;
     bootstrapped = false;
     marcarIndisponivel();
@@ -236,5 +258,6 @@ export async function logout(): Promise<void> {
     // Even if the network signout call fails, clear local session below.
   } finally {
     setSessao(null);
+    avisarOutrasAbas();
   }
 }

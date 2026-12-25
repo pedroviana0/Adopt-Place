@@ -58,7 +58,7 @@ function Page() {
 
   return (
     <CadastroShell icon={Home} eyebrow="Um lar temporário transforma vidas" title="Cadastro de acolhedor" description="Crie seu perfil para divulgar animais resgatados e encontrar famílias responsáveis para eles.">
-      <form noValidate onSubmit={f.handleSubmit(onSubmit)} className="mt-8 space-y-6">
+      <form method="post" noValidate onSubmit={f.handleSubmit(onSubmit)} className="mt-8 space-y-6">
         <CadastroSection icon={UserRound} title="Dados pessoais" description="Informações de identificação, contato e acesso.">
           <CadastroField label="Nome completo" htmlFor="nomeCompleto" error={f.formState.errors.nomeCompleto?.message}>
             <Input id="nomeCompleto" maxLength={120} autoComplete="name" aria-invalid={Boolean(f.formState.errors.nomeCompleto)} {...f.register("nomeCompleto")} />
