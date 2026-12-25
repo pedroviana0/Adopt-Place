@@ -171,4 +171,6 @@ vi.mock("@/lib/auth", () => ({
 // Mock getServerSession - cada teste sobrescreve conforme necessario
 vi.mock("next-auth", () => ({
   getServerSession: vi.fn(),
+  AuthError: class extends Error {},
+  CredentialsSignin: class extends Error {},
 }));
