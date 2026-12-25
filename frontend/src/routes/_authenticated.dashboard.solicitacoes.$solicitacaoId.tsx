@@ -10,13 +10,22 @@ import {
   fetchSolicitacaoGerenciada,
   decidirSolicitacao,
   concluirAdocao,
+  type DecisaoSolicitacao,
 } from "@/lib/data/solicitacoes";
 import { StatusSolicitacaoBadge } from "@/components/app/StatusBadge";
 import { DadosDoAdotante } from "@/components/app/DadosDoAdotante";
 import { AsyncState } from "@/components/app/AsyncState";
 import { ConcluirAdocao } from "@/components/app/ConcluirAdocao";
+import { DesfazerAprovacao } from "@/components/app/DesfazerAprovacao";
 import { ConfirmDestructiveAction } from "@/components/app/ConfirmDestructiveAction";
+import { codigoDoErro } from "@/lib/data/conta";
 import { formatarData } from "@/lib/date";
+
+const DECIDIDO: Record<DecisaoSolicitacao, string> = {
+  APROVADA: "Solicitação aprovada",
+  RECUSADA: "Solicitação recusada",
+  DESFAZER_APROVACAO: "Aprovação desfeita. O animal está fora da vitrine.",
+};
 
 export const Route = createFileRoute("/_authenticated/dashboard/solicitacoes/$solicitacaoId")({
   head: () => ({
@@ -33,7 +42,7 @@ function Page() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const [obs, setObs] = useState("");
-  const [saving, setSaving] = useState<"apr" | "rec" | "con" | null>(null);
+  const [saving, setSaving] = useState<DecisaoSolicitacao | "con" | null>(null);
 
   const solicitacaoQuery = useQuery({
     queryKey: ["solicitacao-gerenciada", solicitacaoId],
@@ -60,21 +69,26 @@ function Page() {
 
   const solic = solicitacaoQuery.data;
 
-  const afterMutation = async (msg: string) => {
+  const reler = async () => {
     await queryClient.invalidateQueries({ queryKey: ["solicitacoes-gerenciadas"] });
     await queryClient.invalidateQueries({ queryKey: ["solicitacao-gerenciada", solicitacaoId] });
+  };
+  const afterMutation = async (msg: string) => {
+    await reler();
     toast.success(msg);
     navigate({ to: "/dashboard/solicitacoes" });
   };
 
-  const decidir = async (decisao: "APROVADA" | "RECUSADA", throwOnError = false) => {
-    setSaving(decisao === "APROVADA" ? "apr" : "rec");
+  const decidir = async (decisao: DecisaoSolicitacao, observacoes: string, throwOnError = false) => {
+    setSaving(decisao);
     try {
-      await decidirSolicitacao(solicitacaoId, decisao, obs || undefined);
-      await afterMutation(decisao === "APROVADA" ? "Solicitação aprovada" : "Solicitação recusada");
+      await decidirSolicitacao(solicitacaoId, decisao, observacoes || undefined);
+      await afterMutation(DECIDIDO[decisao]);
     } catch (e) {
       const message = e instanceof Error ? e.message : "Erro";
       toast.error(message);
+      // Outra pessoa decidiu antes: a tela passa a mostrar como o pedido está.
+      if (codigoDoErro(e) === "INVALID_TRANSITION") void reler();
       if (throwOnError) throw new Error(message);
     } finally {
       setSaving(null);
@@ -145,8 +159,8 @@ function Page() {
           <Textarea id="obs" rows={3} maxLength={1000} value={obs} onChange={(e) => setObs(e.target.value)} aria-describedby="obs-limit" />
           <p id="obs-limit" className="mt-1 text-right text-xs text-muted-foreground">{obs.length}/1000</p>
           <div className="mt-3 flex flex-wrap gap-2">
-            <Button disabled={saving !== null} onClick={() => decidir("APROVADA")}>
-              {saving === "apr" ? "Aprovando..." : "Aprovar"}
+            <Button disabled={saving !== null} onClick={() => decidir("APROVADA", obs)}>
+              {saving === "APROVADA" ? "Aprovando..." : "Aprovar"}
             </Button>
             <ConfirmDestructiveAction
               title="Recusar esta solicitação?"
@@ -154,7 +168,7 @@ function Page() {
               consequence="A observação informada e a decisão serão registradas para o adotante."
               confirmLabel="Recusar solicitação"
               disabled={saving !== null}
-              onConfirm={() => decidir("RECUSADA", true)}
+              onConfirm={() => decidir("RECUSADA", obs, true)}
               trigger={<Button variant="outline">Recusar</Button>}
             />
           </div>
@@ -168,6 +182,17 @@ function Page() {
             disabled={saving !== null}
             onConcluir={concluir}
           />
+          <div className="mt-5 border-t pt-3">
+            <p className="text-sm text-muted-foreground">A adoção não vai mais acontecer?</p>
+            <div className="-ml-2">
+              <DesfazerAprovacao
+                adotante={solic.adotante.nomeCompleto}
+                animal={solic.animal.nome}
+                disabled={saving !== null}
+                onDesfazer={(observacoes) => decidir("DESFAZER_APROVACAO", observacoes, true)}
+              />
+            </div>
+          </div>
         </div>
       )}
       {solic.observacoes && (

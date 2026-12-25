@@ -52,7 +52,7 @@ describe("documentos e saúde: o erro aparece no campo, que recebe o foco", () =
 
   const conferir = async (campo: string, texto: string) => {
     await vi.waitFor(() => expect(tela.texto()).toContain(texto));
-    expect(tela.foco()).toBe(campo);
+    await vi.waitFor(() => expect(tela.foco()).toBe(campo));
   };
 
   it("documentos: animal, tipo e arquivo, na ordem da tela", async () => {

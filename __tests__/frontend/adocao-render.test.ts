@@ -13,6 +13,7 @@ import { pedeIdadeMinima } from "../../frontend/src/lib/animal-taxonomy";
 import {
   concluirAdocao,
   criarSolicitacao,
+  decidirSolicitacao,
   type AcessoAdotante,
 } from "../../frontend/src/lib/data/solicitacoes";
 import { renderComponente, renderRota } from "../../frontend/src/lib/render-de-teste";
@@ -61,6 +62,19 @@ describe("corpo dos pedidos", () => {
         "/api/solicitacoes/gerenciadas/s1",
         { documentoConferido: true, contratoAssinado: true },
       ],
+    ]);
+  });
+});
+
+describe("desfazer aprovação", () => {
+  it("manda a decisão do contrato, com a observação só se houver", async () => {
+    const fetch = vi.fn(async (_url: string, _init: RequestInit) => new Response("{}"));
+    vi.stubGlobal("fetch", fetch);
+    await decidirSolicitacao("s1", "DESFAZER_APROVACAO");
+    await decidirSolicitacao("s1", "DESFAZER_APROVACAO", "A família mudou de cidade.");
+    expect(fetch.mock.calls.map(([, init]) => [init.method, JSON.parse(String(init.body))])).toEqual([
+      ["PATCH", { decision: "DESFAZER_APROVACAO" }],
+      ["PATCH", { decision: "DESFAZER_APROVACAO", observacoes: "A família mudou de cidade." }],
     ]);
   });
 });

@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { AnimalPhotoInput } from "@/components/app/AnimalPhotoInput";
@@ -20,6 +20,9 @@ import { fetchCatalogosGerenciamento } from "@/lib/data/catalogos";
 import { codigoDoErro, receberTrava, travaDoErro, type Trava } from "@/lib/data/conta";
 import { useSessao } from "@/lib/data/hooks";
 import { Confirmacao } from "@/components/app/Confirmacao";
+import { ExternalLink } from "lucide-react";
+import { ErroDoCampo } from "@/components/app/ErroDoCampo";
+import { useErroDeCampo } from "@/lib/use-erro-de-campo";
 import { AvisoTrava } from "@/components/app/conta/AvisoTrava";
 import { fetchLaresTemporarios } from "@/lib/data/lares-temporarios";
 import {
@@ -69,6 +72,7 @@ export function AnimalForm({ animal, mode }: Props) {
   });
   const [saving, setSaving] = useState(false);
   const [trava, setTrava] = useState<Trava | null>(null);
+  const { formulario, acusar, limpar, marcar, erroDe } = useErroDeCampo();
   const [photos, setPhotos] = useState<File[]>([]);
   const [createdAnimalId, setCreatedAnimalId] = useState<string | null>(null);
   // Fotos que ja chegaram ao servidor. Se o envio falhar no meio, uma nova
@@ -202,6 +206,7 @@ export function AnimalForm({ animal, mode }: Props) {
     let persistedAnimalId = createdAnimalId;
     setSaving(true);
     setTrava(null);
+    limpar();
     try {
       if (mode === "create") {
         // O animal precisa existir para receber fotos, mas só pode ser
@@ -272,6 +277,12 @@ export function AnimalForm({ animal, mode }: Props) {
         return;
       }
       const message = err instanceof Error ? err.message : "Erro ao salvar";
+      if (codigoDoErro(err) === "ADOPTION_IN_PROGRESS") {
+        // O pedido pode ter sido aprovado com esta tela aberta: relê o status atual do animal.
+        void queryClient.invalidateQueries({ queryKey: ["animal-gerenciado", animal?.id] });
+        acusar("animal-status", message);
+        return;
+      }
       toast.error(
         mode === "create" && persistedAnimalId
           ? `O animal foi salvo, mas o envio das fotos não foi concluído. Tente novamente — as fotos que já subiram não serão duplicadas. ${message}`
@@ -283,7 +294,7 @@ export function AnimalForm({ animal, mode }: Props) {
   };
 
   return (
-    <form method="post" onSubmit={onSubmit} noValidate className="space-y-6" aria-busy={saving}>
+    <form ref={formulario} method="post" onSubmit={onSubmit} noValidate className="space-y-6" aria-busy={saving}>
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Nome" htmlFor="animal-name" required>
           <Input
@@ -398,8 +409,14 @@ export function AnimalForm({ animal, mode }: Props) {
           />
         </Field>
         <Field label="Status" htmlFor="animal-status" required>
-          <Select value={form.status} onValueChange={(v) => set("status", v as StatusAnimal)}>
-            <SelectTrigger id="animal-status">
+          <Select
+            value={form.status}
+            onValueChange={(v) => {
+              set("status", v as StatusAnimal);
+              limpar();
+            }}
+          >
+            <SelectTrigger id="animal-status" {...marcar("animal-status", "animal-status-help")}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -413,6 +430,25 @@ export function AnimalForm({ animal, mode }: Props) {
           <p id="animal-status-help" className="mt-1 text-xs text-muted-foreground">
             {statusAnimalHelp[form.status]}
           </p>
+          <ErroDoCampo campo="animal-status" texto={erroDe("animal-status")} />
+          {erroDe("animal-status") && animal && (
+            <div className="mt-1 text-xs text-muted-foreground">
+              <p>
+                Nada foi salvo ainda. Para salvar só os outros campos, deixe o status em “
+                {statusAnimalLabel[animal.status]}”.
+              </p>
+              <Link
+                to="/dashboard/solicitacoes"
+                target="_blank"
+                rel="noopener"
+                className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-primary underline underline-offset-4"
+              >
+                Ver os pedidos de adoção
+                <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                <span className="sr-only"> (abre em outra aba)</span>
+              </Link>
+            </div>
+          )}
         </Field>
         {pedirIdade && (
           <div className="rounded-xl border bg-surface-subtle px-4 py-2 md:col-span-2">

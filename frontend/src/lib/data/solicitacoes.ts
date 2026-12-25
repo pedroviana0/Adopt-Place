@@ -121,7 +121,7 @@ export interface OwnerRequestDetail {
   adotante: OwnerRequestAdotante;
 }
 
-export type DecisaoSolicitacao = "APROVADA" | "RECUSADA";
+export type DecisaoSolicitacao = "APROVADA" | "RECUSADA" | "DESFAZER_APROVACAO";
 
 export async function fetchSolicitacoesGerenciadas(
   status?: StatusSolicitacao,
