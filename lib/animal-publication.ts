@@ -44,8 +44,9 @@ export function countAnimalPhotos(animalId: string): Promise<number> {
 }
 
 /**
- * A regra vale na *transicao* para DISPONIVEL, nao em toda escrita de um animal
- * ja publicado. Animais anunciados antes desta regra continuam editaveis; o que
+ * A regra vale na *transicao* que torna o animal publico, nao em toda escrita de
+ * um animal ja publicado: ir para DISPONIVEL, ou sair de EM_CUIDADOS direto para
+ * EM_PROCESSO_ADOCAO, que tambem abre pelo link. Animais anunciados antes desta regra continuam editaveis; o que
  * fica bloqueado e publicar de novo sem atender ao minimo.
  */
 export function isPublishTransition(
@@ -53,7 +54,9 @@ export function isPublishTransition(
   nextStatus: StatusAnimal,
 ): boolean {
   return (
-    nextStatus === StatusAnimal.DISPONIVEL &&
-    currentStatus !== StatusAnimal.DISPONIVEL
+    (nextStatus === StatusAnimal.DISPONIVEL &&
+      currentStatus !== StatusAnimal.DISPONIVEL) ||
+    (nextStatus === StatusAnimal.EM_PROCESSO_ADOCAO &&
+      currentStatus === StatusAnimal.EM_CUIDADOS)
   );
 }

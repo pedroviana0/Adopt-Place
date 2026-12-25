@@ -20,6 +20,7 @@ import {
   requestDecisionSchema,
   type RequestDecisionInput,
 } from "@/lib/schemas/solicitacao-decisao";
+import { travarAnimal } from "@/lib/trava-do-animal";
 
 type ActionResult = { success?: boolean; error?: string; code?: string };
 
@@ -102,15 +103,22 @@ export async function createAdoptionRequest(
     return { error: "Você já tem uma solicitação ativa para este animal" };
   }
 
-  const created = await prisma.solicitacaoAdocao.create({
-    data: {
-      adotanteId,
-      animalId: validatedAnimalId,
-      status: StatusSolicitacao.EM_ANALISE,
-      orientacaoConfirmadaEm: new Date(),
-    },
-    select: { id: true, adotante: { select: { nomeCompleto: true } } },
-  });
+  // Com o animal travado: a aprovacao de outro pedido ou ja o tirou da vitrine,
+  // ou espera e recusa este junto.
+  const created = await prisma.$transaction(async (tx) =>
+    (await travarAnimal(tx, validatedAnimalId, StatusAnimal.DISPONIVEL))
+      ? tx.solicitacaoAdocao.create({
+          data: {
+            adotanteId,
+            animalId: validatedAnimalId,
+            status: StatusSolicitacao.EM_ANALISE,
+            orientacaoConfirmadaEm: new Date(),
+          },
+          select: { id: true, adotante: { select: { nomeCompleto: true } } },
+        })
+      : null,
+  );
+  if (!created) return { error: "Animal indisponível para adoção" };
 
   // Avisa o responsável pelo animal (organização ou acolhedor).
   const donoUsuarioId = animal.organizacao?.usuarioId ?? animal.acolhedor?.usuarioId;
@@ -160,6 +168,10 @@ export async function decideAdoptionRequest(
   if (!request) {
     return { error: "Solicitação não encontrada", code: "NOT_FOUND" };
   }
+  const { decision, observacoes } = parsed.data;
+  if (decision === "DESFAZER_APROVACAO") {
+    return desfazerAprovacao(request, observacoes);
+  }
   if (request.status !== StatusSolicitacao.EM_ANALISE) {
     return {
       error: "Apenas solicitações em análise podem receber uma decisão",
@@ -171,29 +183,28 @@ export async function decideAdoptionRequest(
   let recusadosJunto: { adotante: { usuarioId: string } }[] = [];
   try {
     await prisma.$transaction(async (tx) => {
+      // O animal vem antes do pedido (ver `travarAnimal`).
+      if (decision === StatusSolicitacao.APROVADA) {
+        const animalChanged = await tx.animal.updateMany({
+          where: {
+            id: request.animalId,
+            status: StatusAnimal.DISPONIVEL,
+          },
+          data: { status: StatusAnimal.EM_PROCESSO_ADOCAO },
+        });
+        if (animalChanged.count !== 1) throw new InvalidTransitionError();
+      }
+
       const changed = await tx.solicitacaoAdocao.updateMany({
         where: {
           id: solicitacaoId,
           status: StatusSolicitacao.EM_ANALISE,
         },
-        data: {
-          status: parsed.data.decision,
-          observacoes: parsed.data.observacoes,
-          decididaEm,
-        },
+        data: { status: decision, observacoes, decididaEm },
       });
       if (changed.count !== 1) throw new InvalidTransitionError();
 
-      if (parsed.data.decision === StatusSolicitacao.RECUSADA) return;
-
-      const animalChanged = await tx.animal.updateMany({
-        where: {
-          id: request.animalId,
-          status: StatusAnimal.DISPONIVEL,
-        },
-        data: { status: StatusAnimal.EM_PROCESSO_ADOCAO },
-      });
-      if (animalChanged.count !== 1) throw new InvalidTransitionError();
+      if (decision === StatusSolicitacao.RECUSADA) return;
 
       await tx.solicitacaoAdocao.updateMany({
         where: {
@@ -244,7 +255,7 @@ export async function decideAdoptionRequest(
   }
 
   // Avisa do resultado quem foi analisado e quem foi recusado junto (RF-15).
-  const aprovada = parsed.data.decision === StatusSolicitacao.APROVADA;
+  const aprovada = decision === StatusSolicitacao.APROVADA;
   await notificar([
     {
       usuarioId: request.adotante.usuarioId,
@@ -264,6 +275,57 @@ export async function decideAdoptionRequest(
     })),
   ]);
 
+  return { success: true };
+}
+
+/**
+ * Volta atras numa aprovacao (contrato B3). O animal sai do processo para fora da
+ * vitrine, ate o responsavel anunciar de novo; se ele ja estava em outro status
+ * (dado antigo), fica como esta. Quem foi recusado antes nao volta.
+ */
+async function desfazerAprovacao(
+  request: {
+    id: string;
+    animalId: string;
+    adotante: { usuarioId: string };
+    animal: { nome: string };
+  },
+  observacoes: string | undefined,
+): Promise<ActionResult> {
+  const agora = new Date();
+  try {
+    await prisma.$transaction(async (tx) => {
+      await tx.animal.updateMany({
+        where: { id: request.animalId, status: StatusAnimal.EM_PROCESSO_ADOCAO },
+        data: { status: StatusAnimal.EM_CUIDADOS },
+      });
+      const changed = await tx.solicitacaoAdocao.updateMany({
+        where: { id: request.id, status: StatusSolicitacao.APROVADA },
+        data: { status: StatusSolicitacao.RECUSADA, observacoes, decididaEm: agora },
+      });
+      if (changed.count !== 1) throw new InvalidTransitionError();
+      await tx.conversaAdocao.updateMany({
+        where: { solicitacaoId: request.id },
+        data: { status: "ARQUIVADA", arquivadaEm: agora },
+      });
+    });
+  } catch (error) {
+    if (error instanceof InvalidTransitionError) {
+      return {
+        error: "Apenas solicitações aprovadas podem ter a aprovação desfeita",
+        code: "INVALID_TRANSITION",
+      };
+    }
+    throw error;
+  }
+
+  await notificar({
+    usuarioId: request.adotante.usuarioId,
+    tipo: "SOLICITACAO_RECUSADA",
+    titulo: "Aprovação desfeita",
+    mensagem: `O responsável desfez a aprovação da sua solicitação para ${request.animal.nome}. A conversa foi encerrada.`,
+    href: "/minhas-solicitacoes",
+  });
   return { success: true };
 }
 
@@ -292,6 +354,8 @@ export async function completeAdoption(
       id: true,
       animalId: true,
       status: true,
+      decididaEm: true,
+      dataAtualizacao: true,
       adotante: { select: { usuarioId: true } },
       animal: { select: { nome: true } },
     },
@@ -309,21 +373,6 @@ export async function completeAdoption(
   const conferidoEm = new Date();
   try {
     await prisma.$transaction(async (tx) => {
-      const changed = await tx.solicitacaoAdocao.updateMany({
-        where: {
-          id: solicitacaoId,
-          status: StatusSolicitacao.APROVADA,
-        },
-        // decididaEm fica como esta: e a data da aprovacao (RF-12).
-        data: {
-          status: StatusSolicitacao.CONCLUIDA,
-          documentoConferidoEm: conferidoEm,
-          contratoAssinadoEm: conferidoEm,
-          conferidoPorUsuarioId: current.context.userId,
-        },
-      });
-      if (changed.count !== 1) throw new InvalidTransitionError();
-
       const animalChanged = await tx.animal.updateMany({
         where: {
           id: request.animalId,
@@ -333,6 +382,23 @@ export async function completeAdoption(
         data: { status: StatusAnimal.ADOTADO, ...FOSTER_RESET_ON_ADOPTION },
       });
       if (animalChanged.count !== 1) throw new InvalidTransitionError();
+
+      const changed = await tx.solicitacaoAdocao.updateMany({
+        where: {
+          id: solicitacaoId,
+          status: StatusSolicitacao.APROVADA,
+        },
+        data: {
+          status: StatusSolicitacao.CONCLUIDA,
+          // A data da aprovacao fica como esta (RF-12). Aprovacao antiga nao a
+          // tem: vale a ultima atualizacao, que esta gravacao vai mudar.
+          decididaEm: request.decididaEm ?? request.dataAtualizacao,
+          documentoConferidoEm: conferidoEm,
+          contratoAssinadoEm: conferidoEm,
+          conferidoPorUsuarioId: current.context.userId,
+        },
+      });
+      if (changed.count !== 1) throw new InvalidTransitionError();
 
       await tx.conversaAdocao.updateMany({
         where: { solicitacaoId },

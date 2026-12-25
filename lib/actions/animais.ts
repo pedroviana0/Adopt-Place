@@ -1,6 +1,12 @@
 "use server";
 
-import { Prisma, SituacaoLT, StatusAnimal, TipoPerfil } from "@prisma/client";
+import {
+  Prisma,
+  SituacaoLT,
+  StatusAnimal,
+  StatusSolicitacao,
+  TipoPerfil,
+} from "@prisma/client";
 import type { ZodError } from "zod";
 
 import {
@@ -32,6 +38,7 @@ import {
   type AnimalInput,
 } from "@/lib/schemas/animal";
 import { idSchema } from "@/lib/schemas/common";
+import { travarAnimal } from "@/lib/trava-do-animal";
 
 type OwnedAnimal = {
   organizacaoId: string | null;
@@ -66,6 +73,42 @@ async function findAnimalById(id: string): Promise<OwnedAnimal | null> {
       situacaoLT: true,
       larTemporarioId: true,
     },
+  });
+}
+
+/**
+ * Grava o animal, com a linha dele travada. Enquanto houver pedido aprovado, o
+ * status so muda pelo pedido (concluir ou desfazer), que registra documento,
+ * contrato e aviso (contrato B3).
+ */
+async function gravarAnimal(
+  id: string,
+  statusLido: StatusAnimal,
+  data: Prisma.AnimalUncheckedUpdateInput & { status: StatusAnimal },
+): Promise<AnimalActionResult> {
+  return prisma.$transaction(async (tx) => {
+    const igual = await travarAnimal(tx, id, statusLido);
+    if (!igual || data.status !== statusLido) {
+      const aprovado = await tx.solicitacaoAdocao.findFirst({
+        where: { animalId: id, status: StatusSolicitacao.APROVADA },
+        select: { id: true },
+      });
+      if (aprovado) {
+        return {
+          error:
+            "Este animal tem um pedido aprovado. Para mudar o status, conclua a adoção ou desfaça a aprovação no pedido.",
+          code: "ADOPTION_IN_PROGRESS",
+        };
+      }
+    }
+    if (!igual) {
+      return {
+        error: "O status do animal mudou enquanto você editava. Atualize a página e tente de novo.",
+        code: "INVALID_TRANSITION",
+      };
+    }
+    await tx.animal.update({ where: { id }, data });
+    return { success: true };
   });
 }
 
@@ -122,7 +165,7 @@ export async function createAnimal(
 
   // Um animal recem-criado ainda nao tem foto nenhuma, entao nunca pode nascer
   // anunciado. A interface cria, envia as fotos e so entao publica.
-  if (parsed.data.status === StatusAnimal.DISPONIVEL) {
+  if (isPublishTransition(StatusAnimal.EM_CUIDADOS, parsed.data.status)) {
     return {
       error: `${photosRequiredToPublishMessage}. ${newAnimalCannotPublishMessage}`,
       code: PHOTOS_REQUIRED_TO_PUBLISH,
@@ -240,12 +283,11 @@ export async function updateAnimal(
     return foster;
   }
 
-  await prisma.animal.update({
-    where: { id: parsedId.data },
-    data: { ...animalData, ...foster.data, ...idade.data },
+  return gravarAnimal(parsedId.data, animal.status, {
+    ...animalData,
+    ...foster.data,
+    ...idade.data,
   });
-
-  return { success: true };
 }
 
 export async function updateAnimalStatus(
@@ -296,15 +338,13 @@ export async function updateAnimalStatus(
     idade = confirmacao.data;
   }
 
-  await prisma.animal.update({
-    where: { id: parsedId.data },
-    data:
-      parsedStatus.data === StatusAnimal.ADOTADO
-        ? { status: parsedStatus.data, ...FOSTER_RESET_ON_ADOPTION }
-        : { status: parsedStatus.data, ...idade },
-  });
-
-  return { success: true };
+  return gravarAnimal(
+    parsedId.data,
+    animal.status,
+    parsedStatus.data === StatusAnimal.ADOTADO
+      ? { status: parsedStatus.data, ...FOSTER_RESET_ON_ADOPTION }
+      : { status: parsedStatus.data, ...idade },
+  );
 }
 
 export async function deleteAnimal(id: string): Promise<AnimalActionResult> {

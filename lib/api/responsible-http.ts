@@ -77,6 +77,7 @@ export function actionErrorResponse(result: {
           : code === "HAS_DEPENDENCIES" ||
               code === "PRIMARY_REPLACEMENT_REQUIRED" ||
               code === "INVALID_TRANSITION" ||
+              code === "ADOPTION_IN_PROGRESS" ||
               code === "PHOTOS_REQUIRED_TO_PUBLISH" ||
               code === "MIN_AGE_CONFIRMATION_REQUIRED" ||
               code === "PUBLISHED_MIN_PHOTOS"

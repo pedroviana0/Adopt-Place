@@ -1,7 +1,7 @@
 ﻿import { z } from "zod";
 
 export const requestDecisionSchema = z.object({
-  decision: z.enum(["APROVADA", "RECUSADA"]),
+  decision: z.enum(["APROVADA", "RECUSADA", "DESFAZER_APROVACAO"]),
   observacoes: z.string().max(1000, "Máximo de 1000 caracteres.").optional(),
 }).strict();
 

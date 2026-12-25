@@ -24,9 +24,13 @@ import {
   POST as concluir,
 } from "@/app/api/solicitacoes/gerenciadas/[id]/route";
 import { GET as meusPedidos, POST as pedir } from "@/app/api/solicitacoes/route";
-import { updateAnimalStatus } from "@/lib/actions/animais";
+import { createAnimal, updateAnimalStatus } from "@/lib/actions/animais";
 import { toggleFavorite } from "@/lib/actions/favoritos";
-import { completeAdoption, createAdoptionRequest } from "@/lib/actions/solicitacoes";
+import {
+  completeAdoption,
+  createAdoptionRequest,
+  decideAdoptionRequest,
+} from "@/lib/actions/solicitacoes";
 import { getServerSession } from "@/lib/auth";
 import { aceitesAtuais } from "@/lib/legal";
 import { prisma } from "@/lib/prisma";
@@ -99,6 +103,46 @@ async function criarAdotante(nomeCompleto: string, cpf: string): Promise<Pessoa>
   return { usuarioId: adotante.usuarioId, perfilId: adotante.id, tipoPerfil: TipoPerfil.ADOTANTE };
 }
 
+async function criarOng(razaoSocial: string, responsavelCpf: string): Promise<Pessoa> {
+  const ong = await prisma.organizacao.create({
+    data: {
+      razaoSocial,
+      razaoSocialNormalizada: razaoSocial.toLowerCase(),
+      responsavelNome: "Ana",
+      responsavelCpf,
+      telefone: "2433330000",
+      endereco: "Rua da ONG, 1",
+      cidade: "Resende",
+      estado: "RJ",
+      latitude: -22.47,
+      longitude: -44.45,
+      usuario: { create: usuario(TipoPerfil.ORGANIZACAO) },
+    },
+  });
+  return { usuarioId: ong.usuarioId, perfilId: ong.id, tipoPerfil: TipoPerfil.ORGANIZACAO };
+}
+
+async function criarAcolhedor(nomeCompleto: string, cpf: string): Promise<Pessoa> {
+  const acolhedor = await prisma.acolhedorIndependente.create({
+    data: {
+      nomeCompleto,
+      cpf,
+      telefone: "24933334444",
+      endereco: "Rua Reservada do Acolhedor, 72",
+      cidade: "Barra Mansa",
+      estado: "RJ",
+      latitude: -22.54,
+      longitude: -44.17,
+      usuario: { create: usuario(TipoPerfil.ACOLHEDOR) },
+    },
+  });
+  return {
+    usuarioId: acolhedor.usuarioId,
+    perfilId: acolhedor.id,
+    tipoPerfil: TipoPerfil.ACOLHEDOR,
+  };
+}
+
 async function criarAnimal(
   dono: "ong" | "acolhedor",
   dados: Partial<Prisma.AnimalUncheckedCreateInput> = {},
@@ -167,6 +211,42 @@ async function desativar(pessoa: Pessoa, ativo = false) {
   await prisma.usuario.update({ where: { id: pessoa.usuarioId }, data: { ativo } });
 }
 
+const corpoDoAnimal = (status: string, extra: object = {}) => ({
+  nome: "Rex",
+  especieId: c.especies.Cachorro,
+  porte: "M",
+  sexo: "M",
+  cor: "Preto",
+  status,
+  ...extra,
+});
+const editar = async (id: string, status: string, extra: object = {}) =>
+  ler(await editarAnimal(comCorpo(corpoDoAnimal(status, extra), "PATCH"), comId(id)));
+const decidirPedido = async (id: string, decision: string) =>
+  ler(await decidir(comCorpo({ decision }, "PATCH"), comId(id)));
+const pedidoAtual = (id: string) =>
+  prisma.solicitacaoAdocao.findUniqueOrThrow({ where: { id }, include: { conversa: true } });
+const statusDoAnimal = async (id: string) =>
+  (await prisma.animal.findUniqueOrThrow({ where: { id } })).status;
+
+/**
+ * Corrida de verdade: segura a linha do animal, solta os pedidos simultaneos,
+ * espera todos passarem das leituras e so entao libera.
+ */
+async function emCorrida<T>(animalId: string, acoes: (() => Promise<T>)[]): Promise<T[]> {
+  let correndo: Promise<T[]> | undefined;
+  await prisma.$transaction(
+    async (tx) => {
+      await tx.animal.update({ where: { id: animalId }, data: { cor: "Preto" } });
+      correndo = Promise.all(acoes.map((acao) => acao()));
+      correndo.catch(() => undefined);
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    },
+    { timeout: 20_000 },
+  );
+  return correndo!;
+}
+
 describe.skipIf(!temBancoLocal)("fatia B da spec 013 no Postgres", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
@@ -184,41 +264,11 @@ describe.skipIf(!temBancoLocal)("fatia B da spec 013 no Postgres", () => {
         await prisma.especie.upsert({ where: { nome }, create: { nome }, update: {} })
       ).id;
     }
-    const ong = await prisma.organizacao.create({
-      data: {
-        razaoSocial: "Patinhas Unidas",
-        razaoSocialNormalizada: "patinhas unidas",
-        responsavelNome: "Ana",
-        responsavelCpf: "52998224725",
-        telefone: "2433330000",
-        endereco: "Rua da ONG, 1",
-        cidade: "Resende",
-        estado: "RJ",
-        latitude: -22.47,
-        longitude: -44.45,
-        usuario: { create: usuario(TipoPerfil.ORGANIZACAO) },
-      },
-    });
-    const acolhedor = await prisma.acolhedorIndependente.create({
-      data: {
-        nomeCompleto: NOME_DO_ACOLHEDOR,
-        cpf: "11144477735",
-        telefone: "24933334444",
-        endereco: "Rua Reservada do Acolhedor, 72",
-        cidade: "Barra Mansa",
-        estado: "RJ",
-        latitude: -22.54,
-        longitude: -44.17,
-        usuario: { create: usuario(TipoPerfil.ACOLHEDOR) },
-      },
-    });
+    const ong = await criarOng("Patinhas Unidas", "52998224725");
+    const acolhedor = await criarAcolhedor(NOME_DO_ACOLHEDOR, "11144477735");
     c = {
-      ong: { usuarioId: ong.usuarioId, perfilId: ong.id, tipoPerfil: TipoPerfil.ORGANIZACAO },
-      acolhedor: {
-        usuarioId: acolhedor.usuarioId,
-        perfilId: acolhedor.id,
-        tipoPerfil: TipoPerfil.ACOLHEDOR,
-      },
+      ong,
+      acolhedor,
       adotante: await criarAdotante(NOME_DO_ADOTANTE, SEGREDOS_DO_ADOTANTE.cpf),
       outroAdotante: await criarAdotante("Outra Pessoa", "86288366757"),
       especies,
@@ -608,6 +658,269 @@ describe.skipIf(!temBancoLocal)("fatia B da spec 013 no Postgres", () => {
     });
   });
 
+  describe("animal com pedido aprovado (contrato B3)", () => {
+    const emAndamento = { status: 409, corpo: { error: { code: "ADOPTION_IN_PROGRESS" } } };
+    const invalida = { status: 409, corpo: { error: { code: "INVALID_TRANSITION" } } };
+
+    it("a edicao nao muda o status, na rota e na action; os outros campos sim", async () => {
+      const animal = await criarAnimal("ong", { status: StatusAnimal.EM_PROCESSO_ADOCAO });
+      const pedido = await criarPedido(animal.id, StatusSolicitacao.APROVADA);
+      entrar(c.ong);
+
+      for (const status of ["ADOTADO", "DISPONIVEL", "EM_CUIDADOS"] as const) {
+        expect(await editar(animal.id, status, { idadeMinimaConfirmada: true })).toMatchObject(
+          emAndamento,
+        );
+        expect(await updateAnimalStatus(animal.id, status, true)).toMatchObject({
+          code: "ADOPTION_IN_PROGRESS",
+        });
+      }
+      expect((await editar(animal.id, "EM_PROCESSO_ADOCAO", { cor: "Caramelo" })).status).toBe(200);
+      expect(await prisma.animal.findUniqueOrThrow({ where: { id: animal.id } })).toMatchObject({
+        status: "EM_PROCESSO_ADOCAO",
+        cor: "Caramelo",
+      });
+      expect((await pedidoAtual(pedido.id)).status).toBe("APROVADA");
+    });
+
+    it.each(["EM_ANALISE", "RECUSADA", null] as const)(
+      "com pedido %s, ADOTADO a mao continua permitido",
+      async (status) => {
+        entrar(c.ong);
+        for (const adotar of [
+          (id: string) => editar(id, "ADOTADO"),
+          (id: string) => updateAnimalStatus(id, StatusAnimal.ADOTADO),
+        ]) {
+          const animal = await criarAnimal("ong");
+          if (status) await criarPedido(animal.id, status);
+          await adotar(animal.id);
+          expect(await statusDoAnimal(animal.id)).toBe("ADOTADO");
+        }
+      },
+    );
+
+    it("em corrida com a aprovacao, a edicao nunca deixa os dois valerem", async () => {
+      entrar(c.ong);
+      for (const editarStatus of [
+        async (id: string) => (await editar(id, "ADOTADO")).corpo.success === true,
+        async (id: string) => (await updateAnimalStatus(id, StatusAnimal.ADOTADO)).success === true,
+        // Formulario aberto antes: salvar sem mudar nada nao reabre o anuncio.
+        async (id: string) => (await editar(id, "DISPONIVEL")).corpo.success === true,
+      ]) {
+        for (let volta = 0; volta < 3; volta += 1) {
+          const animal = await criarAnimal("ong");
+          const pedido = await criarPedido(animal.id, StatusSolicitacao.EM_ANALISE);
+          const acoes = [
+            async () => (await decidirPedido(pedido.id, "APROVADA")).status === 200,
+            () => editarStatus(animal.id),
+          ];
+          await emCorrida(animal.id, volta % 2 ? acoes.reverse() : acoes);
+          const aprovado = (await pedidoAtual(pedido.id)).status === "APROVADA";
+          expect((await statusDoAnimal(animal.id)) === "EM_PROCESSO_ADOCAO").toBe(aprovado);
+        }
+      }
+    });
+
+    it("desfazer recusa o pedido, encerra a conversa, tira o animal da vitrine e avisa", async () => {
+      const animal = await criarAnimal("ong");
+      const pedido = await criarPedido(animal.id, StatusSolicitacao.EM_ANALISE);
+      const outro = await criarPedido(
+        animal.id,
+        StatusSolicitacao.EM_ANALISE,
+        {},
+        c.outroAdotante.perfilId,
+      );
+      entrar(c.ong);
+      expect((await decidirPedido(pedido.id, "APROVADA")).status).toBe(200);
+      const aprovadoEm = (await pedidoAtual(pedido.id)).decididaEm!;
+      await prisma.notificacao.deleteMany();
+
+      expect((await decidirPedido(pedido.id, "DESFAZER_APROVACAO")).status).toBe(200);
+
+      const depois = await pedidoAtual(pedido.id);
+      expect(depois).toMatchObject({
+        status: "RECUSADA",
+        conversa: { status: "ARQUIVADA", arquivadaEm: expect.any(Date) },
+      });
+      expect(depois.decididaEm!.getTime()).toBeGreaterThan(aprovadoEm.getTime());
+      expect(await statusDoAnimal(animal.id)).toBe("EM_CUIDADOS");
+      expect((await pedidoAtual(outro.id)).status).toBe("RECUSADA");
+      expect(await prisma.notificacao.findMany()).toEqual([
+        expect.objectContaining({
+          usuarioId: c.adotante.usuarioId,
+          titulo: "Aprovação desfeita",
+        }),
+      ]);
+      expect(await decidirPedido(pedido.id, "DESFAZER_APROVACAO")).toMatchObject(invalida);
+    });
+
+    it("desfazer so vale em APROVADA e so para o dono do animal", async () => {
+      for (const status of ["EM_ANALISE", "RECUSADA", "CONCLUIDA"] as const) {
+        const animal = await criarAnimal("ong", { status: StatusAnimal.EM_PROCESSO_ADOCAO });
+        const pedido = await criarPedido(animal.id, status);
+        entrar(c.ong);
+        expect(await decidirPedido(pedido.id, "DESFAZER_APROVACAO")).toMatchObject(invalida);
+        expect((await pedidoAtual(pedido.id)).status).toBe(status);
+        expect(await statusDoAnimal(animal.id)).toBe("EM_PROCESSO_ADOCAO");
+      }
+      const animal = await criarAnimal("ong", { status: StatusAnimal.EM_PROCESSO_ADOCAO });
+      const pedido = await criarPedido(animal.id, StatusSolicitacao.APROVADA);
+      entrar(c.acolhedor);
+      expect((await decidirPedido(pedido.id, "DESFAZER_APROVACAO")).status).toBe(404);
+      expect((await pedidoAtual(pedido.id)).status).toBe("APROVADA");
+    });
+
+    it("dado antigo: desfazer nao mexe no animal que ja saiu do processo", async () => {
+      entrar(c.ong);
+      for (const status of ["ADOTADO", "DISPONIVEL"] as const) {
+        const animal = await criarAnimal("ong", { status });
+        const pedido = await criarPedido(animal.id, StatusSolicitacao.APROVADA);
+        expect(
+          await decideAdoptionRequest(pedido.id, { decision: "DESFAZER_APROVACAO" }),
+        ).toEqual({ success: true });
+        expect((await pedidoAtual(pedido.id)).status).toBe("RECUSADA");
+        expect(await statusDoAnimal(animal.id)).toBe(status);
+      }
+    });
+
+    it("concluir e desfazer ao mesmo tempo: vale um so", async () => {
+      entrar(c.ong);
+      for (let volta = 0; volta < 4; volta += 1) {
+        const animal = await criarAnimal("ong", { status: StatusAnimal.EM_PROCESSO_ADOCAO });
+        const pedido = await criarPedido(animal.id, StatusSolicitacao.APROVADA);
+        const acoes = [
+          async () =>
+            (
+              await concluir(
+                comCorpo({ documentoConferido: true, contratoAssinado: true }),
+                comId(pedido.id),
+              )
+            ).status,
+          async () => (await decidirPedido(pedido.id, "DESFAZER_APROVACAO")).status,
+        ];
+        const respostas = await emCorrida(animal.id, volta % 2 ? acoes.reverse() : acoes);
+        expect(respostas.sort()).toEqual([200, 409]);
+        const { status } = await pedidoAtual(pedido.id);
+        expect(await statusDoAnimal(animal.id)).toBe(
+          status === "CONCLUIDA" ? "ADOTADO" : "EM_CUIDADOS",
+        );
+      }
+    });
+
+    it("duas aprovacoes ao mesmo tempo: uma vale, a outra recebe 409", async () => {
+      entrar(c.ong);
+      for (let volta = 0; volta < 5; volta += 1) {
+        const animal = await criarAnimal("ong");
+        const pedidos = [
+          await criarPedido(animal.id, StatusSolicitacao.EM_ANALISE),
+          await criarPedido(animal.id, StatusSolicitacao.EM_ANALISE, {}, c.outroAdotante.perfilId),
+        ];
+        const respostas = await emCorrida(
+          animal.id,
+          pedidos.map((p) => () => decidirPedido(p.id, "APROVADA")),
+        );
+        expect(respostas.map((r) => r.status).sort()).toEqual([200, 409]);
+        expect(respostas.find((r) => r.status === 409)).toMatchObject(invalida);
+        const status = await Promise.all(pedidos.map(async (p) => (await pedidoAtual(p.id)).status));
+        expect(status.sort()).toEqual(["APROVADA", "RECUSADA"]);
+      }
+    });
+
+    it("pedido novo em corrida com a aprovacao nao fica pendente, na rota e na action", async () => {
+      const corpo = (animalId: string) => ({ animalId, orientacaoConfirmada: true as const });
+      for (const pedirNovo of [
+        async (id: string) => void (await pedir(comCorpo(corpo(id)))),
+        async (id: string) => void (await createAdoptionRequest(corpo(id))),
+      ]) {
+        for (let volta = 0; volta < 4; volta += 1) {
+          const animal = await criarAnimal("ong");
+          const pedido = await criarPedido(
+            animal.id,
+            StatusSolicitacao.EM_ANALISE,
+            {},
+            c.outroAdotante.perfilId,
+          );
+          entrar(c.adotante);
+          const contexto = {
+            userId: c.ong.usuarioId,
+            tipoPerfil: TipoPerfil.ORGANIZACAO,
+            responsavelId: c.ong.perfilId,
+            organizacaoId: c.ong.perfilId,
+            acolhedorId: null,
+          };
+          const acoes = [
+            async () =>
+              void (await decideAdoptionRequest(pedido.id, { decision: "APROVADA" }, contexto)),
+            () => pedirNovo(animal.id),
+          ];
+          await emCorrida(animal.id, volta % 2 ? acoes.reverse() : acoes);
+          expect((await pedidoAtual(pedido.id)).status).toBe("APROVADA");
+          expect(
+            await prisma.solicitacaoAdocao.count({
+              where: { animalId: animal.id, status: "EM_ANALISE" },
+            }),
+          ).toBe(0);
+        }
+      }
+    });
+
+    it("concluir aprovacao antiga guarda a data que ela tinha", async () => {
+      const animal = await criarAnimal("ong", { status: StatusAnimal.EM_PROCESSO_ADOCAO });
+      const antiga = haDias(40);
+      const pedido = await criarPedido(animal.id, StatusSolicitacao.APROVADA, {
+        dataAtualizacao: antiga,
+      });
+      entrar(c.ong);
+      expect(
+        await completeAdoption(pedido.id, { documentoConferido: true, contratoAssinado: true }),
+      ).toEqual({ success: true });
+      expect((await pedidoAtual(pedido.id)).decididaEm).toEqual(antiga);
+    });
+  });
+
+  it("EM_CUIDADOS para EM_PROCESSO_ADOCAO segue as regras de publicacao", async () => {
+    entrar(c.ong);
+    const semFotos = await criarAnimal("ong", {
+      status: StatusAnimal.EM_CUIDADOS,
+      fotos: undefined,
+    });
+    const comFotos = await criarAnimal("ong", { status: StatusAnimal.EM_CUIDADOS });
+    for (const [animal, code] of [
+      [semFotos, "PHOTOS_REQUIRED_TO_PUBLISH"],
+      [comFotos, "MIN_AGE_CONFIRMATION_REQUIRED"],
+    ] as const) {
+      expect(await editar(animal.id, "EM_PROCESSO_ADOCAO")).toMatchObject({
+        status: 409,
+        corpo: { error: { code } },
+      });
+      expect(
+        await updateAnimalStatus(animal.id, StatusAnimal.EM_PROCESSO_ADOCAO),
+      ).toMatchObject({ code });
+      expect(await statusDoAnimal(animal.id)).toBe("EM_CUIDADOS");
+    }
+    expect(
+      (await editar(comFotos.id, "EM_PROCESSO_ADOCAO", { idadeMinimaConfirmada: true })).status,
+    ).toBe(200);
+    // Nascer nesse status seria o mesmo atalho.
+    expect(await createAnimal(corpoDoAnimal("EM_PROCESSO_ADOCAO") as never)).toMatchObject({
+      code: "PHOTOS_REQUIRED_TO_PUBLISH",
+    });
+  });
+
+  it("quem ja concluiu uma adocao pede outro animal (SC-07)", async () => {
+    const adotado = await criarAnimal("ong", { status: StatusAnimal.ADOTADO });
+    await criarPedido(adotado.id, StatusSolicitacao.CONCLUIDA, { decididaEm: haDias(30) });
+    entrar(c.adotante);
+    const [a, b] = [await criarAnimal("ong"), await criarAnimal("acolhedor")];
+    expect(
+      (await pedir(comCorpo({ animalId: a.id, orientacaoConfirmada: true }))).status,
+    ).toBe(201);
+    expect(await createAdoptionRequest({ animalId: b.id, orientacaoConfirmada: true })).toEqual({
+      success: true,
+    });
+    expect((await ler(await meusPedidos())).corpo.requests).toHaveLength(3);
+  });
+
   it("nome do acolhedor so aparece inteiro depois da aprovacao (RF-13)", async () => {
     const pedido = await criarPedido(
       (await criarAnimal("acolhedor")).id,
@@ -717,5 +1030,22 @@ describe.skipIf(!temBancoLocal)("fatia B da spec 013 no Postgres", () => {
       const proprias = ["perfil/route.ts", "session/route.ts"];
       semSegredos((await percorrer()).filter((r) => !proprias.includes(r.rota)));
     });
+
+    it.each(["ong", "acolhedor"] as const)(
+      "outro responsavel sem pedidos (%s): nada sobre as pessoas dos outros",
+      async (tipo) => {
+        const outro =
+          tipo === "ong"
+            ? await criarOng("Focinhos", "98765432100")
+            : await criarAcolhedor("Clara Outrapessoa", "12345678909");
+        entrar(outro);
+        // Estas duas trazem os dados da propria conta.
+        const proprias = ["perfil/route.ts", "session/route.ts"];
+        const respostas = await percorrer();
+        semSegredos(respostas.filter((r) => !proprias.includes(r.rota)));
+        // Entrou mesmo como responsavel: a gestao responde.
+        expect(respostas.find((r) => r.rota === "animais/gerenciados/route.ts")?.status).toBe(200);
+      },
+    );
   });
 });

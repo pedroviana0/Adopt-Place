@@ -1,8 +1,8 @@
 import { vi } from "vitest";
 
 // Mock Prisma Client para testes de Server Actions
-vi.mock("@/lib/prisma", () => ({
-  prisma: {
+vi.mock("@/lib/prisma", () => {
+  const prisma = {
     adotante: { findUnique: vi.fn(), update: vi.fn() },
     solicitacaoAdocao: {
       findUnique: vi.fn(),
@@ -20,7 +20,7 @@ vi.mock("@/lib/prisma", () => ({
       count: vi.fn(),
       create: vi.fn(),
       update: vi.fn(),
-      updateMany: vi.fn(),
+      updateMany: vi.fn(async () => ({ count: 1 })),
       delete: vi.fn(),
     },
     animalRelacionado: { findFirst: vi.fn(), createMany: vi.fn(), deleteMany: vi.fn() },
@@ -154,10 +154,12 @@ vi.mock("@/lib/prisma", () => ({
       count: vi.fn(),
     },
     // Support both the array form `$transaction([p1, p2])` (public queries) and
-    // the callback form `$transaction(async (tx) => ...)` used elsewhere.
-    $transaction: vi.fn((arg) => (Array.isArray(arg) ? Promise.all(arg) : arg())),
-  },
-}));
+    // the callback form `$transaction(async (tx) => ...)` used elsewhere: the
+    // transaction client is the same mock.
+    $transaction: vi.fn((arg) => (Array.isArray(arg) ? Promise.all(arg) : arg(prisma))),
+  };
+  return { prisma };
+});
 
 // `after` do Next so existe dentro de um pedido real. Quem testa o trabalho
 // agendado pega a tarefa em vi.mocked(depoisDaResposta).mock.calls e a executa.
