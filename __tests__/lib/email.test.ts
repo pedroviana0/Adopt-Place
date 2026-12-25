@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { enviarEmail } from "@/lib/email/enviar";
-import { emailDeConfirmacao, emailDeRedefinicao } from "@/lib/email/modelos";
+import { emailDeAvisoDeTroca, emailDeConfirmacao, emailDeRedefinicao } from "@/lib/email/modelos";
 
 const email = {
   para: "pessoa@example.com",
@@ -102,6 +102,20 @@ describe("modelos", () => {
     for (const corpo of [redefinicao.texto, redefinicao.html]) {
       expect(corpo).toContain("https://www.example.com/redefinir-senha#token=abc_-1");
       expect(corpo).toContain("1 hora");
+    }
+  });
+
+  it("o aviso de troca so promete contato quando ha um canal", () => {
+    vi.stubEnv("VITE_CONTATO_EMAIL", "contato@example.com");
+    const com = emailDeAvisoDeTroca();
+    for (const corpo of [com.texto, com.html]) expect(corpo).toContain("contato@example.com");
+    for (const valor of ["", "<b>nao e e-mail</b>"]) {
+      vi.stubEnv("VITE_CONTATO_EMAIL", valor);
+      const sem = emailDeAvisoDeTroca();
+      for (const corpo of [sem.texto, sem.html]) {
+        expect(corpo).not.toMatch(/escreva|procure|equipe|nao e e-mail/);
+        expect(corpo).toContain("troque-a");
+      }
     }
   });
 

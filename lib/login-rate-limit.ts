@@ -24,11 +24,15 @@ const MAX_VOLTAS = 5;
 type Escopo = "email" | "ip";
 
 export const MAX_ENVIOS = 3;
-const JANELA_ENVIOS_MS = 60 * 60 * 1000;
+export const MAX_CADASTROS_IP = 10;
+const HORA_MS = 60 * 60 * 1000;
+const LIMITE_DIARIO_PADRAO = 100;
+// Parte do dia guardada para quem precisa recuperar a senha.
+const RESERVA_PARA_SENHA = 0.3;
 
 // HMAC, e nao hash simples: sem o segredo do servidor, quem ler a tabela nao
 // consegue testar uma lista de e-mails para descobrir quais aparecem nela.
-function chaveDe(escopo: Escopo | "confirmacao" | "redefinicao", valor: string): string {
+function chaveDe(escopo: string, valor: string): string {
   const segredo = process.env.AUTH_SECRET || process.env.NEXTAUTH_SECRET;
   if (!segredo) throw new Error("NEXTAUTH_SECRET ausente");
   return createHmac("sha256", segredo).update(`login:${escopo}:${valor}`).digest("hex");
@@ -189,28 +193,85 @@ export async function liberarLogin(email: string): Promise<void> {
   }
 }
 
-/** Conta um envio de e-mail e diz se ele ainda cabe no limite por hora. */
-export async function podeEnviar(
-  tipo: "confirmacao" | "redefinicao",
-  valor: string,
-): Promise<boolean> {
-  return (await contar(chaveDe(tipo, valor), JANELA_ENVIOS_MS)) <= MAX_ENVIOS;
+type Cota = { chave: string; janelaMs: number; max: number };
+
+/** Lugar ocupado numa ou mais cotas. Devolva se o e-mail nao saiu. */
+export type Reserva = { devolver: () => Promise<void> };
+
+async function devolverCotas(cotas: Cota[]): Promise<void> {
+  for (const { chave } of cotas) {
+    const naReserva = reserva.get(chave);
+    if (naReserva && naReserva.falhas > 0) naReserva.falhas -= 1;
+    try {
+      await prisma.tentativaLogin.updateMany({
+        where: { chave, falhas: { gt: 0 } },
+        data: { falhas: { decrement: 1 } },
+      });
+    } catch (erro) {
+      registrarFalhaDoBanco(erro);
+    }
+  }
 }
 
-/** Desfaz a contagem de um envio que nao saiu. */
-export async function devolverEnvio(
-  tipo: "confirmacao" | "redefinicao",
-  valor: string,
-): Promise<void> {
-  const chave = chaveDe(tipo, valor);
-  const naReserva = reserva.get(chave);
-  if (naReserva && naReserva.falhas > 0) naReserva.falhas -= 1;
-  try {
-    await prisma.tentativaLogin.updateMany({
-      where: { chave, falhas: { gt: 0 } },
-      data: { falhas: { decrement: 1 } },
-    });
-  } catch (erro) {
-    registrarFalhaDoBanco(erro);
+/** Ocupa um lugar em cada cota, em ordem, ou em nenhuma. */
+async function reservar(cotas: Cota[]): Promise<Reserva | null> {
+  for (const [i, { chave, janelaMs, max }] of cotas.entries()) {
+    if ((await contar(chave, janelaMs)) > max) {
+      await devolverCotas(cotas.slice(0, i + 1));
+      return null;
+    }
   }
+  return { devolver: () => devolverCotas(cotas) };
+}
+
+/** `Ana+ong@x.com` e `ana@x.com` caem na mesma caixa de entrada. */
+function caixaDeEntrada(email: string): string {
+  const [, nome, dominio] = /^([^+@]*)[^@]*(@.*)$/.exec(email.toLowerCase()) ?? [];
+  return nome ? nome + dominio : email.toLowerCase();
+}
+
+/**
+ * Tres e-mails de cada tipo por hora para a mesma caixa de entrada. Com
+ * `usuarioId`, tambem por conta, para que trocar de endereco nao renove o limite.
+ */
+export function reservarDestino(
+  tipo: "confirmacao" | "redefinicao" | "aviso",
+  email: string,
+  usuarioId?: string,
+): Promise<Reserva | null> {
+  const cota = (escopo: string, valor: string) => ({
+    chave: chaveDe(escopo, valor),
+    janelaMs: HORA_MS,
+    max: MAX_ENVIOS,
+  });
+  return reservar([
+    cota(tipo, caixaDeEntrada(email)),
+    ...(usuarioId ? [cota(`${tipo}-conta`, usuarioId)] : []),
+  ]);
+}
+
+function limiteDiario(): number {
+  const valor = process.env.EMAIL_LIMITE_DIARIO?.trim() ?? "";
+  return /^\d+$/.test(valor) ? Number(valor) : LIMITE_DIARIO_PADRAO;
+}
+
+/** Total de e-mails do dia. So a redefinicao de senha alcanca a parte guardada. */
+export function reservarDia(uso: "senha" | "outros"): Promise<Reserva | null> {
+  const total = limiteDiario();
+  const cota = (nome: string, max: number) => ({
+    chave: chaveDe("dia", nome),
+    janelaMs: 24 * HORA_MS,
+    max,
+  });
+  return reservar([
+    ...(uso === "outros"
+      ? [cota("outros", total - Math.ceil(total * RESERVA_PARA_SENHA))]
+      : []),
+    cota("total", total),
+  ]);
+}
+
+/** Verdadeiro sem IP confiavel (ver `ipDoVisitante`). */
+export async function podeCadastrar(ip: string | null): Promise<boolean> {
+  return ip === null || (await contar(chaveDe("cadastro-ip", ip), HORA_MS)) <= MAX_CADASTROS_IP;
 }

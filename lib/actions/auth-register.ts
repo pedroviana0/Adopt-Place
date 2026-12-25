@@ -1,6 +1,7 @@
 import { Prisma, TipoPerfil } from "@prisma/client";
 import { hash } from "bcryptjs";
 import { AuthError } from "next-auth";
+import { headers } from "next/headers";
 
 import { errorState, validationErrorState } from "@/lib/actions/form-state";
 import { signIn } from "@/lib/auth";
@@ -11,6 +12,7 @@ import {
   camposDeLocalizacao,
   resolverLocalizacaoOuFalhar,
 } from "@/lib/localizacao";
+import { ipDoVisitante, podeCadastrar } from "@/lib/login-rate-limit";
 import { normalizarNomeMunicipio } from "@/lib/municipios";
 import { prisma } from "@/lib/prisma";
 import {
@@ -258,6 +260,10 @@ export async function registerAdopter(
 
   if (!parsed.success) {
     return validationErrorState(parsed.error);
+  }
+
+  if (!(await podeCadastrar(ipDoVisitante(await headers())))) {
+    return errorState("Muitas tentativas. Aguarde um pouco e tente de novo.");
   }
 
   try {

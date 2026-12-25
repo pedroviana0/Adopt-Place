@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 import type { ConteudoDeEmail } from "./enviar";
 
 /**
@@ -59,9 +61,16 @@ export function emailDeRedefinicao(token: string): ConteudoDeEmail {
 
 /** Vai para o endereco antigo. Nao diz qual e o novo. */
 export function emailDeAvisoDeTroca(): ConteudoDeEmail {
+  // O mesmo nome serve ao frontend, que so le variaveis VITE_*. Sem canal
+  // definido, o texto nao promete contato.
+  const contato = z.string().trim().email().safeParse(process.env.VITE_CONTATO_EMAIL);
   const aviso = [
     "O e-mail da sua conta no AdoptPlace foi trocado. Este endereço não entra mais na conta.",
-    "Se foi você, não precisa fazer nada. Se não foi, procure a equipe do AdoptPlace o quanto antes.",
+    `Se foi você, não precisa fazer nada. ${
+      contato.success
+        ? `Se não foi, escreva o quanto antes para ${contato.data}.`
+        : "Se não foi, alguém sabe a sua senha: troque-a em todos os serviços em que você usa a mesma."
+    }`,
   ];
   return {
     assunto: "O e-mail da sua conta foi trocado",

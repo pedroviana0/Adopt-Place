@@ -4,13 +4,11 @@ import type { z } from "zod";
 
 import { muitasTentativas, senhaErrada } from "@/lib/api/conta-http";
 import { getServerSession, INACTIVE_ACCOUNT_MESSAGE } from "@/lib/auth";
-import { conferirSenha } from "@/lib/conta/conta";
-import { enviarConfirmacao } from "@/lib/conta/tokens";
+import { conferirSenha, gravarNovoEmail } from "@/lib/conta/conta";
+import { enviarAvisoDeTroca, enviarConfirmacao } from "@/lib/conta/tokens";
 import { depoisDaResposta } from "@/lib/depois-da-resposta";
-import { enviarEmail } from "@/lib/email/enviar";
-import { emailDeAvisoDeTroca } from "@/lib/email/modelos";
 import { aplicarLocalizacaoNoPatch, LocationError } from "@/lib/localizacao";
-import { ipDoVisitante, podeEnviar } from "@/lib/login-rate-limit";
+import { ipDoVisitante } from "@/lib/login-rate-limit";
 import { normalizarNomeMunicipio } from "@/lib/municipios";
 import { prisma } from "@/lib/prisma";
 import {
@@ -194,48 +192,41 @@ function recusaDaOrganizacao(
   return null;
 }
 
-/**
- * E-mail novo exige a senha atual, volta a ficar sem confirmacao e invalida os
- * links ja enviados, tudo na mesma escrita do perfil.
- */
-async function prepararTrocaDeEmail(
+type Troca = { conferida: { id: string; email: string; senhaHash: string }; email: string };
+
+/** E-mail novo exige a senha atual. A gravacao confere de novo o que foi lido aqui. */
+async function autorizarTrocaDeEmail(
   usuario: { id: string; email: string },
   email: string | undefined,
   senhaAtual: string | undefined,
   request: Request,
-): Promise<
-  | { response: NextResponse }
-  | { novoEmail: string | null; data: Prisma.UsuarioUpdateInput }
-> {
-  if (!email || email === usuario.email) return { novoEmail: null, data: {} };
+): Promise<{ response: NextResponse } | { troca: Troca | null }> {
+  if (!email || email === usuario.email) return { troca: null };
   if (!senhaAtual) return { response: senhaErrada() };
 
   const { senhaHash } = await prisma.usuario.findUniqueOrThrow({
     where: { id: usuario.id },
     select: { senhaHash: true },
   });
-  const senha = await conferirSenha(
-    { email: usuario.email, senhaHash },
-    senhaAtual,
-    ipDoVisitante(request.headers),
-  );
+  const conferida = { id: usuario.id, email: usuario.email, senhaHash };
+  const senha = await conferirSenha(conferida, senhaAtual, ipDoVisitante(request.headers));
   if (senha === "errada") return { response: senhaErrada() };
-  // Cada troca manda dois e-mails: vale o mesmo limite por hora do reenvio.
-  if (senha === "bloqueada" || !(await podeEnviar("confirmacao", usuario.id))) {
-    return { response: muitasTentativas() };
-  }
-
-  return {
-    novoEmail: email,
-    data: {
-      email,
-      emailConfirmadoEm: null,
-      tokensConta: {
-        updateMany: { where: { usadoEm: null }, data: { usadoEm: new Date() } },
-      },
-    },
-  };
+  if (senha === "bloqueada") return { response: muitasTentativas() };
+  return { troca: { conferida, email } };
 }
+
+class SenhaMudouError extends Error {}
+class CnpjJaInformadoError extends Error {}
+
+const PERFIS = {
+  [TipoPerfil.ADOTANTE]: { schema: adopterProfileUpdateSchema, relacao: "adotante" },
+  [TipoPerfil.ORGANIZACAO]: { schema: organizationProfileUpdateSchema, relacao: "organizacao" },
+  [TipoPerfil.ACOLHEDOR]: { schema: fosterProfileUpdateSchema, relacao: "acolhedor" },
+} as const;
+
+type PatchDePerfil = z.infer<typeof adopterProfileUpdateSchema> &
+  z.infer<typeof organizationProfileUpdateSchema> &
+  z.infer<typeof fosterProfileUpdateSchema>;
 
 export async function PATCH(request: Request) {
   const current = await currentProfileUser();
@@ -248,94 +239,63 @@ export async function PATCH(request: Request) {
     return parsedBody.response;
   }
 
-  let informouCnpj = false;
-  try {
-    let updated: ProfileUser;
-    let novoEmail: string | null;
+  const { user } = current;
+  if (user.tipoPerfil === TipoPerfil.ADMIN) {
+    return errorResponse(403, "ROLE_NOT_SUPPORTED", "Este perfil nao pode ser editado.");
+  }
+  const { schema, relacao } = PERFIS[user.tipoPerfil];
+  const parsed = schema.safeParse(parsedBody.body);
+  if (!parsed.success) return validationResponse(parsed.error);
+  // Cada schema e estrito: so chegam aqui os campos do proprio perfil.
+  const { email, senhaAtual, ...dados } = parsed.data as PatchDePerfil;
 
-    if (current.user.tipoPerfil === TipoPerfil.ADOTANTE) {
-      const parsed = adopterProfileUpdateSchema.safeParse(parsedBody.body);
-      if (!parsed.success) return validationResponse(parsed.error);
-      const { email, senhaAtual, ...profile } = parsed.data;
-      const troca = await prepararTrocaDeEmail(current.user, email, senhaAtual, request);
-      if ("response" in troca) return troca.response;
-      novoEmail = troca.novoEmail;
-      updated = await prisma.usuario.update({
-        where: { id: current.user.id },
-        data: {
-          ...troca.data,
-          adotante: { update: await aplicarLocalizacaoNoPatch(profile) },
-        },
+  if (user.tipoPerfil === TipoPerfil.ORGANIZACAO) {
+    const recusa = recusaDaOrganizacao(user.organizacao, dados);
+    if (recusa) return recusa;
+  }
+
+  try {
+    // Antes da senha: a consulta do CEP pode demorar, e nesse meio-tempo a senha
+    // conferida poderia deixar de ser a da conta.
+    const { cnpj, ...patch } = await aplicarLocalizacaoNoPatch({
+      ...dados,
+      ...(dados.razaoSocial !== undefined
+        ? { razaoSocialNormalizada: normalizarNomeMunicipio(dados.razaoSocial) }
+        : {}),
+    });
+    const autorizacao = await autorizarTrocaDeEmail(user, email, senhaAtual, request);
+    if ("response" in autorizacao) return autorizacao.response;
+    const { troca } = autorizacao;
+
+    const salvar = (db: Prisma.TransactionClient) =>
+      db.usuario.update({
+        where: { id: user.id },
+        data: { [relacao]: { update: patch } },
         select: profileSelect,
       });
-    } else if (current.user.tipoPerfil === TipoPerfil.ORGANIZACAO) {
-      const parsed = organizationProfileUpdateSchema.safeParse(parsedBody.body);
-      if (!parsed.success) return validationResponse(parsed.error);
-      const { email, senhaAtual, ...profile } = parsed.data;
-      const recusa = recusaDaOrganizacao(current.user.organizacao, profile);
-      if (recusa) return recusa;
-      const troca = await prepararTrocaDeEmail(current.user, email, senhaAtual, request);
-      if ("response" in troca) return troca.response;
-      novoEmail = troca.novoEmail;
-      const organizationPatch = {
-        ...profile,
-        ...(profile.razaoSocial !== undefined
-          ? {
-              razaoSocialNormalizada: normalizarNomeMunicipio(
-                profile.razaoSocial,
-              ),
-            }
-          : {}),
-      };
-      const { cnpj, ...patch } = await aplicarLocalizacaoNoPatch(organizationPatch);
-      informouCnpj = cnpj !== undefined;
-      const { id } = current.user;
-      const salvar = (db: Prisma.TransactionClient) =>
-        db.usuario.update({
-          where: { id },
-          data: { ...troca.data, organizacao: { update: patch } },
-          select: profileSelect,
-        });
-      updated = informouCnpj
+    const updated =
+      troca || cnpj
         ? await prisma.$transaction(async (tx) => {
-            // Condicao e gravacao num UPDATE so: de dois pedidos ao mesmo
-            // tempo, apenas o primeiro informa o CNPJ.
-            await tx.organizacao.update({
-              where: { usuarioId: id, AND: { cnpj: null } },
-              data: { cnpj },
-              select: { id: true },
-            });
+            // Cada condicao e a sua gravacao sao um UPDATE so: de dois pedidos ao
+            // mesmo tempo, apenas o primeiro passa.
+            if (troca && !(await gravarNovoEmail(tx, troca.conferida, troca.email))) {
+              throw new SenhaMudouError();
+            }
+            if (cnpj) {
+              const { count } = await tx.organizacao.updateMany({
+                where: { usuarioId: user.id, cnpj: null },
+                data: { cnpj },
+              });
+              if (count === 0) throw new CnpjJaInformadoError();
+            }
             return salvar(tx);
           })
         : await salvar(prisma);
-    } else if (current.user.tipoPerfil === TipoPerfil.ACOLHEDOR) {
-      const parsed = fosterProfileUpdateSchema.safeParse(parsedBody.body);
-      if (!parsed.success) return validationResponse(parsed.error);
-      const { email, senhaAtual, ...profile } = parsed.data;
-      const troca = await prepararTrocaDeEmail(current.user, email, senhaAtual, request);
-      if ("response" in troca) return troca.response;
-      novoEmail = troca.novoEmail;
-      updated = await prisma.usuario.update({
-        where: { id: current.user.id },
-        data: {
-          ...troca.data,
-          acolhedor: { update: await aplicarLocalizacaoNoPatch(profile) },
-        },
-        select: profileSelect,
-      });
-    } else {
-      return errorResponse(
-        403,
-        "ROLE_NOT_SUPPORTED",
-        "Este perfil nao pode ser editado.",
-      );
-    }
 
-    if (novoEmail) {
-      const [id, antigo, novo] = [current.user.id, current.user.email, novoEmail];
+    if (troca) {
       depoisDaResposta(async () => {
-        await enviarEmail({ para: antigo, ...emailDeAvisoDeTroca() });
-        await enviarConfirmacao(id, novo);
+        await enviarAvisoDeTroca(user.id, user.email);
+        await enviarConfirmacao(user.id, troca.email);
       });
     }
 
@@ -351,13 +311,8 @@ export async function PATCH(request: Request) {
         ? errorResponse(503, error.code, error.message)
         : errorResponse(400, error.code, error.message);
     }
-    if (
-      informouCnpj &&
-      error instanceof Prisma.PrismaClientKnownRequestError &&
-      error.code === "P2025"
-    ) {
-      return cnpjJaInformado();
-    }
+    if (error instanceof SenhaMudouError) return senhaErrada();
+    if (error instanceof CnpjJaInformadoError) return cnpjJaInformado();
     if (
       error instanceof Prisma.PrismaClientKnownRequestError &&
       error.code === "P2002"

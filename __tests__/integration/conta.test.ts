@@ -2,8 +2,9 @@ import { randomUUID } from "node:crypto";
 
 import { temBancoLocal } from "./apoio/schema-proprio";
 
+import type { Prisma } from "@prisma/client";
 import { compareSync, hashSync } from "bcryptjs";
-import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { POST as confirmar } from "@/app/api/conta/confirmar-email/route";
 import { POST as esqueci } from "@/app/api/conta/esqueci-senha/route";
@@ -13,7 +14,7 @@ import { POST as trocar } from "@/app/api/conta/trocar-senha/route";
 import { PATCH as editarPerfil } from "@/app/api/perfil/route";
 import { getServerSession } from "@/lib/auth";
 import { authorizeCredentials } from "@/lib/auth-credentials";
-import { criarToken } from "@/lib/conta/tokens";
+import { criarToken, enviarConfirmacao, enviarRedefinicao } from "@/lib/conta/tokens";
 import { depoisDaResposta } from "@/lib/depois-da-resposta";
 import { enviarEmail, type Email } from "@/lib/email/enviar";
 import { MAX_ENVIOS, MAX_FALHAS } from "@/lib/login-rate-limit";
@@ -29,9 +30,10 @@ const caixa: Email[] = [];
 
 const pedido = (corpo: unknown, headers: Record<string, string> = {}) =>
   new Request("http://localhost/api", { method: "POST", headers, body: JSON.stringify(corpo) });
+const esperar = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 const codigo = async (resposta: Response) => (await resposta.json()).error?.code;
 
-async function novaConta(dados: { emailConfirmadoEm?: Date } = {}) {
+async function novaConta(dados: Partial<Prisma.UsuarioCreateInput> = {}) {
   const usuario = await prisma.usuario.create({
     data: {
       email: `conta-${randomUUID()}@example.com`,
@@ -67,13 +69,18 @@ async function terminar() {
 const tokenDe = (email: Email) => email.texto.match(/#token=([\w-]+)/)![1];
 
 describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
-  beforeEach(() => {
+  beforeEach(async () => {
     vi.clearAllMocks();
     caixa.length = 0;
+    await prisma.tentativaLogin.deleteMany();
     vi.mocked(enviarEmail).mockImplementation(async (email) => {
       caixa.push(email);
       return true;
     });
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
   });
   afterAll(() => prisma.$disconnect());
 
@@ -126,6 +133,43 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
       expect((await confirmar(pedido({ token: valido }))).status).toBe(200);
     });
 
+    it("link substituido nao vale nem com a conta ja confirmada; e nao serve para a senha", async () => {
+      const { id, email } = await novaConta();
+      const substituido = (await criarToken(id, email, "CONFIRMAR_EMAIL"))!;
+      const token = (await criarToken(id, email, "CONFIRMAR_EMAIL"))!;
+      const naSenha = await redefinir(pedido({ token, password: NOVA }));
+      expect([naSenha.status, await codigo(naSenha)]).toEqual([400, "TOKEN_INVALID"]);
+      expect((await reler(id)).versaoSessao).toBe(0);
+
+      expect((await confirmar(pedido({ token }))).status).toBe(200);
+      expect(await codigo(await confirmar(pedido({ token: substituido })))).toBe("TOKEN_INVALID");
+    });
+
+    it.each(["confirmar", "redefinir"])("%s ao mesmo tempo que outro link nao se travam", async (acao) => {
+      const { id, email } = await novaConta();
+      const tipo = acao === "confirmar" ? "CONFIRMAR_EMAIL" : "REDEFINIR_SENHA";
+      const token = (await criarToken(id, email, tipo))!;
+      let resposta!: Promise<Response>;
+      // Segura a conta, como criarToken e a troca de e-mail, e so depois os tokens.
+      await prisma.$transaction(
+        async (tx) => {
+          await tx.usuario.update({ where: { id }, data: { versaoSessao: { increment: 0 } } });
+          resposta =
+            acao === "confirmar"
+              ? confirmar(pedido({ token }))
+              : redefinir(pedido({ token, password: NOVA }));
+          resposta.catch(() => undefined);
+          await esperar(1500);
+          await tx.tokenConta.updateMany({
+            where: { usuarioId: id, usadoEm: null },
+            data: { usadoEm: new Date() },
+          });
+        },
+        { timeout: 30_000 },
+      );
+      expect(await codigo(await resposta)).toBe("TOKEN_INVALID");
+    });
+
     it("limita os reenvios por hora, mesmo simultaneos", async () => {
       await novaConta();
       const status = (await Promise.all(Array.from({ length: 6 }, () => reenviar()))).map(
@@ -156,6 +200,55 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
       const { id, email } = await novaConta();
       await Promise.all(Array.from({ length: 5 }, () => criarToken(id, email, "CONFIRMAR_EMAIL")));
       expect(await prisma.tokenConta.count({ where: { usuarioId: id, usadoEm: null } })).toBe(1);
+    });
+  });
+
+  describe("limites de envio", () => {
+    const enviadosPara = (email: string) => caixa.filter((e) => e.para === email).length;
+
+    it("por destino: 3 por hora, sem contar maiusculas nem o que vem depois do +", async () => {
+      const nome = randomUUID();
+      const contas = [];
+      for (const email of [1, 2, 3, 4, 5].map((n) => `${nome}+${n}@example.com`)) {
+        contas.push(await novaConta({ email }));
+      }
+      const enviados = await Promise.all(contas.map((c) => enviarConfirmacao(c.id, c.email)));
+      expect(enviados.filter((r) => r === "enviado")).toHaveLength(MAX_ENVIOS);
+      expect(enviados.filter((r) => r === "limite")).toHaveLength(2);
+      expect(caixa).toHaveLength(MAX_ENVIOS);
+      // A senha tem a sua propria contagem, e o endereco da conta nao muda.
+      await enviarRedefinicao(contas[4].email);
+      expect(enviadosPara(contas[4].email)).toBeGreaterThanOrEqual(1);
+      expect((await reler(contas[4].id)).email).toBe(`${nome}+5@example.com`);
+      expect(await codigo(await reenviar())).toBe("TOO_MANY_REQUESTS");
+    });
+
+    it("geral por dia: a confirmacao para em 70% e a senha usa o que sobra", async () => {
+      vi.stubEnv("EMAIL_LIMITE_DIARIO", "10");
+      const contas = [];
+      for (let i = 0; i < 12; i += 1) contas.push(await novaConta());
+      // Endereco sem conta nao gasta o limite de ninguem.
+      for (let i = 0; i < 5; i += 1) await enviarRedefinicao(`ninguem-${randomUUID()}@example.com`);
+
+      const enviados = await Promise.all(contas.map((c) => enviarConfirmacao(c.id, c.email)));
+      expect(enviados.filter((r) => r === "enviado")).toHaveLength(7);
+      expect(enviados.filter((r) => r === "indisponivel")).toHaveLength(5);
+      expect(await codigo(await reenviar())).toBe("EMAIL_UNAVAILABLE");
+
+      caixa.length = 0;
+      await Promise.all(contas.slice(0, 5).map((c) => enviarRedefinicao(c.email)));
+      expect(caixa).toHaveLength(3);
+    });
+
+    it("sem saldo, trocar o e-mail continua funcionando, sem envio", async () => {
+      vi.stubEnv("EMAIL_LIMITE_DIARIO", "0");
+      const { id } = await novaConta();
+      const email = `novo-${randomUUID()}@example.com`;
+      expect((await editarPerfil(pedido({ email, senhaAtual: SENHA }))).status).toBe(200);
+      await terminar();
+      expect(caixa).toEqual([]);
+      expect((await reler(id)).email).toBe(email);
+      expect(await codigo(await reenviar())).toBe("EMAIL_UNAVAILABLE");
     });
   });
 
@@ -289,6 +382,134 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
       expect((await confirmar(pedido({ token: tokenDe(caixa[1]) }))).status).toBe(200);
       // Link pedido para o endereco antigo, criado depois da troca, nao existe.
       expect(await criarToken(id, email, "CONFIRMAR_EMAIL")).toBeNull();
+    });
+
+    const pessoa = {
+      nomeCompleto: "Pessoa de Teste",
+      telefone: "24999999999",
+      endereco: "Rua A",
+      cidade: "Volta Redonda",
+      estado: "RJ",
+    };
+    it.each([
+      ["ADOTANTE", { adotante: { create: { ...pessoa, cpf: "11144477735" } } }],
+      [
+        "ORGANIZACAO",
+        {
+          organizacao: {
+            create: {
+              razaoSocial: "Patinhas",
+              razaoSocialNormalizada: "patinhas",
+              cnpj: "11222333000181",
+              telefone: "24999999999",
+              endereco: "Rua A",
+              cidade: "Volta Redonda",
+              estado: "RJ",
+              responsavelNome: "Ana",
+            },
+          },
+        },
+      ],
+      ["ACOLHEDOR", {}],
+    ] as const)("%s: mesma regra", async (tipoPerfil, perfil) => {
+      const { id, email } = await novaConta({
+        emailConfirmadoEm: new Date(),
+        ...(tipoPerfil === "ACOLHEDOR" ? {} : { acolhedor: undefined, ...perfil }),
+        tipoPerfil,
+      });
+      const novo = `novo-${randomUUID()}@example.com`;
+      const recusado = await editarPerfil(pedido({ email: novo, senhaAtual: "errada" }));
+      expect(await codigo(recusado)).toBe("WRONG_PASSWORD");
+      expect((await reler(id)).email).toBe(email);
+
+      const { email: outra } = await prisma.usuario.create({
+        data: { email: `outra-${randomUUID()}@example.com`, senhaHash: "x", tipoPerfil: "ADMIN" },
+      });
+      const emUso = await editarPerfil(pedido({ email: outra, senhaAtual: SENHA }));
+      expect([emUso.status, await codigo(emUso)]).toEqual([409, "EMAIL_ALREADY_EXISTS"]);
+      expect(await reler(id)).toMatchObject({ email, emailConfirmadoEm: expect.any(Date) });
+
+      const aceito = await editarPerfil(
+        pedido({ email: novo, senhaAtual: SENHA, telefone: "24977777777" }),
+      );
+      expect((await aceito.json()).profile).toMatchObject({ email: novo, telefone: "24977777777" });
+      expect(await reler(id)).toMatchObject({ email: novo, emailConfirmadoEm: null });
+    });
+
+    it("senha errada demais trava a troca, no mesmo limite do login", async () => {
+      const { id, email } = await novaConta();
+      const troca = { email: `novo-${randomUUID()}@example.com` };
+      for (let i = 0; i < MAX_FALHAS; i += 1) {
+        expect(await codigo(await editarPerfil(pedido({ ...troca, senhaAtual: "errada" })))).toBe(
+          "WRONG_PASSWORD",
+        );
+      }
+      const travada = await editarPerfil(pedido({ ...troca, senhaAtual: SENHA }));
+      expect([travada.status, await codigo(travada)]).toEqual([429, "TOO_MANY_REQUESTS"]);
+      expect((await reler(id)).email).toBe(email);
+    });
+
+    it("senha redefinida durante a consulta do CEP vence a troca", async () => {
+      await prisma.municipio.create({
+        data: {
+          codigoIbge: "3306305",
+          nome: "Volta Redonda",
+          nomeNormalizado: "volta redonda",
+          uf: "RJ",
+          latitude: -22.52,
+          longitude: -44.1,
+        },
+      });
+      const { id, email } = await novaConta();
+      const token = (await criarToken(id, email, "REDEFINIR_SENHA"))!;
+      let soltar!: () => void;
+      const presa = new Promise<void>((resolve) => (soltar = resolve));
+      const cep = vi.fn(async () => {
+        await presa;
+        throw new Error("sem rede");
+      });
+      vi.stubGlobal("fetch", cep);
+      const troca = editarPerfil(
+        pedido({
+          email: `novo-${randomUUID()}@example.com`,
+          senhaAtual: SENHA,
+          cep: "27255000",
+          municipioId: "3306305",
+        }),
+      );
+      await vi.waitFor(() => expect(cep).toHaveBeenCalled(), { timeout: 20_000 });
+      expect((await redefinir(pedido({ token, password: NOVA }))).status).toBe(200);
+      soltar();
+
+      expect(await codigo(await troca)).toBe("WRONG_PASSWORD");
+      expect((await reler(id)).email).toBe(email);
+      expect(await terminar()).toBe(0);
+    });
+
+    it("senha trocada entre a conferencia e a gravacao tambem vence", async () => {
+      const { id, email } = await novaConta();
+      let troca!: Promise<Response>;
+      await prisma.$transaction(
+        async (tx) => {
+          await tx.usuario.update({ where: { id }, data: { senhaHash: hashSync(NOVA, 4) } });
+          // Le a senha antiga, que ainda vale para quem esta de fora, e para na gravacao.
+          troca = editarPerfil(
+            pedido({
+              email: `novo-${randomUUID()}@example.com`,
+              senhaAtual: SENHA,
+              telefone: "24966666666",
+            }),
+          );
+          await esperar(1500);
+        },
+        { timeout: 30_000 },
+      );
+      expect(await codigo(await troca)).toBe("WRONG_PASSWORD");
+      expect((await reler(id)).email).toBe(email);
+      const { telefone } = await prisma.acolhedorIndependente.findUniqueOrThrow({
+        where: { usuarioId: id },
+      });
+      expect(telefone).toBe("24999999999");
     });
 
     it("mesmo e-mail nao pede senha nem mexe na confirmacao", async () => {

@@ -1,4 +1,5 @@
 import { StatusAnimal, TipoPerfil } from "@prisma/client";
+import type { NextAuthConfig } from "next-auth";
 import { NextRequest } from "next/server";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -7,19 +8,23 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
  * existir. Aqui `lib/auth` e o de verdade: so o NextAuth, que le o cookie, e
  * simulado, sempre com o que foi gravado no login (conta ativa).
  */
-const { lerCookie, rotaDoNextAuth } = vi.hoisted(() => ({
+const { lerCookie, rotaDoNextAuth, configuracao } = vi.hoisted(() => ({
+  configuracao: { atual: null as unknown as NextAuthConfig },
   lerCookie: vi.fn(),
   rotaDoNextAuth: vi.fn(),
 }));
 
 vi.unmock("@/lib/auth");
 vi.mock("next-auth", () => ({
-  default: () => ({
-    auth: lerCookie,
-    signIn: vi.fn(),
-    signOut: vi.fn(),
-    handlers: { GET: rotaDoNextAuth, POST: rotaDoNextAuth },
-  }),
+  default: (config: NextAuthConfig) => {
+    configuracao.atual = config;
+    return {
+      auth: lerCookie,
+      signIn: vi.fn(),
+      signOut: vi.fn(),
+      handlers: { GET: rotaDoNextAuth, POST: rotaDoNextAuth },
+    };
+  },
   AuthError: class extends Error {},
 }));
 
@@ -186,6 +191,28 @@ it("sessao aberta depois da troca de senha vale; cookie de outra versao, nao", a
   expect(await comVersao(1, 1)).toBe(true);
   expect(await comVersao(0, 1)).toBe(false);
   expect(await comVersao(2, 1)).toBe(false);
+});
+
+it("quem entra depois de trocar a senha leva a versao atual no cookie e na sessao", async () => {
+  entrarComo(TipoPerfil.ADOTANTE, { ativo: true, versaoSessao: 3 });
+  const { jwt, session } = configuracao.atual.callbacks!;
+  const user = {
+    id: "user-1",
+    tipoPerfil: TipoPerfil.ADOTANTE,
+    ativo: true,
+    adotanteId: perfilId,
+    organizacaoId: null,
+    acolhedorId: null,
+    versaoSessao: 3,
+  };
+  const token = await jwt!({ token: { sub: "user-1" }, user } as never);
+  // O cookie e texto: passa pelo mesmo caminho de ida e volta.
+  const lido = await session!({
+    session: { expires: "2099-01-01T00:00:00.000Z", user: { email: "pessoa@example.com" } },
+    token: JSON.parse(JSON.stringify(token)),
+  } as never);
+  lerCookie.mockResolvedValue(lido);
+  expect((await getServerSession())?.user.id).toBe("user-1");
 });
 
 describe("consultas repetidas", () => {

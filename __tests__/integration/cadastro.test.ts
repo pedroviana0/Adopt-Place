@@ -21,10 +21,15 @@ vi.setConfig({ testTimeout: 60_000 });
 const CPF = "52998224725";
 const CNPJ = "04252011000110";
 
-const enviar = (tipo: "organizacao" | "adotante", campos: Record<string, unknown>) =>
+const enviar = (
+  tipo: "organizacao" | "adotante",
+  campos: Record<string, unknown>,
+  headers: Record<string, string> = {},
+) =>
   POST(
     new Request(`http://localhost/api/cadastro/${tipo}`, {
       method: "POST",
+      headers,
       body: JSON.stringify({
         email: `cadastro-${randomUUID()}@example.com`,
         password: "senha-de-teste",
@@ -42,15 +47,19 @@ const enviar = (tipo: "organizacao" | "adotante", campos: Record<string, unknown
     }),
     { params: Promise.resolve({ tipo }) },
   );
-const ong = (campos: Record<string, unknown> = {}) =>
-  enviar("organizacao", {
+const ong = (campos: Record<string, unknown> = {}, headers?: Record<string, string>) =>
+  enviar(
+    "organizacao",
+    {
     razaoSocial: "Patinhas Unidas",
     responsavelNome: "Ana Silva",
     semCnpj: true,
     responsavelCpf: CPF,
     instagram: "@patinhas",
     ...campos,
-  });
+  },
+    headers,
+  );
 const editar = (corpo: unknown) =>
   editarPerfil(
     new Request("http://localhost/api/perfil", { method: "PATCH", body: JSON.stringify(corpo) }),
@@ -99,6 +108,25 @@ describe.skipIf(!temBancoLocal)("cadastro no Postgres", () => {
       expect(registrado).not.toMatch(/@example|token|teste\.example/);
     } finally {
       log.mockRestore();
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("por IP: 10 cadastros por hora, so com LOGIN_IP_HEADER", async () => {
+    const tentar = async () => (await ong({ cep: "1" }, { "x-ip": "203.0.113.7" })).status;
+    const cadastrar = async () => (await ong({}, { "x-ip": "203.0.113.7" })).status;
+    vi.stubEnv("LOGIN_IP_HEADER", "x-ip");
+    try {
+      // Formulario mal preenchido nao conta.
+      expect(await tentar()).toBe(400);
+      const status = await Promise.all(Array.from({ length: 12 }, cadastrar));
+      expect(status.filter((s) => s === 429)).toHaveLength(2);
+      expect(status.filter((s) => s === 201)).toHaveLength(1);
+      const outro = await ong({}, { "x-ip": "203.0.113.8" });
+      expect(outro.status).toBe(409);
+      vi.stubEnv("LOGIN_IP_HEADER", "");
+      expect(await cadastrar()).toBe(409);
+    } finally {
       vi.unstubAllEnvs();
     }
   });

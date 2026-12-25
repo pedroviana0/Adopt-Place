@@ -2,9 +2,10 @@ import { createHash, randomBytes } from "node:crypto";
 
 import { Prisma, TipoPerfil, TipoTokenConta } from "@prisma/client";
 
-import { enviarEmail } from "@/lib/email/enviar";
-import { emailDeConfirmacao, emailDeRedefinicao } from "@/lib/email/modelos";
-import { podeEnviar } from "@/lib/login-rate-limit";
+import { enviarEmail, type Email } from "@/lib/email/enviar";
+import { emailDeAvisoDeTroca, emailDeConfirmacao, emailDeRedefinicao } from "@/lib/email/modelos";
+import { reservarDestino, reservarDia, type Reserva } from "@/lib/login-rate-limit";
+import { descreverErro } from "@/lib/log-seguro";
 import { prisma } from "@/lib/prisma";
 
 const HORA_MS = 60 * 60 * 1000;
@@ -89,6 +90,26 @@ export async function jaConfirmou(tx: Prisma.TransactionClient, token: string): 
 }
 
 /**
+ * Segura a linha da conta ate o fim da transacao, sem mudar nada. Todo caminho
+ * trava primeiro a conta e depois os tokens: em ordens diferentes, dois pedidos
+ * ficariam um esperando o outro.
+ */
+export async function travarContaDoToken(
+  tx: Prisma.TransactionClient,
+  token: string,
+): Promise<void> {
+  const dono = await tx.tokenConta.findUnique({
+    where: { tokenHash: hashDe(token) },
+    select: { usuarioId: true },
+  });
+  if (!dono) return;
+  await tx.usuario.updateMany({
+    where: { id: dono.usuarioId },
+    data: { versaoSessao: { increment: 0 } },
+  });
+}
+
+/**
  * Gasta o token e devolve o dono, ou null. A conferencia e a gravacao sao um
  * UPDATE so: de dois pedidos simultaneos, apenas um recebe o dono.
  */
@@ -112,17 +133,60 @@ export async function consumirToken(
   }
 }
 
-/** Verdadeiro so se o e-mail foi aceito para envio. */
-export async function enviarConfirmacao(usuarioId: string, email: string): Promise<boolean> {
-  const token = await criarToken(usuarioId, email, TipoTokenConta.CONFIRMAR_EMAIL);
-  return token !== null && (await enviarEmail({ para: email, ...emailDeConfirmacao(token) }));
+export type ResultadoDoEnvio = "enviado" | "limite" | "indisponivel";
+
+/** Envia dentro da cota do dia. O que nao saiu devolve o que ocupou. */
+async function enviarNaCota(
+  uso: "senha" | "outros",
+  destino: Reserva,
+  montar: () => Promise<Email | null>,
+): Promise<ResultadoDoEnvio> {
+  const dia = await reservarDia(uso);
+  let enviado = false;
+  try {
+    if (!dia) {
+      console.error("Limite diario de e-mails atingido");
+    } else {
+      const email = await montar();
+      enviado = email !== null && (await enviarEmail(email));
+    }
+  } catch (erro) {
+    console.error("Falha ao preparar e-mail", descreverErro(erro));
+  }
+  if (enviado) return "enviado";
+  await dia?.devolver();
+  await destino.devolver();
+  return "indisponivel";
+}
+
+export async function enviarConfirmacao(
+  usuarioId: string,
+  email: string,
+): Promise<ResultadoDoEnvio> {
+  const destino = await reservarDestino("confirmacao", email, usuarioId);
+  if (!destino) return "limite";
+  return enviarNaCota("outros", destino, async () => {
+    const token = await criarToken(usuarioId, email, TipoTokenConta.CONFIRMAR_EMAIL);
+    return token ? { para: email, ...emailDeConfirmacao(token) } : null;
+  });
+}
+
+/** Avisa o endereco antigo de que ele saiu da conta. */
+export async function enviarAvisoDeTroca(usuarioId: string, antigo: string): Promise<void> {
+  const destino = await reservarDestino("aviso", antigo, usuarioId);
+  if (!destino) return;
+  await enviarNaCota("outros", destino, async () => ({ para: antigo, ...emailDeAvisoDeTroca() }));
 }
 
 /** Nao devolve nada: quem chama nao pode saber se o e-mail tem conta. */
 export async function enviarRedefinicao(email: string): Promise<void> {
-  if (!(await podeEnviar("redefinicao", email))) return;
+  const destino = await reservarDestino("redefinicao", email);
+  if (!destino) return;
+  // Antes da cota do dia: endereco sem conta nao pode gastar a dos outros.
   const usuario = await prisma.usuario.findUnique({ where: { email }, select: { id: true } });
   if (!usuario) return;
-  const token = await criarToken(usuario.id, email, TipoTokenConta.REDEFINIR_SENHA);
-  if (token) await enviarEmail({ para: email, ...emailDeRedefinicao(token) });
+  await enviarNaCota("senha", destino, async () => {
+    const token = await criarToken(usuario.id, email, TipoTokenConta.REDEFINIR_SENHA);
+    return token ? { para: email, ...emailDeRedefinicao(token) } : null;
+  });
 }
