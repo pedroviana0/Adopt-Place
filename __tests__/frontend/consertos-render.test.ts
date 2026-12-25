@@ -13,29 +13,40 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const estado = vi.hoisted(() => ({
   indisponivel: true,
+  sessao: null as { tipoPerfil: string } | null,
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  form: null as any,
+  forms: [] as any[],
 }));
 
 // O desenho no servidor nunca vê a falha, que só existe no navegador: aqui ela é ligada à mão.
 vi.mock("../../frontend/src/lib/data/hooks", () => ({
-  useSessao: () => null,
+  useSessao: () => estado.sessao,
   useSessaoIndisponivel: () => estado.indisponivel,
 }));
 // O formulário da tela, com o registro que ela faz de cada campo.
 vi.mock("../../frontend/node_modules/react-hook-form/dist/index.esm.mjs", async (importar) => {
   const original = await importar<{ useForm: (o: unknown) => unknown }>();
-  return { ...original, useForm: (o: unknown) => (estado.form = original.useForm(o)) };
+  return {
+    ...original,
+    useForm: (o: unknown) => {
+      const form = original.useForm(o);
+      estado.forms.push(form);
+      return form;
+    },
+  };
 });
 
 import { FaixaConta } from "../../frontend/src/components/app/conta/FaixaConta";
 import { logout } from "../../frontend/src/lib/data/sessao";
 import { irAoAceite, irAoLoginSemSessao } from "../../frontend/src/lib/ir-ao-login";
 import { Route as Layout } from "../../frontend/src/routes/_authenticated";
+import { Route as Perfil } from "../../frontend/src/routes/_authenticated.dashboard.perfil";
 import { Route as Organizacao } from "../../frontend/src/routes/cadastro.organizacao";
 
 // Mesmo desenho das rotas do site. `/login` e o início demoram, como em rede lenta.
-function site(url: string) {
+// No Vitest não há `document`, e o roteador se acha no servidor, onde `navigate` não faz
+// nada: os testes de navegação dizem que é o navegador.
+function site(url: string, isServer = false) {
   const lento = () => new Promise<void>((pronto) => setTimeout(pronto, 300));
   const raiz = createRootRoute({
     component: () => [
@@ -55,17 +66,20 @@ function site(url: string) {
   return createRouter({
     routeTree: raiz.addChildren([area.addChildren([painel, aceite]), inicio, login]),
     history: createMemoryHistory({ initialEntries: [url] }),
+    isServer,
   });
 }
 
 const desenhar = async (url: string) => {
-  const router = site(url);
+  const router = site(url, true);
   await router.load();
   return renderToString(createElement(RouterProvider, { router } as never));
 };
 
 beforeEach(async () => {
   estado.indisponivel = true;
+  estado.sessao = null;
+  estado.forms = [];
   vi.stubGlobal("window", { location: { origin: "http://localhost" } });
   vi.stubGlobal("fetch", vi.fn(async () => new Response("{}", { status: 401 })));
   await logout();
@@ -143,32 +157,51 @@ describe("falha ao ler a sessão", () => {
   });
 });
 
-describe("capacidade máxima no cadastro da organização", () => {
-  const erroCom = async (valor: string) => {
-    estado.form.setValue("capacidadeMaxima", valor);
-    await estado.form.trigger("capacidadeMaxima");
-    return estado.form.getFieldState("capacidadeMaxima").error?.message;
-  };
+describe("capacidade de animais", () => {
+  const INTEIRO = "Informe um número inteiro.";
 
-  it("em branco passa; texto e número negativo explicam o erro", async () => {
-    const raiz = createRootRoute({ component: Organizacao.options.component });
-    const router = createRouter({ routeTree: raiz, history: createMemoryHistory() });
-    await router.load();
+  it.each([
+    ["cadastro da organização", Organizacao, "capacidadeMaxima", null, undefined],
+    ["perfil da organização", Perfil, "capacidadeMaxima", "ORGANIZACAO", null],
+    ["perfil do acolhedor", Perfil, "capacidadeAtual", "ACOLHEDOR", 0],
+  ])("%s: só dígitos, sem cortar nem trocar o número", async (_nome, rota, campo, perfil, vazio) => {
     const { QueryClient, QueryClientProvider } = await import(
       "../../frontend/node_modules/@tanstack/react-query/build/modern/index.js"
     );
+    const client = new QueryClient();
+    if (perfil) {
+      estado.sessao = { tipoPerfil: perfil };
+      client.setQueryData(["perfil"], { tipoPerfil: perfil, email: "o@example.com" });
+    }
+    const raiz = createRootRoute({ component: rota.options.component });
+    const router = createRouter({ routeTree: raiz, history: createMemoryHistory() });
+    await router.load();
     const html = renderToString(
       createElement(
         QueryClientProvider,
-        { client: new QueryClient() } as never,
+        { client } as never,
         createElement(RouterProvider, { router } as never),
       ),
     );
-    // type="number" devolve vazio para texto inválido, e o erro passaria por "em branco".
-    expect(html).toMatch(/<input(?![^>]*type="number")[^>]*id="capacidadeMaxima"/);
-    expect(await erroCom("")).toBeUndefined();
-    expect(await erroCom("12")).toBeUndefined();
-    expect(await erroCom("abc")).toBe("Informe um número inteiro.");
-    expect(await erroCom("-1")).toBe("Informe zero ou mais.");
+    // type="number" devolve vazio para texto inválido, e o erro passaria por "em branco";
+    // maxLength cortaria "10.000" sem avisar.
+    const input = html.match(new RegExp(`<input[^>]*id="${campo}"[^>]*>`))?.[0];
+    expect(input).toContain('inputMode="numeric"');
+    expect(input).not.toMatch(/type="number"|maxlength/i);
+
+    const form = estado.forms.find((f) => f.control._fields[campo]);
+    // A conversão é a que a tela registrou no campo.
+    const digitar = async (value: string) => {
+      form.setValue(campo, value);
+      await form.trigger(campo);
+      return [form.control._fields[campo]._f.setValueAs(value), form.getFieldState(campo).error?.message];
+    };
+    expect(await digitar("")).toEqual([vazio, undefined]);
+    expect(await digitar("12")).toEqual([12, undefined]);
+    expect(await digitar("10000")).toEqual([10000, undefined]);
+    expect((await digitar("10001"))[1]).toBe("Informe no máximo 10.000.");
+    for (const invalido of ["1.000", "10.000", "1,5", "1e3", "-1", "abc"]) {
+      expect((await digitar(invalido))[1], invalido).toBe(INTEIRO);
+    }
   });
 });
