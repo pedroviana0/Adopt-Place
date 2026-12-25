@@ -40,7 +40,7 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return apiError(400, "VALIDATION_ERROR", "JSON invalido.");
+    return apiError(400, "VALIDATION_ERROR", "JSON inválido.");
   }
 
   const parsed = adoptionRequestSchema.safeParse(body);
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
     return apiError(
       409,
       "SCREENING_REQUIRED",
-      "Conclua a triagem antes de solicitar adocao.",
+      "Conclua a triagem antes de solicitar adoção.",
     );
   }
 
@@ -83,7 +83,7 @@ export async function POST(request: Request) {
     return apiError(
       409,
       "ANIMAL_UNAVAILABLE",
-      "Animal indisponivel para adocao.",
+      "Animal indisponível para adoção.",
     );
   }
 
@@ -102,7 +102,7 @@ export async function POST(request: Request) {
     return apiError(
       409,
       "ACTIVE_REQUEST_EXISTS",
-      "Voce ja tem uma solicitacao ativa para este animal.",
+      "Você já tem uma solicitação ativa para este animal.",
     );
   }
 
@@ -146,7 +146,7 @@ export async function POST(request: Request) {
       return apiError(
         409,
         "REQUEST_ALREADY_EXISTS",
-        "Ja existe uma solicitacao para este animal.",
+        "Já existe uma solicitação para este animal.",
       );
     }
     throw error;

@@ -11,7 +11,7 @@ export const MIN_PHOTOS_TO_PUBLISH = 2;
 export const PHOTOS_REQUIRED_TO_PUBLISH = "PHOTOS_REQUIRED_TO_PUBLISH";
 export const PUBLISHED_MIN_PHOTOS = "PUBLISHED_MIN_PHOTOS";
 
-export const photosRequiredToPublishMessage = `O anuncio exige pelo menos ${MIN_PHOTOS_TO_PUBLISH} fotos do animal`;
+export const photosRequiredToPublishMessage = `O anúncio exige pelo menos ${MIN_PHOTOS_TO_PUBLISH} fotos do animal`;
 
 export const publishedMinPhotosMessage = `Um animal anunciado precisa manter pelo menos ${MIN_PHOTOS_TO_PUBLISH} fotos. Envie outra foto ou tire o animal da vitrine antes de remover esta`;
 
@@ -37,7 +37,7 @@ export function confirmarIdadeMinima(
 }
 
 export const newAnimalCannotPublishMessage =
-  "Cadastre o animal, envie as fotos e depois publique o anuncio";
+  "Cadastre o animal, envie as fotos e depois publique o anúncio";
 
 export function countAnimalPhotos(animalId: string): Promise<number> {
   return prisma.fotoAnimal.count({ where: { animalId } });

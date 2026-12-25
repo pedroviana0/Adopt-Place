@@ -26,7 +26,7 @@ type ActionResult = { success?: boolean; error?: string; code?: string };
 class InvalidTransitionError extends Error {}
 
 function firstValidationError(error: ZodError): string {
-  return error.issues[0]?.message ?? "Dados invalidos.";
+  return error.issues[0]?.message ?? "Dados inválidos.";
 }
 
 function ownershipFilter(context: ResponsibleContext) {
@@ -158,11 +158,11 @@ export async function decideAdoptionRequest(
   });
 
   if (!request) {
-    return { error: "Solicitacao nao encontrada", code: "NOT_FOUND" };
+    return { error: "Solicitação não encontrada", code: "NOT_FOUND" };
   }
   if (request.status !== StatusSolicitacao.EM_ANALISE) {
     return {
-      error: "Apenas solicitacoes em analise podem receber uma decisao",
+      error: "Apenas solicitações em análise podem receber uma decisão",
       code: "INVALID_TRANSITION",
     };
   }
@@ -236,7 +236,7 @@ export async function decideAdoptionRequest(
   } catch (error) {
     if (error instanceof InvalidTransitionError) {
       return {
-        error: "A solicitacao ou o animal mudou durante a decisao",
+        error: "A solicitação ou o animal mudou durante a decisão",
         code: "INVALID_TRANSITION",
       };
     }
@@ -297,11 +297,11 @@ export async function completeAdoption(
     },
   });
   if (!request) {
-    return { error: "Solicitacao nao encontrada", code: "NOT_FOUND" };
+    return { error: "Solicitação não encontrada", code: "NOT_FOUND" };
   }
   if (request.status !== StatusSolicitacao.APROVADA) {
     return {
-      error: "Apenas solicitacoes aprovadas podem ser concluidas",
+      error: "Apenas solicitações aprovadas podem ser concluídas",
       code: "INVALID_TRANSITION",
     };
   }
@@ -342,7 +342,7 @@ export async function completeAdoption(
   } catch (error) {
     if (error instanceof InvalidTransitionError) {
       return {
-        error: "A solicitacao ou o animal mudou durante a conclusao",
+        error: "A solicitação ou o animal mudou durante a conclusão",
         code: "INVALID_TRANSITION",
       };
     }

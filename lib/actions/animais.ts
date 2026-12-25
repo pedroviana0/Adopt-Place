@@ -51,7 +51,7 @@ export type AnimalActionResult = {
 };
 
 function firstValidationError(error: ZodError): string {
-  return error.issues[0]?.message ?? "Dados invalidos.";
+  return error.issues[0]?.message ?? "Dados inválidos.";
 }
 
 async function findAnimalById(id: string): Promise<OwnedAnimal | null> {
@@ -177,7 +177,7 @@ export async function updateAnimal(
     return {
       error: !parsed.success
         ? firstValidationError(parsed.error)
-        : "Identificador invalido.",
+        : "Identificador inválido.",
       code: "INVALID_INPUT",
     };
   }
@@ -257,7 +257,7 @@ export async function updateAnimalStatus(
   const parsedStatus = animalStatusSchema.safeParse(status);
 
   if (!parsedId.success || !parsedStatus.success) {
-    return { error: "Dados invalidos.", code: "INVALID_INPUT" };
+    return { error: "Dados inválidos.", code: "INVALID_INPUT" };
   }
 
   const contextResult = await getResponsibleContext();
@@ -337,7 +337,7 @@ export async function deleteAnimal(id: string): Promise<AnimalActionResult> {
       error.code === "P2003"
     ) {
       return {
-        error: "Animal possui dependencias e nao pode ser excluido",
+        error: "Animal possui dependências e não pode ser excluído",
         code: "HAS_DEPENDENCIES",
       };
     }

@@ -15,7 +15,7 @@ export async function GET(request: Request) {
     Object.fromEntries(new URL(request.url).searchParams),
   );
   if (!parsed.success) {
-    return chatApiError(400, "VALIDATION_ERROR", "Filtros invalidos");
+    return chatApiError(400, "VALIDATION_ERROR", "Filtros inválidos");
   }
 
   const [conversations, unreadCount] = await Promise.all([

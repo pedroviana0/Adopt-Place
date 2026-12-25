@@ -25,12 +25,12 @@ export async function toggleFavorite(
   }
 
   if (!session.user.adotanteId) {
-    return { error: "Perfil de adotante nao encontrado." };
+    return { error: "Perfil de adotante não encontrado." };
   }
 
   const parsed = toggleFavoriteSchema.safeParse({ animalId });
   if (!parsed.success) {
-    return { error: "Identificador do animal invalido." };
+    return { error: "Identificador do animal inválido." };
   }
 
   const adotanteId = session.user.adotanteId;

@@ -22,7 +22,7 @@ export async function GET(_request: Request, context: RouteContext) {
   }
   const animalId = idSchema.safeParse((await context.params).id);
   if (!animalId.success) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   const relationships = await getOwnedAnimalRelationships(
@@ -43,7 +43,7 @@ export async function POST(request: Request, context: RouteContext) {
 
   const animalId = idSchema.safeParse((await context.params).id);
   if (!animalId.success) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
   const json = await readJson(request);
   if ("response" in json) {
@@ -51,7 +51,7 @@ export async function POST(request: Request, context: RouteContext) {
   }
   const input = relatedAnimalRequestSchema.safeParse(json.body);
   if (!input.success) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Dados invalidos");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Dados inválidos");
   }
 
   const result = await linkAnimals({

@@ -13,7 +13,7 @@ import type {
 
 type ActionResult = { success?: boolean; id?: string; error?: string; code?: string };
 
-const notFound = { error: "Lar temporario nao encontrado", code: "NOT_FOUND" };
+const notFound = { error: "Lar temporário não encontrado", code: "NOT_FOUND" };
 
 function fosterHomeData(input: LarTemporarioUpdateInput) {
   return {
@@ -86,7 +86,7 @@ export async function linkAnimalToFosterHome(
   return linked.count === 1
     ? { success: true }
     : {
-        error: "O animal nao esta mais disponivel para vinculo",
+        error: "O animal não está mais disponível para vínculo",
         code: "INVALID_TRANSITION",
       };
 }
@@ -107,5 +107,5 @@ export async function unlinkAnimalFromFosterHome(
   });
   return unlinked.count === 1
     ? { success: true }
-    : { error: "Animal nao vinculado a este lar temporario", code: "NOT_FOUND" };
+    : { error: "Animal não vinculado a este lar temporário", code: "NOT_FOUND" };
 }

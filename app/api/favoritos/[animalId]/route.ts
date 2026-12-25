@@ -25,7 +25,7 @@ async function validatedContext(context: RouteContext) {
       response: apiError(
         400,
         "VALIDATION_ERROR",
-        "Identificador do animal invalido.",
+        "Identificador do animal inválido.",
         parsed.error.flatten().fieldErrors,
       ),
     };
@@ -49,7 +49,7 @@ export async function PUT(_request: Request, context: RouteContext) {
     return apiError(
       404,
       "ANIMAL_NOT_AVAILABLE",
-      "Animal nao disponivel para favoritos.",
+      "Animal não disponível para favoritos.",
     );
   }
 

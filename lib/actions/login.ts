@@ -29,11 +29,11 @@ export async function loginWithCredentials(
       return errorState(INACTIVE_ACCOUNT_MESSAGE);
     }
     if (error instanceof AuthError) {
-      return errorState("E-mail ou senha invalidos.");
+      return errorState("E-mail ou senha inválidos.");
     }
 
     throw error;
   }
 
-  return errorState("Nao foi possivel iniciar sessao.");
+  return errorState("Não foi possível iniciar sessão.");
 }

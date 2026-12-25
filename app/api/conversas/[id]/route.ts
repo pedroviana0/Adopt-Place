@@ -13,7 +13,7 @@ export async function GET(_request: Request, context: RouteContext) {
 
   const parsedId = idSchema.safeParse((await context.params).id);
   if (!parsedId.success) {
-    return chatApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return chatApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   try {
@@ -22,7 +22,7 @@ export async function GET(_request: Request, context: RouteContext) {
     });
   } catch (error) {
     if (error instanceof AuthGuardError) {
-      return chatApiError(404, "NOT_FOUND", "Conversa nao encontrada");
+      return chatApiError(404, "NOT_FOUND", "Conversa não encontrada");
     }
     throw error;
   }

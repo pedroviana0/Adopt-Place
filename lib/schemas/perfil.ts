@@ -18,7 +18,7 @@ const capacitySchema = z.number().finite().int("Informe um número inteiro.").mi
 const descriptionSchema = z
   .string()
   .trim()
-  .max(500, "A descricao deve ter no maximo 500 caracteres.")
+  .max(500, "A descrição deve ter no máximo 500 caracteres.")
   .transform((value) => value || null)
   .nullable()
   .optional();

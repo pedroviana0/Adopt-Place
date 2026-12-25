@@ -52,7 +52,7 @@ export async function requireActiveOrganization(): Promise<
       response: responsibleApiError(
         403,
         "FORBIDDEN",
-        "Apenas organizacoes podem gerenciar lares temporarios",
+        "Apenas organizações podem gerenciar lares temporários",
       ),
     };
   }
@@ -86,7 +86,7 @@ export function actionErrorResponse(result: {
   return responsibleApiError(
     status,
     code,
-    result.error ?? "Operacao nao concluida",
+    result.error ?? "Operação não concluída",
   );
 }
 
@@ -100,7 +100,7 @@ export async function readJson(
       response: responsibleApiError(
         400,
         "INVALID_JSON",
-        "Corpo JSON invalido",
+        "Corpo JSON inválido",
       ),
     } as const;
   }

@@ -22,7 +22,7 @@ export async function POST(request: Request, routeContext: RouteContext) {
 
   const parsedId = idSchema.safeParse((await routeContext.params).id);
   if (!parsedId.success) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   const raw = (await request.json().catch(() => undefined)) as unknown;

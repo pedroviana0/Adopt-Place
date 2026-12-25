@@ -18,7 +18,7 @@ export async function DELETE(_request: Request, routeContext: RouteContext) {
   const id = idSchema.safeParse(params.id);
   const animalId = idSchema.safeParse(params.animalId);
   if (!id.success || !animalId.success) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   const result = await unlinkAnimalFromFosterHome(

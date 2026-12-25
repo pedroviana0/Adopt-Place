@@ -31,7 +31,7 @@ export async function GET(request: Request) {
       {
         error: {
           code: "VALIDATION_ERROR",
-          message: "Busca invalida.",
+          message: "Busca inválida.",
           fieldErrors: parsed.error.flatten().fieldErrors,
         },
       },

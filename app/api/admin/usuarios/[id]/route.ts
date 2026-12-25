@@ -18,7 +18,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const parsedId = idSchema.safeParse((await context.params).id);
   if (!parsedId.success) {
-    return adminApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return adminApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   const json = await readJson(request);

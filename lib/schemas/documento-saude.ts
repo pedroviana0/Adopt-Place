@@ -33,14 +33,14 @@ export const documentoSaudeMetadataSchema = z.object({
 export const documentoSaudeUploadSchema = documentoSaudeMetadataSchema.extend({
   nomeArquivo: requiredTextSchema.max(
     255,
-    "O nome do arquivo deve ter no maximo 255 caracteres.",
+    "O nome do arquivo deve ter no máximo 255 caracteres.",
   ),
   mimeType: healthDocumentMimeSchema,
   tamanhoBytes: z
     .number()
     .int()
-    .positive("O arquivo deve ter conteudo.")
-    .max(MAX_HEALTH_DOCUMENT_BYTES, "O arquivo deve ter no maximo 10 MB."),
+    .positive("O arquivo deve ter conteúdo.")
+    .max(MAX_HEALTH_DOCUMENT_BYTES, "O arquivo deve ter no máximo 10 MB."),
 });
 
 export const documentoSaudeFilterSchema = z

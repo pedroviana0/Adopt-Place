@@ -27,7 +27,7 @@ export async function GET(_request: Request, routeContext: RouteContext) {
 
   const id = await validatedId(routeContext);
   if (!id) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
   const request = await getOwnerRequestDetail(
     id,
@@ -36,7 +36,7 @@ export async function GET(_request: Request, routeContext: RouteContext) {
   );
   return request
     ? NextResponse.json({ request })
-    : responsibleApiError(404, "NOT_FOUND", "Solicitacao nao encontrada");
+    : responsibleApiError(404, "NOT_FOUND", "Solicitação não encontrada");
 }
 
 export async function PATCH(request: Request, routeContext: RouteContext) {
@@ -45,7 +45,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
 
   const id = await validatedId(routeContext);
   if (!id) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
   const json = await readJson(request);
   if ("response" in json) return json.response;
@@ -71,7 +71,7 @@ export async function POST(request: Request, routeContext: RouteContext) {
 
   const id = await validatedId(routeContext);
   if (!id) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
   const json = await readJson(request);
   if ("response" in json) return json.response;

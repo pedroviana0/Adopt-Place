@@ -41,7 +41,7 @@ export async function lerCorpo<S extends z.ZodTypeAny>(
   try {
     corpo = await request.json();
   } catch {
-    return { response: apiError(400, "VALIDATION_ERROR", "JSON invalido.") };
+    return { response: apiError(400, "VALIDATION_ERROR", "JSON inválido.") };
   }
   const parsed = schema.safeParse(corpo);
   return parsed.success
@@ -57,7 +57,7 @@ export async function lerCorpo<S extends z.ZodTypeAny>(
 }
 
 export const tokenInvalido = () =>
-  apiError(400, "TOKEN_INVALID", "Este link nao vale mais. Peca um novo.");
+  apiError(400, "TOKEN_INVALID", "Este link não vale mais. Peça um novo.");
 
 export const muitasTentativas = () =>
   apiError(429, "TOO_MANY_REQUESTS", "Muitas tentativas. Aguarde um pouco e tente de novo.");

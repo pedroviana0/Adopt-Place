@@ -62,12 +62,12 @@ type FosterResult =
   | { error: string; code: typeof FOSTER_STATE_NOT_ALLOWED | typeof INVALID_FOSTER_LINK };
 
 const notAllowed = {
-  error: "Situacao de lar temporario nao permitida para este animal",
+  error: "Situação de lar temporário não permitida para este animal",
   code: FOSTER_STATE_NOT_ALLOWED,
 } as const;
 
 const invalidLink = {
-  error: "Lar temporario invalido para este animal",
+  error: "Lar temporário inválido para este animal",
   code: INVALID_FOSTER_LINK,
 } as const;
 

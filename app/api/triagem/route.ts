@@ -109,7 +109,7 @@ export async function GET() {
   });
 
   if (!screening) {
-    return errorResponse(404, "PROFILE_NOT_FOUND", "Perfil nao encontrado.");
+    return errorResponse(404, "PROFILE_NOT_FOUND", "Perfil não encontrado.");
   }
 
   return NextResponse.json({ screening });
@@ -125,7 +125,7 @@ export async function PUT(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return errorResponse(400, "VALIDATION_ERROR", "JSON invalido.");
+    return errorResponse(400, "VALIDATION_ERROR", "JSON inválido.");
   }
 
   const parsed = adopterScreeningSchema.safeParse(body);

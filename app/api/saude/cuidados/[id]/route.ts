@@ -29,7 +29,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
   if ("response" in current) return current.response;
 
   const id = await validatedId(routeContext);
-  if (!id) return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+  if (!id) return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
 
   const json = await readJson(request);
   if ("response" in json) return json.response;
@@ -56,7 +56,7 @@ export async function DELETE(request: Request, routeContext: RouteContext) {
   if ("response" in current) return current.response;
 
   const id = await validatedId(routeContext);
-  if (!id) return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+  if (!id) return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
 
   const json = await readJson(request);
   if ("response" in json) return json.response;
