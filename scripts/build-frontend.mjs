@@ -86,8 +86,16 @@ function acompanhar(destino) {
     terminou = true;
     clearTimeout(limite);
     setTimeout(() => {
+      // O build pode ja ter saido e deixado um filho segurando a saida: nesse
+      // caso o `close` nao vem, e quem manda e o codigo com que ele saiu.
+      const codigo = build.exitCode ?? (build.signalCode ? 1 : 0);
       encerrarBuild();
-      concluir(0, "Aviso: build completo, mas o processo nao encerrou sozinho. Encerrado aqui.");
+      concluir(
+        codigo,
+        codigo === 0
+          ? "Aviso: build completo, mas o processo nao encerrou sozinho. Encerrado aqui."
+          : `Build falhou (codigo ${codigo}) e deixou um processo aberto.`,
+      );
     }, ESPERA_APOS_FIM_MS);
   };
 }

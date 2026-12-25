@@ -7,7 +7,10 @@ import {
   createOrganizationAccount,
   RegistrationConflictError,
 } from "@/lib/actions/auth-register";
+import { muitasTentativas } from "@/lib/api/conta-http";
+import { LegalDesatualizadoError } from "@/lib/legal";
 import { LocationError } from "@/lib/localizacao";
+import { cabeNoIp, ipDoVisitante } from "@/lib/login-rate-limit";
 import { adopterRegistrationSchema } from "@/lib/schemas/adotante";
 import {
   fosterRegistrationSchema,
@@ -65,6 +68,8 @@ export async function POST(
     );
   }
 
+  if (!(await cabeNoIp("cadastro", ipDoVisitante(request.headers)))) return muitasTentativas();
+
   try {
     const user =
       parsedType.data === "adotante"
@@ -87,8 +92,10 @@ export async function POST(
         CPF_ALREADY_EXISTS: "CPF ja cadastrado.",
         CNPJ_ALREADY_EXISTS: "CNPJ ja cadastrado.",
       } as const;
-      const field = error.code === "EMAIL_ALREADY_EXISTS" ? "email" : error.code === "CPF_ALREADY_EXISTS" ? "cpf" : "cnpj";
-      return errorResponse(409, error.code, messages[error.code], { [field]: [messages[error.code]] });
+      return errorResponse(409, error.code, messages[error.code], { [error.field]: [messages[error.code]] });
+    }
+    if (error instanceof LegalDesatualizadoError) {
+      return errorResponse(409, error.code, error.message);
     }
     if (error instanceof LocationError) {
       // CEP inexistente e erro de preenchimento e aponta para o campo;

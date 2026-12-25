@@ -17,10 +17,6 @@ function session(): Session {
 beforeEach(() => {
   vi.clearAllMocks();
   vi.mocked(getServerSession).mockResolvedValue(session());
-  vi.mocked(prisma.usuario.findUnique).mockResolvedValue({
-    ativo: true,
-    tipoPerfil: TipoPerfil.ADOTANTE,
-  } as never);
 });
 
 describe("message polling route", () => {
@@ -46,10 +42,9 @@ describe("message polling route", () => {
   });
 
   it("blocks an account deactivated after the session was issued", async () => {
-    vi.mocked(prisma.usuario.findUnique).mockResolvedValue({
-      ativo: false,
-      tipoPerfil: TipoPerfil.ADOTANTE,
-    } as never);
+    const desativada = session();
+    desativada.user.ativo = false;
+    vi.mocked(getServerSession).mockResolvedValue(desativada);
 
     const response = await GET(
       new NextRequest(`http://localhost/api/mensagens/${conversationId}`),

@@ -1,7 +1,7 @@
 import { compare } from "bcryptjs";
 import { z } from "zod";
 
-import { limparFalhas, loginBloqueado, registrarFalha } from "@/lib/login-rate-limit";
+import { iniciarTentativa, ipDoVisitante } from "@/lib/login-rate-limit";
 import { prisma } from "@/lib/prisma";
 
 export const INACTIVE_ACCOUNT_MESSAGE =
@@ -11,16 +11,20 @@ export const INACTIVE_ACCOUNT_MESSAGE =
 // e-mail inexistente. Sem ele, o login so chama o bcrypt (lento) quando a conta
 // existe, e a diferenca de tempo revela quais e-mails estao cadastrados. O
 // valor e um hash bcrypt real de uma senha aleatoria: a comparacao sempre roda
-// e sempre falha, com o mesmo custo de uma senha errada de conta real.
+// e sempre falha. O custo (12) acompanha o do cadastro: se um mudar, mude o
+// outro.
 const DUMMY_HASH =
-  "$2a$10$CwTycUXWue0Thq9StjUM0uJ8Dvywv7kG2n0a7l7r7Qb8m2nQe5G3K";
+  "$2a$12$1/Ss5apnTks4h/0De6aSLOknKIgOXiyUI9yduQRwHjmpIBUG2wFlm";
 
 const credentialsSchema = z.object({
   email: z.string().trim().toLowerCase().email(),
   password: z.string().min(1),
 });
 
-export async function authorizeCredentials(rawCredentials: unknown) {
+export async function authorizeCredentials(
+  rawCredentials: unknown,
+  request?: Pick<Request, "headers">,
+) {
   const parsed = credentialsSchema.safeParse(rawCredentials);
 
   if (!parsed.success) {
@@ -29,10 +33,11 @@ export async function authorizeCredentials(rawCredentials: unknown) {
 
   const email = parsed.data.email;
 
-  // Limite de tentativas: depois de MAX_FALHAS senhas erradas na janela, o
-  // e-mail fica travado e responde igual a credencial invalida. O bcrypt roda
+  // Limite de tentativas: passado o limite na janela, o login fica travado e
+  // responde igual a credencial invalida. O bcrypt roda
   // assim mesmo, para o bloqueio nao ser percebido pelo tempo de resposta.
-  if (loginBloqueado(email)) {
+  const tentativa = await iniciarTentativa(email, ipDoVisitante(request?.headers));
+  if (tentativa.bloqueada) {
     await compare(parsed.data.password, DUMMY_HASH);
     return null;
   }
@@ -54,11 +59,10 @@ export async function authorizeCredentials(rawCredentials: unknown) {
   );
 
   if (!usuario || !passwordMatches) {
-    registrarFalha(email);
     return null;
   }
 
-  limparFalhas(email);
+  await tentativa.acertou();
 
   // So depois da senha certa: assim a conta desativada nao confirma, para quem
   // nao sabe a senha, que aquele e-mail esta cadastrado.
@@ -74,5 +78,6 @@ export async function authorizeCredentials(rawCredentials: unknown) {
     adotanteId: usuario.adotante?.id ?? null,
     organizacaoId: usuario.organizacao?.id ?? null,
     acolhedorId: usuario.acolhedor?.id ?? null,
+    versaoSessao: usuario.versaoSessao,
   };
 }

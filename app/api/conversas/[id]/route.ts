@@ -18,7 +18,7 @@ export async function GET(_request: Request, context: RouteContext) {
 
   try {
     return NextResponse.json({
-      conversation: await getConversationDetail(parsedId.data),
+      conversation: await getConversationDetail(parsedId.data, current.session),
     });
   } catch (error) {
     if (error instanceof AuthGuardError) {

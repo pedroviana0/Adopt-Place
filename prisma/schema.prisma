@@ -128,6 +128,23 @@ enum StatusConversaAdocao {
   ARQUIVADA
 }
 
+// Marca gravada no banco que autoriza o seed de demonstracao. Uma linha so, de id
+// "ambiente", criada apenas por `npm run demo:marcar`. Sem linha, nao e demo.
+model ConfiguracaoAmbiente {
+  id   String  @id @default("ambiente")
+  demo Boolean @default(false)
+}
+
+// Contagem do limite de login. A chave e um HMAC do e-mail ou do IP: nenhum dos
+// dois fica gravado em claro. Registros vencidos sao apagados.
+model TentativaLogin {
+  chave    String   @id
+  falhas   Int
+  expiraEm DateTime
+
+  @@index([expiraEm], map: "idx_tentativa_login_expira_em")
+}
+
 model Usuario {
   id                    String                 @id @default(cuid())
   email                 String                 @unique
@@ -135,6 +152,9 @@ model Usuario {
   tipoPerfil            TipoPerfil
   ativo                 Boolean                @default(true)
   criadoEm              DateTime               @default(now())
+  emailConfirmadoEm     DateTime?
+  // Sobe a cada troca de senha: sessao com numero anterior deixa de valer.
+  versaoSessao          Int                    @default(0)
   adotante              Adotante?
   organizacao           Organizacao?
   acolhedor             AcolhedorIndependente?
@@ -143,6 +163,44 @@ model Usuario {
   notificacoes          Notificacao[]
   accounts              Account[]
   sessions              Session[]
+  tokensConta           TokenConta[]
+  aceites               AceiteLegal[]
+}
+
+enum TipoTokenConta {
+  CONFIRMAR_EMAIL
+  REDEFINIR_SENHA
+}
+
+// Link enviado por e-mail. O token em si nunca e gravado, so o hash dele.
+model TokenConta {
+  id        String         @id @default(cuid())
+  usuarioId String
+  usuario   Usuario        @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  tipo      TipoTokenConta
+  tokenHash String         @unique
+  expiraEm  DateTime
+  usadoEm   DateTime?
+  criadoEm  DateTime       @default(now())
+
+  @@index([usuarioId, tipo], map: "idx_token_conta_usuario_tipo")
+}
+
+enum DocumentoLegal {
+  TERMOS
+  PRIVACIDADE
+  MAIORIDADE
+}
+
+model AceiteLegal {
+  id        String         @id @default(cuid())
+  usuarioId String
+  usuario   Usuario        @relation(fields: [usuarioId], references: [id], onDelete: Cascade)
+  documento DocumentoLegal
+  versao    String
+  aceitoEm  DateTime       @default(now())
+
+  @@unique([usuarioId, documento, versao])
 }
 
 model Adotante {
@@ -205,7 +263,10 @@ model Organizacao {
   razaoSocialNormalizada String
   descricao              String?
   fotoUrl                String?
-  cnpj                   String              @unique
+  cnpj                   String?             @unique
+  // Preenchido so quando a organizacao nao tem CNPJ. Nunca sai em resposta publica.
+  responsavelCpf         String?             @unique
+  instagram              String?
   telefone               String
   endereco               String
   cidade                 String

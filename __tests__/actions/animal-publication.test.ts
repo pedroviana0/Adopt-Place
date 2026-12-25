@@ -7,6 +7,7 @@ import {
   updateAnimal,
   updateAnimalStatus,
 } from "@/lib/actions/animais";
+import { mockContaEmDia } from "@/__tests__/apoio/conta";
 import { deleteAnimalPhoto } from "@/lib/actions/fotos";
 import { getServerSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
@@ -79,6 +80,7 @@ function photoCount(count: number) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockContaEmDia();
 });
 
 describe("regra de anuncio: minimo de duas fotos", () => {

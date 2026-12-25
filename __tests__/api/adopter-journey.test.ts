@@ -6,6 +6,7 @@ import {
 import type { Session } from "next-auth";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
+import { mockContaEmDia } from "@/__tests__/apoio/conta";
 import { GET as getDashboard } from "@/app/api/dashboard/adotante/route";
 import {
   DELETE as clearFavorites,
@@ -99,6 +100,7 @@ const requestRecord = {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockContaEmDia();
 });
 
 describe("adopter journey authorization", () => {

@@ -102,8 +102,8 @@ export function AvisosDaConta({
         ) : (
           <>
             <p className="min-w-0 break-words">
-              <strong>Confirme seu e-mail</strong> para anunciar animal ou pedir adoção. O link foi
-              para {sessao.email}.
+              <strong>Confirme seu e-mail</strong> para anunciar animal ou pedir adoção. O link
+              deve chegar em alguns minutos a {sessao.email}; se não chegar, peça outro.
             </p>
             <ReenviarConfirmacao className="shrink-0 sm:max-w-xs" />
           </>

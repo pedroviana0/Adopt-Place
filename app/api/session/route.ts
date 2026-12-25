@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { getServerSession, INACTIVE_ACCOUNT_MESSAGE } from "@/lib/auth";
+import { aceitePendente } from "@/lib/legal";
 import { prisma } from "@/lib/prisma";
 
 const unauthenticatedError = {
@@ -31,6 +32,8 @@ export async function GET() {
       email: true,
       tipoPerfil: true,
       ativo: true,
+      emailConfirmadoEm: true,
+      aceites: { select: { documento: true, versao: true } },
       adotante: { select: { id: true } },
       organizacao: { select: { id: true } },
       acolhedor: { select: { id: true } },
@@ -50,6 +53,8 @@ export async function GET() {
       adotanteId: usuario.adotante?.id ?? null,
       organizacaoId: usuario.organizacao?.id ?? null,
       acolhedorId: usuario.acolhedor?.id ?? null,
+      emailConfirmado: usuario.emailConfirmadoEm !== null,
+      aceitePendente: aceitePendente(usuario.tipoPerfil, usuario.aceites),
     },
     expires: session.expires,
   });

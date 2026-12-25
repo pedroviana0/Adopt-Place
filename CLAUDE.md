@@ -251,12 +251,15 @@ commit: **sem hash não é registro, é lembrança.**
 
 ## 10. Estado atual (handoff) — atualizado 2026-12-24
 
-**`main` = `524e940`** (PR #147). Specs 001 a 011 mergeadas; TCC apresentado em 02/12/2026.
+**Specs 001 a 012 mergeadas** (a 012 até o PR #158); TCC apresentado em 02/12/2026.
 
-> **Em andamento:** spec **012**, segurança e ambientes. Comece por
-> `specs/012-seguranca-e-ambientes/spec.md` e `contracts/api.md`.
+> **Em andamento:** spec **013**, contas e confiança.
 >
-> **Última entrega:** spec **011** (reforma visual do painel `/dashboard`), PR #139, mergeado em
+> **Última entrega:** spec **012** (segurança e ambientes), código em produção desde 2026-12-24. Sessão só por
+> `getServerSession`, `/api` encaminhada por `BACKEND_ORIGIN`, seed com três travas e CI em todo PR.
+> Falta criar a produção separada da demonstração. Ver `specs/012-seguranca-e-ambientes/ENTREGA.md`.
+>
+> **Entrega anterior:** spec **011** (reforma visual do painel `/dashboard`), PR #139, mergeado em
 > 2026-10-17 (`2f0b35a`) depois da homologação H1–H12 no branch Neon `dev`. Sem migration.
 > Só frontend: view-model em `frontend/src/lib/dashboard-visual.ts`, seções em
 > `frontend/src/components/app/dashboard/`, cor de estado por `tone.ts` (classes por extenso) e os pares
@@ -327,7 +330,7 @@ cd "…\adopt-place-git"; npm run dev                    # backend :3000
 cd "…\adopt-place-git"; npm --prefix frontend run dev  # front   :8080
 ```
 
-`.env` local é git-ignored. Senha de todas: `(peça ao mantenedor)`.
+`.env` local é git-ignored. Senha: a `SEED_DEMO_PASSWORD` usada no seed; a do administrador é sorteada.
 `adotante.aprovado@` · `adotante.pendente@` · `organizacao.teste@` · `organizacao.resende@` ·
 `acolhedor.teste@` · `acolhedor.angra@` · `admin.teste@` (`example.com`).
 
@@ -363,8 +366,8 @@ cd "…\adopt-place-git"; npm --prefix frontend run dev  # front   :8080
 
 ### Próximo passo combinado
 
-1. **Spec 012:** segurança e ambientes (em andamento).
-2. **Spec 013:** contas e confiança.
+1. **Spec 012:** separar produção e demonstração (`DEPLOY.md`).
+2. **Spec 013:** contas e confiança (em andamento).
 
 ### Lacunas conhecidas (abertas por decisão ou por fazer)
 - Homologação manual da feature 004: teclado, zoom 200%, contraste AA.

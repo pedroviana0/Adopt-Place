@@ -1,6 +1,6 @@
 # Spec 012: Segurança e ambientes
 
-**Branch**: `012-seguranca-e-ambientes` · **Criada em**: 2026-12-24 · **Estado**: Em andamento
+**Branch**: `012-seguranca-e-ambientes` · **Criada em**: 2026-12-24 · **Estado**: Código entregue
 
 ## Por quê
 
@@ -63,7 +63,7 @@ A produção só tem dados reais.
 
 | # | Decisão | Motivo |
 |---|---|---|
-| C1 | O endereço do backend vem da variável `BACKEND_ORIGIN`, lida no build por `frontend/vercel.ts`, que substitui `frontend/vercel.json` | A Vercel executa esse arquivo no build e aceita só um arquivo de configuração por projeto. A documentação não confirma variável no destino do rewrite nem o uso em subpasta (lida em 2026-12-24): provar em preview. Se falhar, a alternativa é a regra de rota do Nitro |
+| C1 | O endereço do backend vem da variável `BACKEND_ORIGIN`, lida no build por `frontend/nitro.config.ts`, que gera a rota de `/api`. Região e cabeçalhos ficam em `frontend/vercel.json` | A primeira versão usava `vercel.ts`, mas a Vercel valida esse arquivo antes do build e recusou o destino montado com variável. Na Vercel, sem a variável, o build falha |
 | C2 | `/animais/[id]` continua respondendo para `DISPONIVEL`, `EM_PROCESSO_ADOCAO` e `ADOTADO`. Adotado mostra "Já foi adotado" e não oferece o pedido | Link antigo compartilhado não quebra, e a história do animal continua visível |
 | C3 | O limite de login por IP é mais folgado que o por e-mail | Muitas pessoas podem dividir o mesmo IP numa rede de celular ou numa feira de adoção |
 | C4 | A marca de demo é um dado gravado no banco, além da variável de ambiente | Variável errada no terminal não basta para apagar um banco |

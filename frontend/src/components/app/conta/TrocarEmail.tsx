@@ -112,8 +112,8 @@ export function TrocarEmail({ emailAtual }: { emailAtual: string }) {
         {erros.root?.message && <MensagemConta tipo="erro">{erros.root.message}</MensagemConta>}
         {trocadoPara && (
           <MensagemConta tipo="sucesso">
-            E-mail trocado. Enviamos um link de confirmação para {trocadoPara}. Se não aparecer, olhe
-            o spam.
+            E-mail trocado. Falta confirmar o novo endereço, {trocadoPara}. O link deve chegar em
+            alguns minutos; se não chegar, olhe o spam ou peça outro.
           </MensagemConta>
         )}
         <Button

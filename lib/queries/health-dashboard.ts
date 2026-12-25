@@ -13,20 +13,21 @@ import {
   getUpcomingRange,
   type HealthDateGroup,
 } from "@/lib/date-utils";
+import type { ResponsibleContext } from "@/lib/api/responsible-context";
 import { prisma } from "@/lib/prisma";
 import {
   agendaFilterSchema,
   type AgendaFilters,
 } from "@/lib/schemas/cuidado-planejado";
 
-type ResponsibleSession = Awaited<ReturnType<typeof requireResponsible>>;
-
-function ownedAnimalWhere(session: ResponsibleSession): Prisma.AnimalWhereInput {
-  if (session.user.tipoPerfil === TipoPerfil.ORGANIZACAO) {
-    return { organizacaoId: session.user.organizacaoId! };
-  }
-
-  return { acolhedorId: session.user.acolhedorId! };
+/** `provided` e a conta que a rota ja conferiu; sem ela, confere aqui. */
+async function ownedAnimalWhere(
+  provided?: ResponsibleContext,
+): Promise<Prisma.AnimalWhereInput> {
+  const owner = provided ?? (await requireResponsible()).user;
+  return owner.tipoPerfil === TipoPerfil.ORGANIZACAO
+    ? { organizacaoId: owner.organizacaoId! }
+    : { acolhedorId: owner.acolhedorId! };
 }
 
 function dateBounds(value: string): { start: Date; endExclusive: Date } {
@@ -132,10 +133,10 @@ function mapAgendaItem(care: PlannedCareRow, reference: Date): HealthAgendaItem 
 export async function getHealthAgenda(
   rawFilters: AgendaFilters = {},
   reference = new Date(),
+  provided?: ResponsibleContext,
 ): Promise<HealthAgendaItem[]> {
-  const session = await requireResponsible();
+  const animalOwner = await ownedAnimalWhere(provided);
   const filters = agendaFilterSchema.parse(rawFilters);
-  const animalOwner = ownedAnimalWhere(session);
   const status = persistentStatus(filters.situacao);
   const dataHoraPlanejada = plannedDateWhere(filters, reference);
 
@@ -173,9 +174,9 @@ export type HealthOverview = {
 
 export async function getHealthOverview(
   reference = new Date(),
+  provided?: ResponsibleContext,
 ): Promise<HealthOverview> {
-  const session = await requireResponsible();
-  const animalOwner = ownedAnimalWhere(session);
+  const animalOwner = await ownedAnimalWhere(provided);
 
   const [plannedCare, animals] = await Promise.all([
     prisma.cuidadoPlanejado.findMany({
@@ -259,9 +260,9 @@ const healthTimelineTypes = [
 ] as const;
 
 export async function getAnimalHealthTimeline(animalId: string) {
-  const session = await requireResponsible();
+  const animalOwner = await ownedAnimalWhere();
   const animal = await prisma.animal.findFirst({
-    where: { id: animalId, ...ownedAnimalWhere(session) },
+    where: { id: animalId, ...animalOwner },
     select: { id: true },
   });
 

@@ -112,8 +112,8 @@ cp .env.example .env
 | `NEXTAUTH_URL`      | Em desenvolvimento, `http://localhost:3000`; em produção, a origem pública do frontend |
 | `UPLOADTHING_TOKEN` | Token da aplicação no Uploadthing                                                      |
 
-> Use um banco próprio para desenvolvimento (no Neon, um branch como o `dev`). A `DATABASE_URL` do
-> `.env` local **não** é a de produção.
+> Use um banco próprio e vazio para desenvolvimento: um Postgres local ou um projeto separado no Neon.
+> Não use a produção nem uma cópia dela, porque o seed apaga todos os dados.
 
 3. Prepare o Prisma e aplique as migrations:
 
@@ -122,11 +122,21 @@ npm run prisma:generate
 npx prisma migrate deploy
 ```
 
-4. Carregue os dados de demonstração:
+4. Marque o banco de desenvolvimento como demo e carregue os dados fictícios:
 
 ```bash
-npm run prisma:seed
+npm run demo:marcar
+PERMITIR_SEED_DEMO=true SEED_DEMO_PASSWORD='<escolha uma, com 12 caracteres ou mais>' npm run prisma:seed
 ```
+
+No PowerShell, defina antes as variáveis com `$env:PERMITIR_SEED_DEMO = "true"` e
+`$env:SEED_DEMO_PASSWORD = "..."`. As duas ficam só no terminal: não grave `PERMITIR_SEED_DEMO` em
+arquivo nenhum, nem no `.env`, porque ela autoriza apagar todos os dados do banco. O seed mostra em qual
+banco vai mexer; se houver nele usuários fora de `@example.com`, recusa e explica a variável
+`SEED_APAGAR_CADASTROS`.
+
+Para um banco sem dados fictícios, só com espécies, raças e municípios, use
+`npm run dados:referencia`. Para criar um administrador, `npm run admin:criar`.
 
 ## Executando localmente
 
@@ -151,8 +161,8 @@ outro servidor ativo. Isso evita executar instâncias concorrentes e servir cód
 
 ## Dados de demonstração
 
-O seed (`prisma/seed.ts`) **apaga e recria** todos os dados, menos a tabela de municípios. Ele deixa
-o sistema pronto para a demonstração da banca:
+O seed (`prisma/seed.ts`) **apaga e recria** todos os dados, menos a tabela de municípios. Só roda em
+banco marcado por `npm run demo:marcar`. Ele cria:
 
 - 37 animais com duas fotos reais do mesmo indivíduo cada (Wikimedia Commons, autor e licença em
   `prisma/demo-animais.ts`), espalhados por Volta Redonda, Barra Mansa, Resende e Angra dos Reis.
@@ -163,17 +173,15 @@ o sistema pronto para a demonstração da banca:
 - O adotante aprovado com a triagem respondida. O animal sugerido para a demonstração ao vivo é o
   **Thor**.
 
-Cada ensaio completo da demonstração aprova e conclui uma adoção de verdade. Para voltar ao estado
-inicial, rode o seed de novo. Isso desloga todo mundo e troca os ids dos animais.
+Cada ensaio completo da demonstração aprova e conclui uma adoção no banco da demo. Para voltar ao
+estado inicial, rode o seed de novo. Isso desloga todo mundo e troca os ids dos animais.
 
-> **Seed na produção:** o ambiente publicado só tem contas de demonstração, então o seed é a forma
-> de reiniciá-lo. Antes, confirme o host da `DATABASE_URL`, confira que só existem contas
-> `@example.com` e faça backup. Nunca rode `migrate reset` contra a produção.
+> O seed **nunca** roda na produção. Os dois ambientes estão descritos em [`DEPLOY.md`](./DEPLOY.md).
 
 ## Contas de demonstração
 
-A senha compartilhada é `AdoptPlace@2026`. A tela de login lista as contas com o botão
-**Entrar como**.
+A senha é a que você definiu em `SEED_DEMO_PASSWORD`. A da conta de administração é sorteada pelo seed
+e não é exibida.
 
 | E-mail                            | Perfil        | Estado de demonstração                  |
 | --------------------------------- | ------------- | --------------------------------------- |
@@ -216,19 +224,21 @@ frontend/src/routes/     páginas do frontend TanStack
 frontend/src/components/ componentes de interface e produto
 frontend/src/lib/data/   clientes tipados para /api
 specs/                   especificações, planos e registros de entrega
-docs/                    revisões (segurança)
+docs/                    revisão de segurança e operação (cópia de segurança)
 ```
 
 ## Deploy
 
-O roteiro completo, incluindo variáveis, rewrite e checklist pós-deploy, está em
-[`DEPLOY.md`](./DEPLOY.md).
+Produção e demonstração são ambientes separados, com o mesmo código. O roteiro completo, com as
+variáveis de cada ambiente, a ordem de publicação e o plano de volta, está em
+[`DEPLOY.md`](./DEPLOY.md). A cópia de segurança está em
+[`docs/operacao/copia-de-seguranca.md`](./docs/operacao/copia-de-seguranca.md).
 
 ## Documentação do projeto
 
 - [`CLAUDE.md`](./CLAUDE.md): contexto canônico, arquitetura e guardrails.
-- [`specs/README.md`](./specs/README.md): índice das funcionalidades especificadas (001 a 011).
-- [`specs/011-reforma-visual-painel/ENTREGA.md`](./specs/011-reforma-visual-painel/ENTREGA.md):
+- [`specs/README.md`](./specs/README.md): índice das funcionalidades especificadas (001 a 012).
+- [`specs/012-seguranca-e-ambientes/ENTREGA.md`](./specs/012-seguranca-e-ambientes/ENTREGA.md):
   entrega mais recente.
 - [`docs/seguranca/revisao-banca-2026-11-29.md`](./docs/seguranca/revisao-banca-2026-11-29.md):
   revisão de segurança.

@@ -9,6 +9,7 @@ import { AsyncState } from "@/components/app/AsyncState";
 import { CadastroField } from "@/components/app/CadastroVisual";
 import { MensagemConta } from "@/components/app/conta/MensagemConta";
 import { PaginaConta } from "@/components/app/conta/PaginaConta";
+import type { ApiError } from "@/lib/data/api";
 import { codigoDoErro, redefinirSenha } from "@/lib/data/conta";
 import { logout } from "@/lib/data/sessao";
 import { redefinirSenhaSchema, type RedefinirSenhaInput } from "@/lib/schemas/cadastro";
@@ -52,6 +53,9 @@ export function NovaSenha({ token }: { token: string }) {
       await redefinirSenha(token, novaSenha);
     } catch (erro) {
       if (codigoDoErro(erro) === "TOKEN_INVALID") return setEstado("invalido");
+      // Administrador tem um mínimo maior, que só o servidor conhece.
+      const recusa = (erro as ApiError).fieldErrors?.password?.[0];
+      if (recusa) return f.setError("novaSenha", { message: recusa }, { shouldFocus: true });
       return f.setError("root", {
         message: "Não foi possível salvar a nova senha agora. Tente de novo.",
       });
