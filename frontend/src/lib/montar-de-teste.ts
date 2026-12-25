@@ -205,8 +205,11 @@ export async function montar(component: ComponentType, path: string, url: string
     if (!select?.options.some((o) => propsDe(o).value === valor)) throw new Error("Sem a opção.");
     select.escolher(valor);
   };
+  /** O que está escrito no elemento com este `id`. */
+  const textoDe = (id: string) =>
+    todos(caixa).find((n) => n.getAttribute("id") === id)?.textContent ?? null;
   const tocar = (rotulo: string) =>
     propsDe(todos(caixa).find((n) => n.nodeName === "BUTTON" && n.textContent === rotulo)!).onClick({});
   const foco = () => documento.activeElement?.getAttribute("id") ?? null;
-  return { client, router, enviar, escolher, tocar, foco, texto: () => caixa.textContent, desmontar };
+  return { client, router, enviar, escolher, textoDe, tocar, foco, texto: () => caixa.textContent, desmontar };
 }
