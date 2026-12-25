@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { PasswordInput } from "@/components/ui/password-input";
 import { CadastroField } from "@/components/app/CadastroVisual";
 import { MensagemConta } from "@/components/app/conta/MensagemConta";
+import type { ApiError } from "@/lib/data/api";
 import { codigoDoErro, MUITAS_TENTATIVAS, trocarSenha } from "@/lib/data/conta";
 import { logout } from "@/lib/data/sessao";
 import { trocarSenhaSchema, type TrocarSenhaInput } from "@/lib/schemas/cadastro";
@@ -29,16 +30,20 @@ export function TrocarSenha() {
           { type: "server", message: "A senha atual não confere." },
           { shouldFocus: true },
         );
-      } else {
-        f.setError("root", {
-          message:
-            codigoDoErro(erro) === "TOO_MANY_REQUESTS"
-              ? MUITAS_TENTATIVAS
-              : erro instanceof Error
-                ? erro.message
-                : "Não foi possível trocar a senha.",
-        });
+        return;
       }
+      // Administrador tem um mínimo maior, que só o servidor conhece.
+      const recusa = (erro as ApiError).fieldErrors?.novaSenha?.[0];
+      if (recusa) {
+        f.setError("novaSenha", { type: "server", message: recusa }, { shouldFocus: true });
+        return;
+      }
+      f.setError("root", {
+        message:
+          codigoDoErro(erro) === "TOO_MANY_REQUESTS"
+            ? MUITAS_TENTATIVAS
+            : "Não foi possível trocar a senha agora. Tente de novo.",
+      });
       return;
     }
     await logout();
@@ -57,7 +62,7 @@ export function TrocarSenha() {
       <p className="mt-1 text-sm text-muted-foreground">
         Depois da troca, você sai de todos os aparelhos e entra de novo com a nova senha.
       </p>
-      <form noValidate onSubmit={onSubmit} className="mt-4 max-w-md space-y-4">
+      <form method="post" noValidate onSubmit={onSubmit} className="mt-4 max-w-md space-y-4">
         <CadastroField label="Senha atual" htmlFor="senhaAtual" error={erros.senhaAtual?.message}>
           <PasswordInput
             id="senhaAtual"

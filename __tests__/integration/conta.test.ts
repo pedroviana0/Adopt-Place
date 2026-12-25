@@ -265,15 +265,16 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
     });
 
     it("aviso de troca: usa a parte guardada e conta so por conta", async () => {
-      vi.stubEnv("EMAIL_LIMITE_DIARIO", "10");
-      for (let i = 0; i < 7; i += 1) {
+      vi.stubEnv("EMAIL_LIMITE_DIARIO", "14");
+      for (let i = 0; i < 9; i += 1) {
         const c = await novaConta();
         expect(await enviarConfirmacao(c.id, c.email)).toBe("enviado");
       }
       caixa.length = 0;
       const nome = randomUUID();
       const avisados = [];
-      for (let i = 0; i < 2; i += 1) {
+      // Uma a mais que o limite por hora: a caixa de entrada e a mesma.
+      for (let i = 0; i <= MAX_ENVIOS; i += 1) {
         const { email } = await novaConta({ email: `${nome}+${i}@example.com` });
         const troca = { email: `novo-${randomUUID()}@example.com`, senhaAtual: SENHA };
         expect((await editarPerfil(pedido(troca))).status).toBe(200);

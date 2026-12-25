@@ -49,7 +49,8 @@ export function ReenviarConfirmacao({ className }: { className?: string }) {
       await reenviarConfirmacao();
       setResultado({
         tipo: "sucesso",
-        texto: "Enviamos um novo link, que vale por 24 horas. Se não aparecer, olhe o spam.",
+        texto:
+          "Enviamos um novo link, que vale por 24 horas. Use este: os anteriores deixam de valer. Se não aparecer, olhe o spam.",
       });
     } catch (erro) {
       setResultado(resultadoDoReenvio(erro));

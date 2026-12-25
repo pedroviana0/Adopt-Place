@@ -4,6 +4,7 @@ import { AvisosDaConta } from "../../frontend/src/components/app/conta/FaixaCont
 import { AvisoTrava } from "../../frontend/src/components/app/conta/AvisoTrava";
 import { erroDoCnpj } from "../../frontend/src/components/app/conta/InformarCnpj";
 import { erroDaTrocaDeEmail, TrocarEmail } from "../../frontend/src/components/app/conta/TrocarEmail";
+import { TrocarSenha } from "../../frontend/src/components/app/conta/TrocarSenha";
 import { resultadoDoReenvio } from "../../frontend/src/components/app/conta/ReenviarConfirmacao";
 import { renderComponente } from "../../frontend/src/lib/render-de-teste";
 import { Rodape } from "../../frontend/src/components/app/Rodape";
@@ -11,6 +12,7 @@ import { Route as Acolhedor } from "../../frontend/src/routes/cadastro.acolhedor
 import { Route as Adotante } from "../../frontend/src/routes/cadastro.adotante";
 import { Route as Organizacao } from "../../frontend/src/routes/cadastro.organizacao";
 import {
+  Confirmado,
   Confirmar,
   LinkInvalido as LinkDeConfirmacaoInvalido,
   Route as ConfirmarEmail,
@@ -68,6 +70,24 @@ describe("links do e-mail", () => {
     const html = await renderComponente(LinkDeConfirmacaoInvalido, {});
     expect(html).toContain("Este link não vale mais");
     expect(html).toMatch(/href="\/login\?next=/);
+  });
+
+  it("e-mail confirmado: só diz que está pronto a quem não deve o aceite", async () => {
+    const ver = (sessao: { aceitePendente: boolean } | null) =>
+      renderComponente(Confirmado, { sessao });
+    const devendo = await ver({ aceitePendente: true });
+    expect(devendo).toContain("falta aceitar os termos atuais");
+    expect(devendo).toContain('href="/aceite"');
+    expect(await ver({ aceitePendente: false })).toContain("Pronto.");
+    expect(await ver(null)).toContain('href="/login"');
+    // O título recebe o foco quando o resultado aparece.
+    expect(devendo).toMatch(/<h1[^>]*tabindex="-1"/i);
+  });
+
+  it("a dica do campo é lida junto com ele", async () => {
+    const html = await renderComponente(TrocarSenha, {});
+    expect(html).toMatch(/<input[^>]*aria-describedby="novaSenha-dica"/);
+    expect(html).toMatch(/id="novaSenha-dica"[^>]*>Pelo menos 8/);
   });
 
   it("esqueci a senha: a resposta não diz se a conta existe", async () => {

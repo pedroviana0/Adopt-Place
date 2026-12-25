@@ -163,6 +163,7 @@ export function ConversationDetailPage({ audience, conversationId }: Conversatio
 
       {conversation.canSend ? (
         <form
+          method="post"
           onSubmit={send}
           className="flex flex-col gap-2 border-t pt-3 sm:flex-row sm:items-end"
         >

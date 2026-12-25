@@ -17,9 +17,8 @@ import {
 } from "@/components/ui/select";
 import { animalSchema, type AnimalInput } from "@/lib/schemas/animal";
 import { fetchCatalogosGerenciamento } from "@/lib/data/catalogos";
-import { codigoDoErro, travaDoErro, type Trava } from "@/lib/data/conta";
+import { codigoDoErro, receberTrava, travaDoErro, type Trava } from "@/lib/data/conta";
 import { useSessao } from "@/lib/data/hooks";
-import { revalidarSessao } from "@/lib/data/sessao";
 import { Confirmacao } from "@/components/app/Confirmacao";
 import { AvisoTrava } from "@/components/app/conta/AvisoTrava";
 import { fetchLaresTemporarios } from "@/lib/data/lares-temporarios";
@@ -258,7 +257,7 @@ export function AnimalForm({ animal, mode }: Props) {
       if (pendencia) {
         // No cadastro, a recusa vem só na publicação: animal e fotos já estão salvos.
         setTrava(pendencia);
-        void revalidarSessao();
+        receberTrava(pendencia);
         void queryClient.invalidateQueries({ queryKey: ["animais-gerenciados"] });
         return;
       }
@@ -284,7 +283,7 @@ export function AnimalForm({ animal, mode }: Props) {
   };
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-6" aria-busy={saving}>
+    <form method="post" onSubmit={onSubmit} noValidate className="space-y-6" aria-busy={saving}>
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Nome" htmlFor="animal-name" required>
           <Input

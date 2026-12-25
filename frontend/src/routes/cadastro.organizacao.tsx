@@ -75,7 +75,7 @@ function Page() {
 
   return (
     <CadastroShell icon={Building2} eyebrow="Proteção animal em rede" title="Cadastro de organização" description="Apresente sua organização e tenha um espaço completo para divulgar animais e acompanhar adoções.">
-      <form noValidate onSubmit={f.handleSubmit(onSubmit)} className="mt-8 space-y-6">
+      <form method="post" noValidate onSubmit={f.handleSubmit(onSubmit)} className="mt-8 space-y-6">
         <CadastroSection icon={Building2} title="Dados da organização" description="Identificação institucional e credenciais de acesso.">
           <CadastroField label="Razão social" htmlFor="razaoSocial" error={f.formState.errors.razaoSocial?.message}>
             <Input id="razaoSocial" maxLength={160} autoComplete="organization" aria-invalid={Boolean(f.formState.errors.razaoSocial)} {...f.register("razaoSocial")} />

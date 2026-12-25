@@ -26,6 +26,7 @@ vi.mock("next-auth", () => ({
     };
   },
   AuthError: class extends Error {},
+  CredentialsSignin: class extends Error {},
 }));
 
 import { mockContaEmDia } from "@/__tests__/apoio/conta";

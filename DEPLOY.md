@@ -28,12 +28,12 @@ Contas, pagamentos, segredos e qualquer ação em produção dependem do ok do P
 | `NEXTAUTH_SECRET` | `openssl rand -base64 32`, um diferente por ambiente |
 | `NEXTAUTH_URL` | URL pública do **frontend** daquele ambiente |
 | `UPLOADTHING_TOKEN` | token V7 completo do app do UploadThing daquele ambiente (a chave `sk_...` não serve) |
-| `LOGIN_IP_HEADER` | nome do cabeçalho que traz o IP do visitante. **Condição para abrir o cadastro ao público**: sem ela, login, cadastro e "esqueci a senha" ficam sem limite por IP. Antes de criar, prove no ambiente publicado qual cabeçalho traz o IP e que o visitante não consegue escrevê-lo |
+| `LOGIN_IP_HEADER` | nome do cabeçalho que traz o IP do visitante. **Condição para abrir o cadastro ao público**: sem ela, login, cadastro e "esqueci a senha" ficam sem limite por IP. Antes de criar, faça a prova da seção "Provar o cabeçalho do IP" |
 | `APP_URL` | URL pública do **frontend** daquele ambiente, com `https://`. É a base dos links enviados por e-mail |
 | `RESEND_API_KEY` | chave de envio do Resend, só da produção. A cota é por conta do Resend: a demonstração e o site de teste ficam sem chave ou usam conta própria |
 | `EMAIL_REMETENTE` | `AdoptPlace <nome@dominio>`, com o domínio já verificado no Resend |
 | `EMAIL_LIMITE_DIARIO` | opcional, padrão 100. Total de e-mails por dia; 30% ficam guardados para a redefinição de senha e o aviso de troca de e-mail. O dia vira à meia-noite UTC. Não passe do limite do plano do Resend |
-| `VITE_CONTATO_EMAIL` | opcional. Canal de contato citado nos e-mails; sem ela, nenhum contato é prometido |
+| `VITE_CONTATO_EMAIL` | opcional. Canal de contato citado nos e-mails; sem ela, nenhum contato é prometido. Crie também no projeto do **frontend**, com o mesmo valor: nas telas ela só aparece depois de publicar o frontend de novo |
 
 Sem `APP_URL`, `RESEND_API_KEY` ou `EMAIL_REMETENTE`, cadastro e login funcionam, mas nenhum e-mail
 sai: ninguém confirma a conta nem redefine a senha. O log do backend mostra `SEM_APP_URL` ou
@@ -131,7 +131,8 @@ O seed desloga todo mundo e troca os ids dos animais. Se a senha mudou, atualize
 ## Publicar uma mudança
 
 1. PR com o CI verde.
-2. **Migration antes do merge.** Se o PR traz migration, aplique na demo com
+2. **Migration antes do merge, em todos os bancos.** O site de teste da internet também publica a
+   `main`, então o banco dele entra na conta. Se o PR traz migration, aplique no banco de teste com
    `npx prisma migrate deploy`, confira, e depois na produção, cada uma numa janela apontada para o
    seu banco e com o host conferido. Só então faça o merge. Na ordem inversa, o site sobe lendo coluna
    que ainda não existe.
@@ -157,8 +158,9 @@ O seed desloga todo mundo e troca os ids dos animais. Se a senha mudou, atualize
 1. Domínio de envio verificado no Resend, com os registros de DNS que ele pedir.
 2. `APP_URL`, `RESEND_API_KEY`, `EMAIL_REMETENTE` e, se for o caso, `EMAIL_LIMITE_DIARIO` no backend.
    Antes de abrir o cadastro ao público, também `LOGIN_IP_HEADER`, já provada.
-3. Cópia manual (`npm run backup:criar`) e a migration `20261224180000_contas_e_confianca_a`. Ela
-   retira a obrigação do CNPJ, então vale o passo 3 da lista acima: ensaiar na cópia restaurada.
+3. Cópia manual (`npm run backup:criar`) e a migration `20261224180000_contas_e_confianca_a`, no banco
+   de teste e depois na produção. Ela retira a obrigação do CNPJ, então vale o passo 3 da lista
+   acima: ensaiar na cópia restaurada.
 4. Envio real de teste, pelo painel do Resend ou por um ambiente que não seja a produção, para uma
    caixa de fora do domínio. Conferir se chegou e se não caiu no spam.
 5. Merge. Em seguida, criar uma conta de teste no site e abrir o link recebido.
@@ -168,6 +170,17 @@ toda organização e não conhece a coluna vazia. Antes de voltar, conte as orga
 houver alguma, prefira corrigir para a frente com um PR novo. Não preencha CNPJ inventado e não
 devolva a obrigação à coluna. Voltar o código também desliga a confirmação de e-mail e a saída das
 outras sessões ao trocar a senha.
+
+### Provar o cabeçalho do IP
+
+Antes de criar `LOGIN_IP_HEADER`, no ambiente publicado e passando pela URL do **frontend**:
+
+1. O cabeçalho escolhido traz o IP de quem acessa.
+2. **Duas redes diferentes geram dois valores diferentes**, por exemplo o Wi-Fi e a rede do celular. Se
+   vier o mesmo valor, ele é o IP do encaminhamento: o site inteiro dividiria os mesmos limites, como
+   10 pedidos de senha por hora, e em silêncio, porque a resposta de "esqueci a senha" não muda.
+3. O visitante não consegue escrevê-lo: um pedido que já chega com o cabeçalho preenchido à mão tem de
+   mostrar o IP real, e não o valor inventado.
 
 ### Provar o encaminhamento em preview
 

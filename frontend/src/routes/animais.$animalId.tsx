@@ -13,9 +13,8 @@ import { useSessao } from "@/lib/data/hooks";
 import { fetchFavoritos, setFavorito } from "@/lib/data/favoritos";
 import { criarSolicitacao } from "@/lib/data/solicitacoes";
 import type { ApiError } from "@/lib/data/api";
-import { travaDoErro, type Trava } from "@/lib/data/conta";
+import { receberTrava, travaDoErro, type Trava } from "@/lib/data/conta";
 import {
-  revalidarSessao,
   SESSAO_INDISPONIVEL_MESSAGE,
   sessaoIndisponivel,
 } from "@/lib/data/sessao";
@@ -172,7 +171,7 @@ function AnimalDetail() {
       if (pendencia) {
         setOrientacaoAberta(false);
         setTrava(pendencia);
-        void revalidarSessao();
+        receberTrava(pendencia);
       } else if (codigo === "ANIMAL_UNAVAILABLE") {
         // Saiu do ar com a página aberta: a nova leitura mostra a situação atual.
         setOrientacaoAberta(false);

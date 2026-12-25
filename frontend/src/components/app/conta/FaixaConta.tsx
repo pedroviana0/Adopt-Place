@@ -1,12 +1,10 @@
 import { Link, useRouterState } from "@tanstack/react-router";
-import { useEffect } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ReenviarConfirmacao } from "@/components/app/conta/ReenviarConfirmacao";
 import { useSessao, useSessaoIndisponivel } from "@/lib/data/hooks";
 import {
   ensureSessaoLoaded,
-  revalidarSessao,
   SESSAO_INDISPONIVEL_MESSAGE,
 } from "@/lib/data/sessao";
 import { focarConteudo } from "@/lib/ir-ao-login";
@@ -25,16 +23,6 @@ export function FaixaConta() {
     select: (s) => s.matches.some((m) => m.routeId === "/_authenticated"),
   });
   const pendente = sessao !== null && (!sessao.emailConfirmado || sessao.aceitePendente);
-
-  // No celular, o link do e-mail abre em outra aba: ao voltar, a faixa se atualiza.
-  useEffect(() => {
-    if (!pendente) return;
-    const aoVoltar = () => {
-      if (document.visibilityState === "visible") void revalidarSessao();
-    };
-    document.addEventListener("visibilitychange", aoVoltar);
-    return () => document.removeEventListener("visibilitychange", aoVoltar);
-  }, [pendente]);
 
   return (
     <>

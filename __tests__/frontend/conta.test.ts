@@ -371,7 +371,7 @@ describe("sessão", () => {
 
   it("só o 403 diz que a conta está desativada", async () => {
     rotas(403);
-    await expect(login("a@b.co", "x")).rejects.toThrow("Conta desativada");
+    await expect(login("a@b.co", "x")).rejects.toMatchObject({ code: "ACCOUNT_DISABLED" });
     rotas(401);
     await expect(login("a@b.co", "x")).rejects.toThrow("Tente de novo");
     expect(getSessao()).toBeNull();

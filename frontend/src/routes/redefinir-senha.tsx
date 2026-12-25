@@ -65,10 +65,11 @@ export function NovaSenha({ token }: { token: string }) {
     setEstado("feito");
   });
 
-  if (estado === "invalido") return <LinkInvalido />;
+  if (estado === "invalido") return <LinkInvalido focar />;
   if (estado === "feito") {
     return (
       <PaginaConta
+        focar
         icon={CheckCircle2}
         title="Senha nova criada"
         description="Entre com a nova senha. Por segurança, a conta saiu dos outros aparelhos."
@@ -81,7 +82,7 @@ export function NovaSenha({ token }: { token: string }) {
   }
   return (
     <PaginaConta icon={KeyRound} title="Criar nova senha">
-      <form noValidate onSubmit={onSubmit} className="space-y-4">
+      <form method="post" noValidate onSubmit={onSubmit} className="space-y-4">
         <CadastroField
           label="Nova senha"
           htmlFor="novaSenha"
@@ -118,9 +119,10 @@ export function NovaSenha({ token }: { token: string }) {
   );
 }
 
-export function LinkInvalido() {
+export function LinkInvalido({ focar }: { focar?: boolean }) {
   return (
     <PaginaConta
+      focar={focar}
       icon={Link2Off}
       title="Este link não vale mais"
       description="O link para criar uma nova senha vale por 1 hora e só funciona uma vez."
