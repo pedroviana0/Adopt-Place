@@ -2,6 +2,7 @@ import { Prisma, StatusAnimal } from "@prisma/client";
 
 import { distanciaKm, faixaGeografica, type Coordenada } from "@/lib/geo";
 import { prisma } from "@/lib/prisma";
+import { animalDeResponsavelAtivoWhere } from "@/lib/responsavel-ativo";
 import type { FeelsFilters } from "@/lib/schemas/feels";
 import { getAnimalTags } from "@/lib/tags";
 
@@ -110,7 +111,8 @@ export async function getFeelsCards(
       status: StatusAnimal.DISPONIVEL,
       ...(exclusoes.animalIds.length > 0 ? { id: { notIn: exclusoes.animalIds } } : {}),
       ...filtroDeEspecie(filtros.especie),
-      ...filtroGeografico(origem, filtros.raioKm),
+      // Cada um traz o proprio OR.
+      AND: [animalDeResponsavelAtivoWhere, filtroGeografico(origem, filtros.raioKm)],
     },
     take: TETO_CANDIDATOS,
     orderBy: { criadoEm: "desc" },

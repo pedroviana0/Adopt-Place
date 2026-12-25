@@ -6,6 +6,7 @@ import {
   requireActiveAdopter,
 } from "@/lib/api/adopter-context";
 import { prisma } from "@/lib/prisma";
+import { animalDeResponsavelAtivoWhere } from "@/lib/responsavel-ativo";
 import { toggleFavoriteSchema } from "@/lib/schemas/favorito";
 
 type RouteContext = {
@@ -40,7 +41,7 @@ export async function PUT(_request: Request, context: RouteContext) {
   }
 
   const animal = await prisma.animal.findUnique({
-    where: { id: current.animalId },
+    where: { id: current.animalId, ...animalDeResponsavelAtivoWhere },
     select: { status: true },
   });
 

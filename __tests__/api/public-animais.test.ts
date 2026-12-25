@@ -6,6 +6,7 @@ import { GET as getMetrics } from "@/app/api/metrics/route";
 import { GET as getCatalogos } from "@/app/api/catalogos/route";
 import { resetAnimalCatalogCache } from "@/lib/animal-catalog";
 import { prisma } from "@/lib/prisma";
+import { animalDeResponsavelAtivoWhere } from "@/lib/responsavel-ativo";
 
 const showcaseAnimal = {
   id: "a1",
@@ -150,7 +151,7 @@ describe("public showcase API", () => {
 
     expect(res.status).toBe(404);
     const query = vi.mocked(prisma.animal.findUnique).mock.calls[0]?.[0];
-    const publicado = { status: { not: "EM_CUIDADOS" } };
+    const publicado = { status: { not: "EM_CUIDADOS" }, ...animalDeResponsavelAtivoWhere };
     expect(query?.where).toEqual({ id: "a1", ...publicado });
     expect(query?.select?.relacionadosA).toMatchObject({
       where: { animalRelacionado: publicado },
@@ -213,7 +214,7 @@ describe("public showcase API", () => {
       expect.objectContaining({
         select: expect.objectContaining({
           racas: expect.objectContaining({
-            where: { animais: { some: { status: "DISPONIVEL" } } },
+            where: { animais: { some: { status: "DISPONIVEL", ...animalDeResponsavelAtivoWhere } } },
             orderBy: { nome: "asc" },
           }),
         }),
@@ -254,7 +255,7 @@ describe("public showcase API", () => {
         select: expect.objectContaining({
           racas: expect.objectContaining({
             select: expect.objectContaining({
-              _count: { select: { animais: { where: { status: "DISPONIVEL" } } } },
+              _count: { select: { animais: { where: { status: "DISPONIVEL", ...animalDeResponsavelAtivoWhere } } } },
             }),
           }),
         }),

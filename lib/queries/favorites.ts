@@ -1,6 +1,7 @@
 import { Prisma, StatusAnimal } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
+import { animalDeResponsavelAtivoWhere } from "@/lib/responsavel-ativo";
 import { getAnimalTags } from "@/lib/tags";
 import { formatPublicFosterName } from "@/lib/public-profile-name";
 
@@ -38,7 +39,7 @@ export async function getAdopterFavorites(adotanteId: string) {
   return prisma.favorito.findMany({
     where: {
       adotanteId,
-      animal: { status: StatusAnimal.DISPONIVEL },
+      animal: { status: StatusAnimal.DISPONIVEL, ...animalDeResponsavelAtivoWhere },
     },
     orderBy: { criadoEm: "desc" },
     select: adopterFavoriteSelect,

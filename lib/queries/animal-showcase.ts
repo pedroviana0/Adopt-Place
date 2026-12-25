@@ -6,6 +6,7 @@ import {
   ensureAnimalCatalog,
 } from "@/lib/animal-catalog";
 import { prisma } from "@/lib/prisma";
+import { animalDeResponsavelAtivoWhere } from "@/lib/responsavel-ativo";
 import type { ShowcaseFilters } from "@/lib/schemas/showcase";
 
 // 30 cabe exatamente nas grades de 1, 2, 3 e 5 colunas usadas pela vitrine e
@@ -18,28 +19,38 @@ const tagHealthTypes: Partial<Record<ShowcaseFilters["tags"][number], TipoRegist
   testado: TipoRegistroSaude.TESTE_DOENCA,
 };
 
+// O que a vitrine mostra: anunciado e de conta ativa.
+const naVitrineWhere = {
+  status: StatusAnimal.DISPONIVEL,
+  ...animalDeResponsavelAtivoWhere,
+} satisfies Prisma.AnimalWhereInput;
+
 function buildShowcaseWhere(filters: ShowcaseFilters): Prisma.AnimalWhereInput {
   const healthTagFilters = filters.tags
     .map((tag) => tagHealthTypes[tag])
     .filter((tipo): tipo is TipoRegistroSaude => Boolean(tipo))
     .map((tipo) => ({ registrosSaude: { some: { tipo } } }));
 
+  const cityFilter: Prisma.AnimalWhereInput[] = filters.cidade
+    ? [
+        {
+          OR: [
+            { organizacao: { cidade: { contains: filters.cidade, mode: "insensitive" } } },
+            { acolhedor: { cidade: { contains: filters.cidade, mode: "insensitive" } } },
+          ],
+        },
+      ]
+    : [];
+
   return {
-    status: StatusAnimal.DISPONIVEL,
+    ...naVitrineWhere,
     especieId: filters.especieId,
     racaId: filters.racaId,
     porte: filters.porte,
     sexo: filters.sexo,
     ...(filters.tags.includes("castrado") ? { castrado: true } : {}),
-    ...(filters.cidade
-      ? {
-          OR: [
-            { organizacao: { cidade: { contains: filters.cidade, mode: "insensitive" } } },
-            { acolhedor: { cidade: { contains: filters.cidade, mode: "insensitive" } } },
-          ],
-        }
-      : {}),
-    AND: healthTagFilters,
+    // Em AND: naVitrineWhere ja usa o OR desta consulta.
+    AND: [...healthTagFilters, ...cityFilter],
   };
 }
 
@@ -98,7 +109,7 @@ export async function getShowcaseFilterOptions() {
         id: true,
         nome: true,
         racas: {
-          where: { animais: { some: { status: StatusAnimal.DISPONIVEL } } },
+          where: { animais: { some: naVitrineWhere } },
           orderBy: { nome: "asc" },
           select: {
             id: true,
@@ -106,19 +117,19 @@ export async function getShowcaseFilterOptions() {
             especieId: true,
             // Quantos animais disponiveis a raca tem: a vitrine mostra o numero
             // ao lado da raca, para quem filtra saber o que vai encontrar.
-            _count: { select: { animais: { where: { status: StatusAnimal.DISPONIVEL } } } },
+            _count: { select: { animais: { where: naVitrineWhere } } },
           },
         },
       },
     }),
     prisma.organizacao.findMany({
-      where: { animais: { some: { status: StatusAnimal.DISPONIVEL } } },
+      where: { usuario: { ativo: true }, animais: { some: { status: StatusAnimal.DISPONIVEL } } },
       distinct: ["cidade"],
       orderBy: { cidade: "asc" },
       select: { cidade: true },
     }),
     prisma.acolhedorIndependente.findMany({
-      where: { animais: { some: { status: StatusAnimal.DISPONIVEL } } },
+      where: { usuario: { ativo: true }, animais: { some: { status: StatusAnimal.DISPONIVEL } } },
       distinct: ["cidade"],
       orderBy: { cidade: "asc" },
       select: { cidade: true },
