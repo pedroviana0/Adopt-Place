@@ -3,8 +3,8 @@ import { NextResponse } from "next/server";
 import { apiError } from "@/lib/api/adopter-context";
 import { exigirConta, muitasTentativas } from "@/lib/api/conta-http";
 import { enviarConfirmacao } from "@/lib/conta/tokens";
-import { depoisDaResposta } from "@/lib/depois-da-resposta";
-import { podeEnviar } from "@/lib/login-rate-limit";
+import { descreverErro } from "@/lib/log-seguro";
+import { devolverEnvio, podeEnviar } from "@/lib/login-rate-limit";
 
 export async function POST() {
   const atual = await exigirConta();
@@ -16,6 +16,15 @@ export async function POST() {
   }
   if (!(await podeEnviar("confirmacao", id))) return muitasTentativas();
 
-  depoisDaResposta(() => enviarConfirmacao(id, email));
+  // Aqui a pessoa espera o envio: ela esta logada, entao a resposta nao revela se
+  // a conta existe, e quem nao vai receber o e-mail precisa saber.
+  const enviado = await enviarConfirmacao(id, email).catch((erro: unknown) => {
+    console.error("Falha ao reenviar a confirmacao", descreverErro(erro));
+    return false;
+  });
+  if (!enviado) {
+    await devolverEnvio("confirmacao", id);
+    return apiError(503, "EMAIL_UNAVAILABLE", "Nao foi possivel enviar o e-mail agora.");
+  }
   return NextResponse.json({ success: true }, { status: 202 });
 }

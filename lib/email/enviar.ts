@@ -7,7 +7,8 @@ import { descreverErro } from "@/lib/log-seguro";
 export type ConteudoDeEmail = { assunto: string; texto: string; html: string };
 export type Email = ConteudoDeEmail & { para: string };
 
-const PRAZO_MS = 10_000;
+// Curto: no reenvio de confirmacao, a pessoa espera por esta resposta.
+const PRAZO_MS = 5_000;
 
 /** Fora de producao o e-mail vira um arquivo em `.caixa-local/`, fora do git. */
 async function guardarNaCaixaLocal({ para, assunto, texto }: Email): Promise<void> {

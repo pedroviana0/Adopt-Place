@@ -112,9 +112,10 @@ export async function consumirToken(
   }
 }
 
-export async function enviarConfirmacao(usuarioId: string, email: string): Promise<void> {
+/** Verdadeiro so se o e-mail foi aceito para envio. */
+export async function enviarConfirmacao(usuarioId: string, email: string): Promise<boolean> {
   const token = await criarToken(usuarioId, email, TipoTokenConta.CONFIRMAR_EMAIL);
-  if (token) await enviarEmail({ para: email, ...emailDeConfirmacao(token) });
+  return token !== null && (await enviarEmail({ para: email, ...emailDeConfirmacao(token) }));
 }
 
 /** Nao devolve nada: quem chama nao pode saber se o e-mail tem conta. */

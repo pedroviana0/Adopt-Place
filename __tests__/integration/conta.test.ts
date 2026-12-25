@@ -81,8 +81,6 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
     it("confirma, aceita o mesmo link de novo sem mudar nada, e o banco guarda apenas o hash", async () => {
       const { id, email } = await novaConta();
       expect((await reenviar()).status).toBe(202);
-      expect(caixa).toEqual([]);
-      await terminar();
       expect(caixa).toMatchObject([{ para: email }]);
 
       const token = tokenDe(caixa[0]);
@@ -135,6 +133,23 @@ describe.skipIf(!temBancoLocal)("conta no Postgres", () => {
       );
       expect(status.filter((s) => s === 202)).toHaveLength(MAX_ENVIOS);
       expect(status.filter((s) => s === 429)).toHaveLength(6 - MAX_ENVIOS);
+    });
+
+    it("sem envio, responde 503 e nao gasta o limite da hora", async () => {
+      await novaConta();
+      const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
+      for (let i = 0; i <= MAX_ENVIOS; i += 1) {
+        // Provedor que recusa e configuracao que falta chegam por caminhos diferentes.
+        if (i % 2) vi.mocked(enviarEmail).mockResolvedValueOnce(false);
+        else vi.mocked(enviarEmail).mockRejectedValueOnce(new Error("para pessoa@example.com"));
+        const falha = await reenviar();
+        expect([falha.status, await codigo(falha)]).toEqual([503, "EMAIL_UNAVAILABLE"]);
+      }
+      expect(JSON.stringify(log.mock.calls)).not.toMatch(/@|token/);
+      log.mockRestore();
+      const status = [];
+      for (let i = 0; i <= MAX_ENVIOS; i += 1) status.push((await reenviar()).status);
+      expect(status).toEqual([...Array(MAX_ENVIOS).fill(202), 429]);
     });
 
     it("pedidos simultaneos deixam um unico token valendo", async () => {

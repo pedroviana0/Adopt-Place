@@ -196,3 +196,21 @@ export async function podeEnviar(
 ): Promise<boolean> {
   return (await contar(chaveDe(tipo, valor), JANELA_ENVIOS_MS)) <= MAX_ENVIOS;
 }
+
+/** Desfaz a contagem de um envio que nao saiu. */
+export async function devolverEnvio(
+  tipo: "confirmacao" | "redefinicao",
+  valor: string,
+): Promise<void> {
+  const chave = chaveDe(tipo, valor);
+  const naReserva = reserva.get(chave);
+  if (naReserva && naReserva.falhas > 0) naReserva.falhas -= 1;
+  try {
+    await prisma.tentativaLogin.updateMany({
+      where: { chave, falhas: { gt: 0 } },
+      data: { falhas: { decrement: 1 } },
+    });
+  } catch (erro) {
+    registrarFalhaDoBanco(erro);
+  }
+}

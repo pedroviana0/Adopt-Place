@@ -24,6 +24,12 @@ export function resultadoDoReenvio(erro: unknown): Resultado {
       };
     case "ALREADY_CONFIRMED":
       return { tipo: "sucesso", texto: "Seu e-mail já está confirmado." };
+    case "EMAIL_UNAVAILABLE":
+      return {
+        tipo: "erro",
+        texto:
+          "Não conseguimos enviar o e-mail agora. Sua conta continua criada: tente de novo mais tarde.",
+      };
     default:
       return { tipo: "erro", texto: "Não foi possível enviar o link agora. Tente de novo." };
   }

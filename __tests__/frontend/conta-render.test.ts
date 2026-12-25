@@ -81,6 +81,9 @@ describe("links do e-mail", () => {
     expect(resultadoDoReenvio(erro("TOO_MANY_REQUESTS")).texto).toContain("daqui a uma hora");
     expect(resultadoDoReenvio(erro("ALREADY_CONFIRMED")).tipo).toBe("sucesso");
     expect(resultadoDoReenvio(erro()).texto).toContain("Tente de novo");
+    const semEnvio = resultadoDoReenvio(erro("EMAIL_UNAVAILABLE"));
+    expect(semEnvio.tipo).toBe("erro");
+    expect(semEnvio.texto).toContain("Sua conta continua criada");
   });
 });
 
