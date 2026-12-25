@@ -27,8 +27,8 @@ Fonte comum de `backend` e `frontend`. Erros no formato atual: `{ "error": { "co
 ### A5. Conta
 | Rota | Entrada | Resposta |
 |---|---|---|
-| `POST /api/conta/confirmar-email` | `{ token }`, sem login | 200; inválido, vencido ou usado: 400 `TOKEN_INVALID` |
-| `POST /api/conta/reenviar-confirmacao` | logado | 202; acima de 3 por hora: 429 `TOO_MANY_REQUESTS`; já confirmado: 409 `ALREADY_CONFIRMED` |
+| `POST /api/conta/confirmar-email` | `{ token }`, sem login | 200; inválido, vencido, substituído ou de e-mail já trocado: 400 `TOKEN_INVALID`. O mesmo link, repetido dentro do prazo, responde 200 sem mudar nada |
+| `POST /api/conta/reenviar-confirmacao` | logado | 202 só depois que o provedor aceitou o e-mail; falha no envio: 503 `EMAIL_UNAVAILABLE`, sem contar no limite; acima de 3 por hora: 429 `TOO_MANY_REQUESTS`; já confirmado: 409 `ALREADY_CONFIRMED` |
 | `POST /api/conta/esqueci-senha` | `{ email }` | **sempre** 202 com o mesmo corpo, também acima do limite. O trabalho roda depois da resposta |
 | `POST /api/conta/redefinir-senha` | `{ token, password }` | 200; 400 `TOKEN_INVALID`. Confirma também o e-mail |
 | `POST /api/conta/trocar-senha` | `{ senhaAtual, novaSenha }`, logado | 200; 400 `WRONG_PASSWORD`. Mesmo limite de tentativas do login: 429 `TOO_MANY_REQUESTS`. A pessoa entra de novo |
@@ -36,7 +36,8 @@ Fonte comum de `backend` e `frontend`. Erros no formato atual: `{ "error": { "co
 - Prazos: confirmação 24 horas, senha 1 hora. Token novo invalida os anteriores do mesmo tipo.
 - Links: `/confirmar-email#token=…` e `/redefinir-senha#token=…`. O token vai depois do `#`, que não chega a log nem a `Referer`.
 - A base do link vem de variável (`APP_URL`), nunca do cabeçalho `Host`.
-- Administrador troca a senha por `/esqueci-senha`; não ganha tela de perfil nesta fatia.
+- Administrador troca a senha por `/esqueci-senha`; não ganha tela de perfil nesta fatia. A senha dele tem 12 caracteres ou mais, também em `trocar-senha`.
+- Cadastro e troca de e-mail não dependem do envio: se ele falhar, a conta fica criada ou o e-mail trocado, e a pessoa usa o reenvio.
 
 ### A5b. `GET` e `PATCH /api/perfil`
 - **E-mail diferente do atual** (três perfis): exige `senhaAtual`; ausente ou errada, 400 `WRONG_PASSWORD`, com o limite de A5.
@@ -75,30 +76,39 @@ Regra única, usada no detalhe do pedido e no perfil restrito. Com vários pedid
 | `RECUSADA` há até 90 dias | `REDUZIDO` | nome, cidade, UF, triagem sem saúde (`planoEmGravidez`, `alergicosNaCasa`, detalhe) |
 | `RECUSADA` há mais de 90 dias | `EXPIRADO` | nome, cidade, UF; `triagem: null` |
 
-Campo fora do nível vem `null`. Administrador e o próprio adotante continuam com acesso completo.
+Campo fora do nível vem `null`. Administrador e o próprio adotante continuam com acesso completo
+(`acesso: "COMPLETO"`).
+
+Formato, sem mudar o que já existe:
+- **Detalhe do pedido:** `request.adotante` continua plano e ganha `acesso`, `endereco` e `cep`. `telefone`, `endereco`, `cep` e os campos da triagem são `null` fora do nível. Em `EXPIRADO`, todos os campos da triagem vêm `null`.
+- **Perfil restrito:** `profile.acesso` ao lado de `access: "RESTRICTED"`. `enderecoAnalise` é `null` fora de `COMPLETO`, e `triagem` é `null` em `EXPIRADO`. O perfil não ganha telefone.
+- A tela decide o aviso por `acesso`, nunca pelo `null`: campo não respondido também é `null`.
+- O servidor busca no banco só os campos do nível, em vez de buscar tudo e apagar depois. O prazo de 90 dias conta de `decididaEm`.
 
 ### B3. Outras mudanças
 - `POST /api/solicitacoes`: `{ animalId, orientacaoConfirmada: true }`; sem ela, 400.
 - Concluir (rota atual de `solicitacoes/gerenciadas/[id]`): exige `documentoConferido: true` e `contratoAssinado: true`; sem elas, 400.
-- Publicar animal: `idadeMinimaConfirmada: true` na primeira vez; sem ela, 409 `MIN_AGE_CONFIRMATION_REQUIRED`. O DTO de gestão traz `idadeMinimaConfirmada`.
+- Publicar animal: `idadeMinimaConfirmada: true` na primeira vez; sem ela, 409 `MIN_AGE_CONFIRMATION_REQUIRED`. O DTO de gestão traz `idadeMinimaConfirmada`. Vale para as espécies de `CANONICAL_SPECIES_NAMES` ("Cachorro" e "Gato"), comparadas pelo nome no banco, nunca pelo que o navegador envia. A tela mostra a confirmação sempre que receber esse código.
 - `GET /api/perfis/adotante/[id]` público: `nome` é o primeiro nome.
 - Responsável desativado: animal responde 404; pedido novo, 409 `ANIMAL_UNAVAILABLE`; favorito some da lista e volta com a reativação. O adotante com pedido em andamento continua vendo o próprio pedido.
 
 ## Fatia C
 
 ### C1. Banco
-- `Denuncia`: `protocolo` único e impossível de adivinhar, `alvoTipo` (`ANIMAL` | `FOTO` | `PERFIL_ORGANIZACAO` | `PERFIL_ACOLHEDOR` | `CONVERSA`), `alvoId`, `motivo`, `texto`, `denuncianteNome`, `denuncianteEmail`, `denuncianteUsuarioId?`, `status` (`ABERTA` | `ACEITA` | `NEGADA` | `CONTESTADA`), `venceEm`, `decididaEm?`, `decisaoMotivo?`, `decididaPorUsuarioId?`, `marcadaMaFe`, `criadaEm`.
+- `Denuncia`: `protocolo` único e impossível de adivinhar, `alvoTipo` (`ANIMAL` | `FOTO` | `PERFIL_ORGANIZACAO` | `PERFIL_ACOLHEDOR` | `CONVERSA`), `alvoId`, `motivo`, `texto`, `denuncianteNome`, `denuncianteEmail`, `denuncianteUsuarioId?`, `status` (`ABERTA` | `ACEITA` | `NEGADA` | `CONTESTADA`), `venceEm`, `decididaEm?`, `decisaoMotivo?`, `decididaPorUsuarioId?`, `marcadaMaFe`, `criadaEm`, `protocoloDefesa?` (único, código próprio do denunciado), `contestacaoTexto?`, `contestadaEm?`.
 - `Animal.ocultoEm?`, `FotoAnimal.ocultaEm?`, `Organizacao.fotoOcultaEm?`, `AcolhedorIndependente.fotoOcultaEm?`.
 - `Usuario.desativadoEm?`, `Usuario.desativadoMotivo?`.
 - `FotoAnimal.chaveArquivo?`, `Organizacao.fotoChave?`, `AcolhedorIndependente.fotoChave?`.
 - `ExclusaoArquivo`: `chave` única, `tentativas`, `ultimaTentativaEm?`, `criadaEm`.
-- `RegistroAdocao`: `animalNome`, `adotanteNome`, `adotanteTelefone`, `adotadoEm`, `organizacaoId?`, `acolhedorId?`, `criadoEm`. Sem vínculo com a conta excluída.
+- `RegistroAdocao`, criado só na exclusão da conta de quem adotou, na mesma transação: `animalNome`, `adotanteNome`, `adotanteTelefone`, `adotadoEm`, `organizacaoId?`, `acolhedorId?`, `criadoEm`. Sem vínculo com a conta excluída.
 - `ContaExcluida`: `usuarioId` único e `excluidaEm`. Serve para refazer exclusões depois de restaurar uma cópia.
 
 ### C2. Denúncia
 - `POST /api/denuncias` `{ alvoTipo, alvoId, motivo, texto, nome, email }` → 201 `{ protocolo, venceEm }`. Logado: nome e e-mail vêm da conta.
 - `GET /api/denuncias/[protocolo]` → 200 `{ status, motivo, criadaEm, venceEm, decisaoMotivo }`. Sem dados do alvo nem do denunciante.
-- `POST /api/denuncias/[protocolo]/contestacao` → decisão contestada volta para a fila.
+- `texto` é obrigatório, até 2000 caracteres. Alvo inexistente ou código desconhecido: 404 `NOT_FOUND`. Alvo `CONVERSA`: só quem participa dela, logado; para os demais, 404.
+- **Dois códigos:** quem denuncia recebe `protocolo`; o denunciado recebe `protocoloDefesa`, no aviso da decisão. As duas rotas abaixo aceitam qualquer um, e o servidor sabe quem é pelo código. A resposta do `GET` ganha `podeContestar`. Nada na resposta ao denunciado indica quem denunciou, nem traz o `texto` da denúncia.
+- `POST /api/denuncias/[protocolo]/contestacao` `{ texto }` → 200 e status `CONTESTADA`, com novo `venceEm`: 24 horas em `VIOLENCIA_MULHER`, e o prazo do motivo nos demais. Contesta quem perdeu: o denunciado em `ACEITA`, quem denunciou em `NEGADA`. Uma vez por denúncia; fora disso, 409 `CONTESTATION_NOT_ALLOWED`. Enquanto isso, vale o que foi decidido.
 - Limite: 5 por hora por e-mail, 429. `IMAGEM_INTIMA` e `ABUSO_MENOR` nunca são bloqueados.
 
 | Motivo | Prazo | Esconde na hora |
@@ -110,10 +120,17 @@ Campo fora do nível vem `null`. Administrador e o próprio adotante continuam c
 | `CONTA_FALSA`, `MENOR_DE_IDADE`, `COBRANCA`, `ANIMAL_SILVESTRE`, `APARECO_NA_FOTO`, `OUTRO` | 2 dias úteis | não |
 
 ### C3. Administração
-- `GET /api/admin/denuncias?status=`; `PATCH /api/admin/denuncias/[id]` `{ decisao: "ACEITA" | "NEGADA", motivo, ocultarConteudo?, maFe? }`.
-- `GET /api/admin/usuarios/[id]`: dados de RF-24. `PATCH`: `{ ativo, motivo }`; `motivo` obrigatório ao desativar.
+- `GET /api/admin/denuncias?status=`; `PATCH /api/admin/denuncias/[id]` `{ decisao: "ACEITA" | "NEGADA", motivo, ocultarConteudo?, maFe? }`. `ocultarConteudo` é obrigatório em `ACEITA`, e `maFe` em `NEGADA`.
+- `NEGADA`, ou `ACEITA` com `ocultarConteudo: false`, devolve ao ar o que esta denúncia escondeu, salvo se outra denúncia, aberta ou aceita, também esconder. Em `IMAGEM_INTIMA` e `ABUSO_MENOR`, `ACEITA` exige `ocultarConteudo: true`; senão, 400.
+- `GET` da fila → `{ denuncias: [{ id, protocolo, motivo, texto, status, criadaEm, venceEm, decididaEm, decisaoMotivo, marcadaMaFe, denuncianteNome, denuncianteEmail, contestacaoTexto, alvoTipo, alvo: { nome, href, fotoUrl, oculto, usuarioId } }] }`, por `venceEm`. `alvo` é `null` se já foi apagado. Respostas do admin: `private, no-store`.
+- Na tela, a foto de `IMAGEM_INTIMA` e `ABUSO_MENOR` só carrega depois de um clique que avisa do conteúdo, sem opção de baixar.
+- `GET /api/admin/usuarios/[id]` → `{ user: { id, email, tipoPerfil, ativo, criadoEm, desativadoEm, desativadoMotivo, nome, cnpj, cpf, instagram, cidade, estado, animais: [{ id, nome, status }], denuncias: [{ id, protocolo, motivo, status, criadaEm }] } }`. `cpf` é `null` quando há CNPJ. Telefone, endereço e triagem não vêm. `PATCH`: `{ ativo, motivo }`; `motivo` obrigatório ao desativar.
 
 ### C4. Conta
-- `POST /api/conta/exclusao` `{ senha }` → 200. Organização ou acolhedor com animais: 409 `MANUAL_DELETION_REQUIRED`, com o canal de contato.
+- `POST /api/conta/exclusao` `{ senha }` → 200; senha errada, 400 `WRONG_PASSWORD`. Organização ou acolhedor com animais, ou conta com denúncia em análise: 409 `MANUAL_DELETION_REQUIRED`, com o canal de contato. A mensagem é a mesma nos dois casos e não menciona denúncia.
+- **O que some:** acesso, dados pessoais, triagem, favoritos, avisos, pedidos e conversas, também para o outro lado. **O que fica:** nome, telefone, animal e data, só com quem doou; e as denúncias feitas pela pessoa, com nome e e-mail. A tela diz as duas coisas. A tela não promete prazo.
 - `GET /api/conta/dados` → JSON para baixar, `private, no-store`.
-- `GET /api/adocoes/registros` → registros mínimos do próprio responsável.
+- `GET /api/adocoes/registros` → `{ registros: [{ id, animalNome, adotanteNome, adotanteTelefone, adotadoEm }] }`, do próprio responsável. Traz só adoções de quem excluiu a conta; as outras continuam em "Adotados".
+
+### C5. Foto sem localização
+Os metadados saem no navegador: EXIF, XMP, IPTC e o que vier depois do fim da imagem (vídeo de foto em movimento). A orientação é mantida, e nenhum outro campo. Vale para fotos e para imagens em documentos de saúde. Arquivo que não puder ser limpo é recusado com explicação.
