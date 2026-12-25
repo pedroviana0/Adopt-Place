@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { apiRequest } from "../../frontend/src/lib/data/api";
 import {
+  ensureSessaoLoaded,
   getSessao,
   login,
   logout,
@@ -194,16 +195,29 @@ describe("dados de cada conta", () => {
     expect(devePedirAceite(getSessao()!)).toBe(false);
   });
 
-  it("termos novos no meio do uso também não; no próximo acesso, sim", async () => {
-    conta = "c";
-    await login("c@example.com", "x");
+  it("termos novos no meio do uso também não; ao sair e entrar com a mesma conta, sim", async () => {
     aceitePendente = true;
     await revalidarSessao();
     expect(getSessao()?.aceitePendente).toBe(true);
     expect(devePedirAceite(getSessao()!)).toBe(false);
-    conta = "d";
-    await login("d@example.com", "x");
+    await logout();
+    await login("a@example.com", "x");
     expect(devePedirAceite(getSessao()!)).toBe(true);
+  });
+
+  it("entrar com falha ao ler a conta não herda o 'agora não' do acesso anterior", async () => {
+    aceitePendente = true;
+    await revalidarSessao();
+    await logout();
+    const normal = vi.mocked(fetch).getMockImplementation()!;
+    vi.mocked(fetch).mockImplementation(async (url, init) =>
+      url === "/api/session" ? new Response("{}", { status: 500 }) : normal(url, init),
+    );
+    await expect(login("a@example.com", "x")).rejects.toThrow("Tente de novo");
+    vi.mocked(fetch).mockImplementation(normal);
+    // A pessoa toca em "Tentar de novo".
+    const sessao = await ensureSessaoLoaded();
+    expect(devePedirAceite(sessao!)).toBe(true);
   });
 
   it("leitura antiga que chega atrasada não desfaz a saída", async () => {

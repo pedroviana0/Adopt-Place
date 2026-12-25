@@ -1,6 +1,6 @@
 import type { QueryClient } from "@tanstack/react-query";
 import type { AnyRouter } from "@tanstack/react-router";
-import { adiarAceite } from "./data/conta";
+import { adiarAceite, esquecerAdiamento } from "./data/conta";
 import { trocarDonoDosPulados } from "./data/feels";
 import { getSessao, ligarVigia, revalidarSessao, subscribeSessao } from "./data/sessao";
 import { irAoLoginSemSessao } from "./ir-ao-login";
@@ -23,6 +23,7 @@ export function vigiarSessao(router: AnyRouter, queryClient: QueryClient): () =>
       return;
     }
     if (antes) queryClient.clear();
+    if (!agora) esquecerAdiamento();
     trocarDonoDosPulados(agora?.usuarioId ?? null);
   });
 
