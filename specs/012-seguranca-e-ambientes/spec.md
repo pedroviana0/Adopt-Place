@@ -1,6 +1,6 @@
 # Spec 012: Segurança e ambientes
 
-**Branch**: `012-seguranca-e-ambientes` · **Criada em**: 2026-12-24 · **Estado**: Em andamento
+**Branch**: `012-seguranca-e-ambientes` · **Criada em**: 2026-12-24 · **Estado**: Código entregue
 
 ## Por quê
 

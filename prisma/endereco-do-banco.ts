@@ -16,6 +16,8 @@ const PARAMETROS = new Set([
  */
 export function descreverBanco(url: string | undefined): string {
   const endereco = url && URL.canParse(url) ? new URL(url) : null;
+  const nomes = [...(endereco?.searchParams.keys() ?? [])];
+  const schema = endereco?.searchParams.get("schema");
   if (
     !url ||
     !endereco ||
@@ -24,13 +26,15 @@ export function descreverBanco(url: string | undefined): string {
     !endereco.hostname ||
     !/^\/[\w-]+$/.test(endereco.pathname) ||
     endereco.hash ||
-    [...endereco.searchParams.keys()].some((nome) => !PARAMETROS.has(nome)) ||
+    nomes.some((nome) => !PARAMETROS.has(nome)) ||
+    // Repetido, a tela mostraria o primeiro e o Prisma usaria o ultimo.
+    new Set(nomes).size !== nomes.length ||
+    schema === "" ||
     url.split("@").length !== 2
   ) {
     throw new Error(
-      `DATABASE_URL ausente ou invalida. Use postgresql://usuario:senha@host/banco, com os caracteres especiais da senha escapados. Parametros aceitos: ${[...PARAMETROS].join(", ")}.`,
+      `DATABASE_URL ausente ou invalida. Use postgresql://usuario:senha@host/banco, com os caracteres especiais da senha escapados. Parametros aceitos, uma vez cada: ${[...PARAMETROS].join(", ")}.`,
     );
   }
-  const schema = endereco.searchParams.get("schema");
   return `${endereco.host}${endereco.pathname}${schema ? `?schema=${schema}` : ""}`;
 }
