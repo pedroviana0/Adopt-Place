@@ -1,6 +1,7 @@
-import { Prisma } from "@prisma/client";
+import { Prisma, StatusSolicitacao } from "@prisma/client";
 
 import { prisma } from "@/lib/prisma";
+import { formatPublicFosterName } from "@/lib/public-profile-name";
 
 export const adopterRequestSelect = {
   id: true,
@@ -22,6 +23,13 @@ export const adopterRequestSelect = {
     },
   },
 } satisfies Prisma.SolicitacaoAdocaoSelect;
+
+/** O nome do acolhedor so aparece inteiro depois da aprovacao (spec 013, RF-13). */
+function nomeDoAcolhedor(nomeCompleto: string, status: StatusSolicitacao): string {
+  return status === StatusSolicitacao.APROVADA || status === StatusSolicitacao.CONCLUIDA
+    ? nomeCompleto
+    : formatPublicFosterName(nomeCompleto);
+}
 
 type RequestRecord = Prisma.SolicitacaoAdocaoGetPayload<{
   select: typeof adopterRequestSelect;
@@ -48,8 +56,9 @@ export function toAdopterRequestDTO(request: RequestRecord) {
       fotoPrincipal: request.animal.fotos[0]?.urlFoto ?? null,
       responsavel:
         request.animal.organizacao?.razaoSocial ??
-        request.animal.acolhedor?.nomeCompleto ??
-        null,
+        (request.animal.acolhedor
+          ? nomeDoAcolhedor(request.animal.acolhedor.nomeCompleto, request.status)
+          : null),
     },
   };
 }

@@ -10,7 +10,7 @@ const targetId = "cm00000000000000000000001";
 const getSession = vi.mocked(getServerSession);
 const findUser = vi.mocked(prisma.usuario.findUnique);
 const findAdopter = vi.mocked(prisma.adotante.findUnique);
-const findLink = vi.mocked(prisma.solicitacaoAdocao.findFirst);
+const findRequests = vi.mocked(prisma.solicitacaoAdocao.findMany);
 
 const publicRow = {
   id: targetId,
@@ -121,7 +121,7 @@ describe("adopter profile authorization before sensitive selection", () => {
   ])("entrega somente PUBLIC para %s sem executar select sensivel", async (_label, viewer) => {
     getSession.mockResolvedValue(viewer);
     if (viewer) findUser.mockResolvedValue(revalidatedViewer(viewer) as never);
-    findLink.mockResolvedValue(null);
+    findRequests.mockResolvedValue([]);
 
     const response = await requestProfile();
     const body = await response.json();
@@ -130,7 +130,7 @@ describe("adopter profile authorization before sensitive selection", () => {
     expect(body.profile).toEqual({
       access: "PUBLIC",
       id: targetId,
-      nome: "Pessoa Adotante",
+      nome: "Pessoa",
       municipio: "Volta Redonda",
       uf: "RJ",
       triagemConcluida: true,
@@ -141,22 +141,45 @@ describe("adopter profile authorization before sensitive selection", () => {
     expect(body.profile).not.toHaveProperty("triagem");
   });
 
-  it.each([
-    StatusSolicitacao.EM_ANALISE,
-    StatusSolicitacao.APROVADA,
-    StatusSolicitacao.RECUSADA,
-    StatusSolicitacao.CONCLUIDA,
-  ])("autoriza responsavel com solicitacao %s sem filtrar status", async (status) => {
-    getSession.mockResolvedValue(session(TipoPerfil.ORGANIZACAO, { organizacaoId: "org-1" }));
-    findUser.mockResolvedValue(revalidatedViewer(session(TipoPerfil.ORGANIZACAO, { organizacaoId: "org-1" })) as never);
-    findLink.mockResolvedValue({ id: `request-${status}`, status } as never);
+  // Os niveis por situacao do pedido estao em integration/adocao-e-privacidade.
+  it("le os pedidos so do proprio responsavel e pede ao banco so os campos do nivel", async () => {
+    const viewer = session(TipoPerfil.ORGANIZACAO, { organizacaoId: "org-1" });
+    getSession.mockResolvedValue(viewer);
+    findUser.mockResolvedValue(revalidatedViewer(viewer) as never);
     findAdopter.mockResolvedValue(restrictedRow as never);
+    const camposPedidos = async (status: StatusSolicitacao, decididaEm: Date | null) => {
+      findAdopter.mockClear();
+      findRequests.mockResolvedValue([
+        { status, decididaEm, dataAtualizacao: new Date("2020-01-01") },
+      ] as never);
+      await requestProfile();
+      expect(findAdopter).toHaveBeenCalledTimes(1);
+      return Object.keys(findAdopter.mock.calls[0]?.[0].select ?? {});
+    };
 
-    const response = await requestProfile();
-    const body = await response.json();
-    expect(body.profile.access).toBe("RESTRICTED");
-    expect(body.profile.enderecoAnalise.endereco).toBe("Rua Privada, 20");
-    expect(JSON.stringify(findLink.mock.calls[0])).not.toContain("status");
+    const completo = await camposPedidos(StatusSolicitacao.APROVADA, null);
+    expect(completo).toEqual(expect.arrayContaining(["endereco", "cep", "planoEmGravidez"]));
+    expect(findRequests.mock.calls[0]?.[0]?.where).toEqual({
+      adotanteId: targetId,
+      animal: { organizacaoId: "org-1" },
+    });
+
+    const analise = await camposPedidos(StatusSolicitacao.EM_ANALISE, null);
+    expect(analise).toContain("planoEmGravidez");
+    for (const campo of ["endereco", "cep"]) expect(analise).not.toContain(campo);
+
+    const reduzido = await camposPedidos(StatusSolicitacao.RECUSADA, new Date());
+    expect(reduzido).toContain("motivoAdocao");
+    for (const campo of [
+      "endereco", "cep", "telefone", "planoEmGravidez", "alergicosNaCasa", "alergicosNaCasaDetalhe",
+    ]) {
+      expect(reduzido).not.toContain(campo);
+    }
+
+    // Sem data da decisao, vale a ultima atualizacao, que aqui e antiga.
+    expect((await camposPedidos(StatusSolicitacao.RECUSADA, null)).sort()).toEqual(
+      ["cidade", "estado", "id", "nomeCompleto", "triagemConcluida", "usuario"],
+    );
   });
 
   it.each([
@@ -168,7 +191,7 @@ describe("adopter profile authorization before sensitive selection", () => {
     findAdopter.mockResolvedValue(restrictedRow as never);
     const body = await (await requestProfile()).json();
     expect(body.profile.access).toBe("RESTRICTED");
-    expect(findLink).not.toHaveBeenCalled();
+    expect(findRequests).not.toHaveBeenCalled();
   });
 
   it("proibe telefone e identificadores nas duas projecoes", async () => {

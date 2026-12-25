@@ -1,3 +1,4 @@
+import { acessoAoAdotante, lerAdotante } from "@/lib/acesso-adotante";
 import { prisma } from "@/lib/prisma";
 
 type TipoPerfil = "ORGANIZACAO" | "ACOLHEDOR";
@@ -21,59 +22,15 @@ export async function getOwnerRequestDetail(
       dataSolicitacao: true,
       dataAtualizacao: true,
       observacoes: true,
+      adotanteId: true,
       animal: { select: { id: true, nome: true } },
-      adotante: {
-        select: {
-          id: true,
-          nomeCompleto: true,
-          telefone: true,
-          cidade: true,
-          estado: true,
-          triagemConcluida: true,
-          motivoAdocao: true,
-          tipoAnimalDesejado: true,
-          podeArcarCustosVet: true,
-          adocaoParaPresente: true,
-          adocaoParaPresenteDetalhe: true,
-          tipoMoradia: true,
-          moradiaPropria: true,
-          numAdultosCasa: true,
-          temCriancas: true,
-          criancasFaixaEtaria: true,
-          todosConordamAdocao: true,
-          condominioPermiteAnimal: true,
-          janelasTeladas: true,
-          acessoRua: true,
-          murosSeguros: true,
-          horasSozinho: true,
-          responsavelViagem: true,
-          planoEmGravidez: true,
-          alergicosNaCasa: true,
-          alergicosNaCasaDetalhe: true,
-          planoMudanca: true,
-          historicoDevolucao: true,
-          historicoPercaDescuido: true,
-          cienteLongevidade: true,
-          permiteVisitaProtetor: true,
-          ciendeNaoRepassar: true,
-          teveAnimaisAntes: true,
-          animaisAnterioresDescricao: true,
-          temOutrosAnimais: true,
-          outrosAnimaisDescricao: true,
-        },
-      },
     },
   });
+  if (!request) return null;
 
-  if (!request) {
-    return null;
-  }
-
-  const {
-    todosConordamAdocao,
-    ciendeNaoRepassar,
-    ...screening
-  } = request.adotante;
+  const acesso = await acessoAoAdotante(request.adotanteId, ownership);
+  const adotante = acesso && (await lerAdotante(request.adotanteId, acesso));
+  if (!adotante) return null;
 
   return {
     id: request.id,
@@ -82,11 +39,7 @@ export async function getOwnerRequestDetail(
     dataAtualizacao: request.dataAtualizacao.toISOString(),
     observacoes: request.observacoes,
     animal: request.animal,
-    adotante: {
-      ...screening,
-      todosConcordamAdocao: todosConordamAdocao,
-      cienteNaoRepassar: ciendeNaoRepassar,
-    },
+    adotante: { ...adotante.identidade, acesso, ...adotante.contato, ...adotante.triagem },
   };
 }
 
