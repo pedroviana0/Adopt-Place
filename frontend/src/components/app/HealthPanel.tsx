@@ -217,7 +217,7 @@ function VacinaForm({ animalId, onSaved }: { animalId: string; onSaved: () => vo
   };
 
   return (
-    <form onSubmit={submit} className="rounded-xl border bg-muted/30 p-4">
+    <form method="post" onSubmit={submit} className="rounded-xl border bg-muted/30 p-4">
       <p className="mb-3 text-sm font-medium">Nova vacina</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
@@ -282,7 +282,7 @@ function ParasitaForm({ animalId, onSaved }: { animalId: string; onSaved: () => 
   };
 
   return (
-    <form onSubmit={submit} className="rounded-xl border bg-muted/30 p-4">
+    <form method="post" onSubmit={submit} className="rounded-xl border bg-muted/30 p-4">
       <p className="mb-3 text-sm font-medium">Novo controle de parasitas</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
@@ -360,7 +360,7 @@ function TratamentoForm({ animalId, onSaved }: { animalId: string; onSaved: () =
   };
 
   return (
-    <form onSubmit={submit} className="rounded-xl border bg-muted/30 p-4">
+    <form method="post" onSubmit={submit} className="rounded-xl border bg-muted/30 p-4">
       <p className="mb-3 text-sm font-medium">Novo medicamento / tratamento</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div className="sm:col-span-2">
@@ -428,7 +428,7 @@ function TesteForm({ animalId, onSaved }: { animalId: string; onSaved: () => voi
   };
 
   return (
-    <form onSubmit={submit} className="rounded-xl border bg-muted/30 p-4">
+    <form method="post" onSubmit={submit} className="rounded-xl border bg-muted/30 p-4">
       <p className="mb-3 text-sm font-medium">Novo teste de doença</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>

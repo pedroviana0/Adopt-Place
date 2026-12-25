@@ -15,6 +15,7 @@ import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AvisoSemResposta } from "../components/app/AvisoSemResposta";
 import { Navbar } from "../components/app/Navbar";
+import { vigiarSessao } from "../lib/vigiar-sessao";
 import { Toaster } from "../components/ui/sonner";
 
 // Faixa da demonstração (spec 012, RF-02). A condição por extenso deixa o build
@@ -157,6 +158,12 @@ function RootShell({ children }: { children: ReactNode }) {
             <FaixaDemo />
           </Suspense>
         )}
+        <noscript>
+          <p className="bg-warning-muted px-4 py-3 text-center text-sm text-warning-muted-foreground">
+            O AdoptPlace precisa de JavaScript para funcionar. Ative no navegador e recarregue a
+            página.
+          </p>
+        </noscript>
         {children}
         <Scripts />
       </body>
@@ -166,6 +173,8 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  const router = useRouter();
+  useEffect(() => vigiarSessao(router, queryClient), [router, queryClient]);
   const pathname = useRouterState({ select: (state) => state.location.pathname });
   return (
     <QueryClientProvider client={queryClient}>

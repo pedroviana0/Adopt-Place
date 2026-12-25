@@ -234,7 +234,7 @@ function UploadForm({
   };
 
   return (
-    <form onSubmit={submit} className="rounded-xl border bg-muted/30 p-4">
+    <form method="post" onSubmit={submit} className="rounded-xl border bg-muted/30 p-4">
       <p className="mb-3 text-sm font-medium">Enviar documento (imagem ou PDF, até 10 MB)</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>

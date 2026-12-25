@@ -273,7 +273,7 @@ function ConsultaForm({ onSaved }: { onSaved: () => void }) {
   }
 
   return (
-    <form onSubmit={submit} className="rounded-xl border bg-muted/30 p-4">
+    <form method="post" onSubmit={submit} className="rounded-xl border bg-muted/30 p-4">
       <p className="mb-3 text-sm font-medium">Nova consulta</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
@@ -479,7 +479,7 @@ function RescheduleForm({ item, onDone }: { item: HealthAgendaItem; onDone: () =
     }
   };
   return (
-    <form onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2 border-t pt-3">
+    <form method="post" onSubmit={submit} className="mt-3 flex flex-wrap items-end gap-2 border-t pt-3">
       <div>
         <Label htmlFor={`r-${item.id}`} className="mb-1 block text-xs">
           Nova data e hora
@@ -575,7 +575,7 @@ function CompletionForm({ item, onDone }: { item: HealthAgendaItem; onDone: () =
             : "Procedimento";
 
   return (
-    <form onSubmit={submit} className="mt-3 grid gap-3 border-t pt-3 sm:grid-cols-2">
+    <form method="post" onSubmit={submit} className="mt-3 grid gap-3 border-t pt-3 sm:grid-cols-2">
       <div>
         <Label htmlFor={`c-nome-${item.id}`} className="mb-1 block text-xs">
           {nomeLabel}

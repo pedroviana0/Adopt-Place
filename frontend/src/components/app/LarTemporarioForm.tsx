@@ -61,7 +61,7 @@ export function LarTemporarioForm({
   };
 
   return (
-    <form noValidate onSubmit={f.handleSubmit(submit)} className="space-y-4">
+    <form method="post" noValidate onSubmit={f.handleSubmit(submit)} className="space-y-4">
       <CadastroField label="Nome do tutor" htmlFor="lt-nome" error={errors.nomeTutor?.message}>
         <Input
           id="lt-nome"

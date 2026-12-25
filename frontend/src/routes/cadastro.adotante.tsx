@@ -48,7 +48,7 @@ function Page() {
       title="Cadastro de adotante"
       description="Crie sua conta para favoritar animais, conversar com responsáveis e iniciar uma adoção consciente."
     >
-      <form noValidate onSubmit={f.handleSubmit(onSubmit)} className="mt-8 space-y-6">
+      <form method="post" noValidate onSubmit={f.handleSubmit(onSubmit)} className="mt-8 space-y-6">
         <CadastroSection icon={UserRound} title="Dados pessoais" description="Informações de identificação e acesso à sua conta.">
           <CadastroField label="Nome completo" htmlFor="nomeCompleto" error={f.formState.errors.nomeCompleto?.message}>
             <Input id="nomeCompleto" maxLength={120} autoComplete="name" aria-invalid={Boolean(f.formState.errors.nomeCompleto)} {...f.register("nomeCompleto")} />

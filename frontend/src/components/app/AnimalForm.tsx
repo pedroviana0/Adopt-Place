@@ -240,7 +240,7 @@ export function AnimalForm({ animal, mode }: Props) {
   };
 
   return (
-    <form onSubmit={onSubmit} noValidate className="space-y-6" aria-busy={saving}>
+    <form method="post" onSubmit={onSubmit} noValidate className="space-y-6" aria-busy={saving}>
       <div className="grid gap-4 md:grid-cols-2">
         <Field label="Nome" htmlFor="animal-name" required>
           <Input
