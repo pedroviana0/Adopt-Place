@@ -28,7 +28,7 @@ export async function GET(_request: Request, routeContext: RouteContext) {
 
   const animalId = await validatedId(routeContext);
   if (!animalId) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
   const records = await getOwnedHealthRecords(animalId, current.context);
   return records
@@ -42,7 +42,7 @@ export async function POST(request: Request, routeContext: RouteContext) {
 
   const animalId = await validatedId(routeContext);
   if (!animalId) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
   const json = await readJson(request);
   if ("response" in json) return json.response;
@@ -70,5 +70,5 @@ export async function POST(request: Request, routeContext: RouteContext) {
   );
   return record
     ? NextResponse.json({ record: toHealthRecordDTO(record) }, { status: 201 })
-    : responsibleApiError(500, "PERSISTENCE_ERROR", "Registro criado, mas nao relido");
+    : responsibleApiError(500, "PERSISTENCE_ERROR", "Registro criado, mas não relido");
 }

@@ -13,6 +13,7 @@ const solicitacaoId = "cm00000000000000000000007";
 const organizacaoId = "cm00000000000000000000008";
 const adopterUserId = "cm00000000000000000000010";
 const conversationId = "cm00000000000000000000011";
+const confirmacoes = { documentoConferido: true, contratoAssinado: true } as const;
 
 function session(overrides: Partial<Session["user"]> = {}): Session {
   return {
@@ -82,6 +83,7 @@ type DecisionTransactionClient = {
   solicitacaoAdocao: {
     update: ReturnType<typeof vi.fn>;
     updateMany: ReturnType<typeof vi.fn>;
+    findMany: ReturnType<typeof vi.fn>;
   };
   animal: {
     update: ReturnType<typeof vi.fn>;
@@ -115,6 +117,7 @@ function decisionTransactionClient(): DecisionTransactionClient {
     solicitacaoAdocao: {
       update: vi.fn().mockResolvedValue({ id: solicitacaoId }),
       updateMany: vi.fn().mockResolvedValueOnce({ count: 1 }).mockResolvedValue({ count: 2 }),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     animal: {
       update: vi.fn().mockResolvedValue({ id: animalId }),
@@ -154,7 +157,7 @@ describe("createAdoptionRequest", () => {
       mockedGetServerSession.mockResolvedValue(null);
 
       // When
-      const result = await createAdoptionRequest(animalId);
+      const result = await createAdoptionRequest({ animalId, orientacaoConfirmada: true });
 
       // Then
       expect(result).toEqual({ error: "Não autenticado" });
@@ -174,7 +177,7 @@ describe("createAdoptionRequest", () => {
       );
 
       // When
-      const result = await createAdoptionRequest(animalId);
+      const result = await createAdoptionRequest({ animalId, orientacaoConfirmada: true });
 
       // Then
       expect(result.error).toBe("Apenas adotantes podem solicitar adoção");
@@ -189,7 +192,7 @@ describe("createAdoptionRequest", () => {
       findAdotante.mockResolvedValue({ triagemConcluida: false });
 
       // When
-      const result = await createAdoptionRequest(animalId);
+      const result = await createAdoptionRequest({ animalId, orientacaoConfirmada: true });
 
       // Then
       expect(result.error).toContain("triagem");
@@ -206,7 +209,7 @@ describe("createAdoptionRequest", () => {
       findAnimal.mockResolvedValue({ status: StatusAnimal.EM_CUIDADOS });
 
       // When
-      const result = await createAdoptionRequest(animalId);
+      const result = await createAdoptionRequest({ animalId, orientacaoConfirmada: true });
 
       // Then
       expect(result.error).toBe("Animal indisponível para adoção");
@@ -223,7 +226,7 @@ describe("createAdoptionRequest", () => {
       findSolicitacao.mockResolvedValue({ id: "cm00000000000000000000005" });
 
       // When
-      const result = await createAdoptionRequest(animalId);
+      const result = await createAdoptionRequest({ animalId, orientacaoConfirmada: true });
 
       // Then
       expect(result).toEqual({
@@ -251,7 +254,7 @@ describe("createAdoptionRequest", () => {
       });
 
       // When
-      const result = await createAdoptionRequest(animalId);
+      const result = await createAdoptionRequest({ animalId, orientacaoConfirmada: true });
 
       // Then
       expect(mockedPrisma.solicitacaoAdocao.create).toHaveBeenCalledWith({
@@ -259,6 +262,7 @@ describe("createAdoptionRequest", () => {
           adotanteId,
           animalId,
           status: StatusSolicitacao.EM_ANALISE,
+          orientacaoConfirmadaEm: expect.any(Date),
         },
         select: { id: true, adotante: { select: { nomeCompleto: true } } },
       });
@@ -396,6 +400,7 @@ describe("decideAdoptionRequest", () => {
         data: {
           status: StatusSolicitacao.APROVADA,
           observacoes: "Aprovado apos triagem.",
+          decididaEm: expect.any(Date),
         },
       });
       expect(tx.animal.updateMany).toHaveBeenCalledWith({
@@ -408,7 +413,7 @@ describe("decideAdoptionRequest", () => {
           status: StatusSolicitacao.EM_ANALISE,
           id: { not: solicitacaoId },
         },
-        data: { status: StatusSolicitacao.RECUSADA },
+        data: { status: StatusSolicitacao.RECUSADA, decididaEm: expect.any(Date) },
       });
       expect(tx.conversaAdocao.upsert).toHaveBeenCalledWith({
         where: { solicitacaoId },
@@ -454,6 +459,7 @@ describe("decideAdoptionRequest", () => {
         data: {
           status: StatusSolicitacao.RECUSADA,
           observacoes: "Perfil nao aderente.",
+          decididaEm: expect.any(Date),
         },
       });
       expect(tx.animal.updateMany).not.toHaveBeenCalled();
@@ -473,7 +479,7 @@ describe("chat lifecycle in adoption transaction", () => {
     });
     mockDecisionTransaction(tx);
 
-    await expect(completeAdoption(solicitacaoId)).resolves.toEqual({ success: true });
+    await expect(completeAdoption(solicitacaoId, confirmacoes)).resolves.toEqual({ success: true });
     expect(tx.conversaAdocao.updateMany).toHaveBeenCalledWith({
       where: { solicitacaoId },
       data: { status: "ARQUIVADA", arquivadaEm: expect.any(Date) },
@@ -489,7 +495,7 @@ describe("chat lifecycle in adoption transaction", () => {
     });
     mockDecisionTransaction(tx);
 
-    await expect(completeAdoption(solicitacaoId)).resolves.toEqual({ success: true });
+    await expect(completeAdoption(solicitacaoId, confirmacoes)).resolves.toEqual({ success: true });
     expect(tx.animal.updateMany).toHaveBeenCalledTimes(1);
     expect(tx.animal.updateMany).toHaveBeenCalledWith({
       where: { id: animalId, status: StatusAnimal.EM_PROCESSO_ADOCAO },

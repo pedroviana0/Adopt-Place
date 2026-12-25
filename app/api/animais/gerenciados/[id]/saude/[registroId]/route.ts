@@ -42,7 +42,7 @@ async function requireOwnedRecord(
   | { response: NextResponse }
 > {
   const ids = await validatedIds(routeContext);
-  if (!ids) return { response: responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido") };
+  if (!ids) return { response: responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido") };
   const record = await getOwnedHealthRecord(ids.recordId, ids.animalId, context);
   return record
     ? { ids, record }

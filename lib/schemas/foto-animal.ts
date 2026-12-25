@@ -23,7 +23,7 @@ export type PhotoOrderItemInput = z.infer<typeof photoOrderItemSchema>;
 export const photoOrderSchema = z
   .array(photoOrderItemSchema)
   .min(1, "Informe ao menos uma foto.")
-  .max(10, "Maximo de 10 fotos permitidas.");
+  .max(10, "Máximo de 10 fotos permitidas.");
 
 export type PhotoOrderInput = z.infer<typeof photoOrderSchema>;
 

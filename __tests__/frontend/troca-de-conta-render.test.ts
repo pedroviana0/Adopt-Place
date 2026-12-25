@@ -32,7 +32,7 @@ describe("conta trocada em outra aba, com a página montada", () => {
       const enderecoAnalise = { endereco: "Rua de Teste, 1", cep: null, cidade: "Volta Redonda", estado: "RJ" };
       return {
         status: 200,
-        corpo: { profile: { ...base, access: "RESTRICTED", triagemConcluida: true, triagem: {}, enderecoAnalise } },
+        corpo: { profile: { ...base, access: "RESTRICTED", acesso: "COMPLETO", triagemConcluida: true, triagem: {}, enderecoAnalise } },
       };
     }
     if (url === "/api/animais/x") {
@@ -88,7 +88,7 @@ describe("conta trocada em outra aba, com a página montada", () => {
     const tela = await abrir(Adotante.options.component!, "/adotantes/$adotanteId", "/adotantes/x");
     await vi.waitFor(() => expect(tela.texto()).toContain("Rua de Teste, 1"));
     await trocarEmOutraAba(nova);
-    await vi.waitFor(() => expect(tela.texto()).toContain("Dados privados de análise"));
+    await vi.waitFor(() => expect(tela.texto()).toContain("Só o básico é público"));
     expect(tela.texto()).not.toContain("Rua de Teste, 1");
     usarParametros.mockRestore();
   });

@@ -52,7 +52,7 @@ export async function requireActiveOrganization(): Promise<
       response: responsibleApiError(
         403,
         "FORBIDDEN",
-        "Apenas organizacoes podem gerenciar lares temporarios",
+        "Apenas organizações podem gerenciar lares temporários",
       ),
     };
   }
@@ -77,7 +77,9 @@ export function actionErrorResponse(result: {
           : code === "HAS_DEPENDENCIES" ||
               code === "PRIMARY_REPLACEMENT_REQUIRED" ||
               code === "INVALID_TRANSITION" ||
+              code === "ADOPTION_IN_PROGRESS" ||
               code === "PHOTOS_REQUIRED_TO_PUBLISH" ||
+              code === "MIN_AGE_CONFIRMATION_REQUIRED" ||
               code === "PUBLISHED_MIN_PHOTOS"
             ? 409
             : 400;
@@ -85,7 +87,7 @@ export function actionErrorResponse(result: {
   return responsibleApiError(
     status,
     code,
-    result.error ?? "Operacao nao concluida",
+    result.error ?? "Operação não concluída",
   );
 }
 
@@ -99,7 +101,7 @@ export async function readJson(
       response: responsibleApiError(
         400,
         "INVALID_JSON",
-        "Corpo JSON invalido",
+        "Corpo JSON inválido",
       ),
     } as const;
   }

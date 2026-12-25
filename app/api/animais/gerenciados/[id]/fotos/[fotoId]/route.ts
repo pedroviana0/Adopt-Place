@@ -33,7 +33,7 @@ export async function PUT(_request: Request, context: RouteContext) {
 
   const parsedIds = await ids(context);
   if (!parsedIds) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   const result = await setPrimaryPhoto(parsedIds.animalId, parsedIds.fotoId);
@@ -50,7 +50,7 @@ export async function DELETE(request: Request, context: RouteContext) {
 
   const parsedIds = await ids(context);
   if (!parsedIds) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   let input: unknown = {};
@@ -59,12 +59,12 @@ export async function DELETE(request: Request, context: RouteContext) {
     try {
       input = JSON.parse(body);
     } catch {
-      return responsibleApiError(400, "INVALID_JSON", "Corpo JSON invalido");
+      return responsibleApiError(400, "INVALID_JSON", "Corpo JSON inválido");
     }
   }
   const parsedInput = deletePhotoSchema.safeParse(input);
   if (!parsedInput.success) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Dados invalidos");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Dados inválidos");
   }
 
   const result = await deleteAnimalPhoto(

@@ -309,6 +309,7 @@ describe("adoption request contracts", () => {
           adotanteId: adopterId,
           animalId,
           status: StatusSolicitacao.EM_ANALISE,
+          orientacaoConfirmadaEm: expect.any(Date),
         },
       }),
     );
@@ -369,6 +370,6 @@ function requestForAnimal() {
   return new Request("http://localhost/api/solicitacoes", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ animalId }),
+    body: JSON.stringify({ animalId, orientacaoConfirmada: true }),
   });
 }

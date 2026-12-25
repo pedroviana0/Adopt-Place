@@ -41,7 +41,7 @@ type UploadedAnimalPhoto = {
 };
 
 function firstValidationError(error: ZodError): string {
-  return error.issues[0]?.message ?? "Dados invalidos.";
+  return error.issues[0]?.message ?? "Dados inválidos.";
 }
 
 type OwnedAnimalResult =
@@ -90,7 +90,7 @@ export async function updatePhotoOrder(
     return {
       error: !parsed.success
         ? firstValidationError(parsed.error)
-        : "Identificador invalido.",
+        : "Identificador inválido.",
       code: "INVALID_INPUT",
     };
   }
@@ -139,7 +139,7 @@ export async function setPrimaryPhoto(
   const parsedAnimalId = idSchema.safeParse(animalId);
   const parsedPhotoId = idSchema.safeParse(fotoId);
   if (!parsedAnimalId.success || !parsedPhotoId.success) {
-    return { error: "Dados invalidos.", code: "INVALID_INPUT" };
+    return { error: "Dados inválidos.", code: "INVALID_INPUT" };
   }
 
   const owned = await getOwnedAnimal(parsedAnimalId.data);
@@ -152,7 +152,7 @@ export async function setPrimaryPhoto(
     select: { id: true, animalId: true },
   });
   if (!photo || photo.animalId !== parsedAnimalId.data) {
-    return { error: "Foto nao encontrada", code: "NOT_FOUND" };
+    return { error: "Foto não encontrada", code: "NOT_FOUND" };
   }
 
   await prisma.$transaction([
@@ -178,7 +178,7 @@ export async function deleteAnimalPhoto(
   const parsedPhotoId = idSchema.safeParse(fotoId);
   const parsedInput = deletePhotoSchema.safeParse(input);
   if (!parsedAnimalId.success || !parsedPhotoId.success || !parsedInput.success) {
-    return { error: "Dados invalidos.", code: "INVALID_INPUT" };
+    return { error: "Dados inválidos.", code: "INVALID_INPUT" };
   }
 
   const owned = await getOwnedAnimal(parsedAnimalId.data);
@@ -192,7 +192,7 @@ export async function deleteAnimalPhoto(
   });
   const target = photos.find((photo) => photo.id === parsedPhotoId.data);
   if (!target) {
-    return { error: "Foto nao encontrada", code: "NOT_FOUND" };
+    return { error: "Foto não encontrada", code: "NOT_FOUND" };
   }
 
   // Sem isto a regra do anuncio seria contornavel: bastava publicar com duas
@@ -213,7 +213,7 @@ export async function deleteAnimalPhoto(
     : undefined;
   if (parsedInput.data.novaPrincipalId && !replacement) {
     return {
-      error: "Nova foto principal invalida",
+      error: "Nova foto principal inválida",
       code: "INVALID_PRIMARY_REPLACEMENT",
     };
   }

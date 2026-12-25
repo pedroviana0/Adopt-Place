@@ -24,13 +24,13 @@ export async function GET(
     select: { conversa: { select: { status: true } } },
   });
   if (!participant) {
-    return chatApiError(404, "NOT_FOUND", "Conversa nao encontrada");
+    return chatApiError(404, "NOT_FOUND", "Conversa não encontrada");
   }
 
   const afterValue = request.nextUrl.searchParams.get("after");
   const after = afterValue ? new Date(afterValue) : undefined;
   if (after && Number.isNaN(after.getTime())) {
-    return chatApiError(400, "VALIDATION_ERROR", "Cursor invalido");
+    return chatApiError(400, "VALIDATION_ERROR", "Cursor inválido");
   }
 
   const messages = await prisma.mensagemAdocao.findMany({

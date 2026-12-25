@@ -14,7 +14,7 @@ export async function GET(
 
   if (!parsed.success) {
     return NextResponse.json(
-      { error: { code: "VALIDATION_ERROR", message: "Informe um CEP com 8 digitos." } },
+      { error: { code: "VALIDATION_ERROR", message: "Informe um CEP com 8 dígitos." } },
       { status: 400 },
     );
   }
@@ -36,7 +36,7 @@ export async function GET(
 
     case "cep_invalido":
       return NextResponse.json(
-        { error: { code: "CEP_NOT_FOUND", message: "CEP nao encontrado." } },
+        { error: { code: "CEP_NOT_FOUND", message: "CEP não encontrado." } },
         { status: 404 },
       );
 
@@ -45,7 +45,7 @@ export async function GET(
         {
           error: {
             code: "MUNICIPALITY_NOT_FOUND",
-            message: "Municipio deste CEP nao esta na base.",
+            message: "Município deste CEP não está na base.",
           },
         },
         { status: 422 },
@@ -56,7 +56,7 @@ export async function GET(
         {
           error: {
             code: "CEP_SERVICE_UNAVAILABLE",
-            message: "Consulta de CEP indisponivel. Escolha o municipio.",
+            message: "Consulta de CEP indisponível. Escolha o município.",
           },
         },
         { status: 503 },

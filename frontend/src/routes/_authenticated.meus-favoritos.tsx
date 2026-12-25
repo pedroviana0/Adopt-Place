@@ -167,7 +167,7 @@ function Page() {
                 type="button"
                 variant="outline"
                 size="sm"
-                className="gap-1.5 text-destructive hover:text-destructive"
+                className="gap-1.5 text-destructive"
               >
                 <Trash2 className="h-4 w-4" aria-hidden="true" />
                 Limpar favoritos

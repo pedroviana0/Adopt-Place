@@ -11,13 +11,13 @@ export type AnimalTag = {
 
 const porteLabels: Record<AnimalTagSource["porte"], string> = {
   P: "Pequeno",
-  M: "Medio",
+  M: "Médio",
   G: "Grande",
 };
 
 const sexoLabels: Record<AnimalTagSource["sexo"], string> = {
   M: "Macho",
-  F: "Femea",
+  F: "Fêmea",
 };
 
 export function getAnimalTags(animal: AnimalTagSource): AnimalTag[] {

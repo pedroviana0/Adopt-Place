@@ -16,7 +16,7 @@ export async function PATCH(_request: Request, context: RouteContext) {
 
   const parsedId = idSchema.safeParse((await context.params).id);
   if (!parsedId.success) {
-    return chatApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return chatApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   const result = await markConversationRead(parsedId.data);

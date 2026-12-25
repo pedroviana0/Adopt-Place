@@ -23,7 +23,7 @@ export async function travaDaConta(usuarioId: string): Promise<Trava | null> {
     return { code: "EMAIL_NOT_CONFIRMED", error: "Confirme seu e-mail para continuar." };
   }
   if (aceitePendente(usuario.tipoPerfil, usuario.aceites)) {
-    return { code: "TERMS_PENDING", error: "Aceite a versao atual dos termos para continuar." };
+    return { code: "TERMS_PENDING", error: "Aceite a versão atual dos termos para continuar." };
   }
   return null;
 }

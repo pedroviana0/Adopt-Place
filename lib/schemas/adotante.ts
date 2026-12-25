@@ -18,7 +18,7 @@ const booleanSelectSchema = z.preprocess((value) => {
   if (value === "true") return true;
   if (value === "false") return false;
   return value;
-}, z.boolean({ required_error: "Campo obrigatorio." }));
+}, z.boolean({ required_error: "Campo obrigatório." }));
 
 const optionalBooleanSelectSchema = z.preprocess((value) => {
   if (value === "" || value === null || value === undefined) return undefined;
@@ -50,7 +50,7 @@ export const adopterScreeningSchema = z.object({
   podeArcarCustosVet: booleanSelectSchema,
   adocaoParaPresente: booleanSelectSchema,
   adocaoParaPresenteDetalhe: screeningDetail,
-  tipoMoradia: z.nativeEnum(TipoMoradia, { required_error: "Campo obrigatorio." }),
+  tipoMoradia: z.nativeEnum(TipoMoradia, { required_error: "Campo obrigatório." }),
   moradiaPropria: booleanSelectSchema,
   numAdultosCasa: z.coerce.number().int("Informe um número inteiro.").min(1, "Informe ao menos 1 adulto.").max(30, "Informe no máximo 30 adultos."),
   temCriancas: booleanSelectSchema,

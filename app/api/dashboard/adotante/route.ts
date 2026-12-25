@@ -14,7 +14,7 @@ export async function GET() {
 
   const dashboard = await getAdopterDashboard(current.adotanteId);
   if (!dashboard) {
-    return apiError(404, "PROFILE_NOT_FOUND", "Perfil nao encontrado.");
+    return apiError(404, "PROFILE_NOT_FOUND", "Perfil não encontrado.");
   }
 
   return NextResponse.json({ dashboard });

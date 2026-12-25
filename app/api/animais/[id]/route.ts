@@ -16,7 +16,7 @@ export async function GET(
 
   if (!animal) {
     return NextResponse.json(
-      { error: { code: "NOT_FOUND", message: "Animal nao encontrado." } },
+      { error: { code: "NOT_FOUND", message: "Animal não encontrado." } },
       { status: 404 },
     );
   }

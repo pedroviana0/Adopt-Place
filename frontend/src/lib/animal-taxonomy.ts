@@ -26,3 +26,12 @@ export function changeAnimalSpecies(
 ): { especieId: string; racaId: null } {
   return { especieId, racaId: null };
 }
+
+// Mesmos nomes canônicos que o servidor compara (spec 013, RF-18).
+const ESPECIES_COM_IDADE_MINIMA = ["Cachorro", "Gato"];
+
+/** Cão e gato só são anunciados com 90 dias ou mais. */
+export function pedeIdadeMinima(species: SpeciesOption[], speciesId: string): boolean {
+  const nome = species.find((option) => option.id === speciesId)?.nome;
+  return nome !== undefined && ESPECIES_COM_IDADE_MINIMA.includes(nome);
+}

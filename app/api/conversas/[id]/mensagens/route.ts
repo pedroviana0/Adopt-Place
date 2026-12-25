@@ -17,21 +17,21 @@ export async function POST(request: Request, context: RouteContext) {
 
   const parsedId = idSchema.safeParse((await context.params).id);
   if (!parsedId.success) {
-    return chatApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return chatApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return chatApiError(400, "INVALID_JSON", "Corpo JSON invalido");
+    return chatApiError(400, "INVALID_JSON", "Corpo JSON inválido");
   }
   const parsedBody = mensagemSchema.safeParse(body);
   if (!parsedBody.success) {
     return chatApiError(
       400,
       "VALIDATION_ERROR",
-      parsedBody.error.issues[0]?.message ?? "Mensagem invalida",
+      parsedBody.error.issues[0]?.message ?? "Mensagem inválida",
     );
   }
 

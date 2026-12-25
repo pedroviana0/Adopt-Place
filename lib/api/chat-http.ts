@@ -40,7 +40,7 @@ export function chatActionError(error: string) {
     return chatApiError(409, "CONVERSATION_ARCHIVED", error);
   }
   if (error === "Acesso negado") {
-    return chatApiError(404, "NOT_FOUND", "Conversa nao encontrada");
+    return chatApiError(404, "NOT_FOUND", "Conversa não encontrada");
   }
   return chatApiError(400, "INVALID_REQUEST", error);
 }

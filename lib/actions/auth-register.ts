@@ -272,9 +272,9 @@ export async function registerAdopter(
     if (error instanceof LegalDesatualizadoError) return errorState(error.message);
     if (error instanceof RegistrationConflictError) {
       const messages: Record<RegistrationConflictCode, string> = {
-        EMAIL_ALREADY_EXISTS: "E-mail ja cadastrado.",
-        CPF_ALREADY_EXISTS: "CPF ja cadastrado.",
-        CNPJ_ALREADY_EXISTS: "CNPJ ja cadastrado.",
+        EMAIL_ALREADY_EXISTS: "E-mail já cadastrado.",
+        CPF_ALREADY_EXISTS: "CPF já cadastrado.",
+        CNPJ_ALREADY_EXISTS: "CNPJ já cadastrado.",
       };
       return errorState(messages[error.code]);
     }
@@ -289,11 +289,11 @@ export async function registerAdopter(
     });
   } catch (error) {
     if (error instanceof AuthError) {
-      return errorState("Conta criada, mas nao foi possivel iniciar sessao.");
+      return errorState("Conta criada, mas não foi possível iniciar sessão.");
     }
 
     throw error;
   }
 
-  return errorState("Conta criada, mas o redirecionamento nao foi concluido.");
+  return errorState("Conta criada, mas o redirecionamento não foi concluído.");
 }

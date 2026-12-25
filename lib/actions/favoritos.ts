@@ -1,7 +1,10 @@
 "use server";
 
+import { StatusAnimal } from "@prisma/client";
+
 import { getServerSession } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { animalDeResponsavelAtivoWhere } from "@/lib/responsavel-ativo";
 import { toggleFavoriteSchema } from "@/lib/schemas/favorito";
 
 export async function toggleFavorite(
@@ -22,12 +25,12 @@ export async function toggleFavorite(
   }
 
   if (!session.user.adotanteId) {
-    return { error: "Perfil de adotante nao encontrado." };
+    return { error: "Perfil de adotante não encontrado." };
   }
 
   const parsed = toggleFavoriteSchema.safeParse({ animalId });
   if (!parsed.success) {
-    return { error: "Identificador do animal invalido." };
+    return { error: "Identificador do animal inválido." };
   }
 
   const adotanteId = session.user.adotanteId;
@@ -53,6 +56,14 @@ export async function toggleFavorite(
     });
 
     return { favorited: false };
+  }
+
+  const animal = await prisma.animal.findUnique({
+    where: { id: validatedAnimalId, ...animalDeResponsavelAtivoWhere },
+    select: { status: true },
+  });
+  if (animal?.status !== StatusAnimal.DISPONIVEL) {
+    return { error: "Animal não disponível para favoritos." };
   }
 
   await prisma.favorito.create({

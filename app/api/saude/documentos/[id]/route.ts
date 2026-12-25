@@ -20,7 +20,7 @@ export async function GET(_request: Request, context: RouteContext) {
 
   const parsedId = await validatedId(context);
   if (!parsedId.success) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   const document = await getHealthDocumentDetail(parsedId.data, current.context);
@@ -36,7 +36,7 @@ export async function DELETE(_request: Request, context: RouteContext) {
 
   const parsedId = await validatedId(context);
   if (!parsedId.success) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   const result = await deleteDocumentoSaude(parsedId.data);

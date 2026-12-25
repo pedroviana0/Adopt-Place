@@ -31,7 +31,7 @@ export async function GET(_request: Request, routeContext: RouteContext) {
 
   const id = await validatedId(routeContext);
   if (!id) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   const animal = await getOwnedAnimalById(id, current.context);
@@ -50,7 +50,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
 
   const id = await validatedId(routeContext);
   if (!id) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   const json = await readJson(request);
@@ -81,7 +81,7 @@ export async function DELETE(_request: Request, routeContext: RouteContext) {
 
   const id = await validatedId(routeContext);
   if (!id) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   const result = await deleteAnimal(id);

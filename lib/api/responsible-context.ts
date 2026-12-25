@@ -71,7 +71,7 @@ export async function getResponsibleContextForUser(
       error: {
         status: 403,
         code: "FORBIDDEN",
-        message: "Perfil responsavel incompleto",
+        message: "Perfil responsável incompleto",
       },
     };
   }

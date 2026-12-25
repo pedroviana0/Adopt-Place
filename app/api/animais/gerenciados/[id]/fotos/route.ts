@@ -22,7 +22,7 @@ export async function PATCH(request: Request, context: RouteContext) {
 
   const animalId = idSchema.safeParse((await context.params).id);
   if (!animalId.success) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   const json = await readJson(request);
@@ -38,7 +38,7 @@ export async function PATCH(request: Request, context: RouteContext) {
     return responsibleApiError(
       400,
       "VALIDATION_ERROR",
-      "Ordenacao de fotos invalida",
+      "Ordenação de fotos inválida",
       photos.error.flatten().fieldErrors,
     );
   }

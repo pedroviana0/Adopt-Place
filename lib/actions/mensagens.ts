@@ -25,7 +25,7 @@ export async function sendMensagem(
 ): Promise<ActionResult> {
   const parsed = mensagemSchema.safeParse(input);
   if (!parsed.success) {
-    return { error: parsed.error.issues[0]?.message ?? "Mensagem invalida" };
+    return { error: parsed.error.issues[0]?.message ?? "Mensagem inválida" };
   }
 
   const sessionResult = await participantSession();

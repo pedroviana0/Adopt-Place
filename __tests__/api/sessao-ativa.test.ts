@@ -252,12 +252,12 @@ describe.each([
       await listFavorites(),
       await deleteFavorite(pedido("/"), comId(animalId)),
       await listRequests(),
-      await createRequest(pedido("/api/solicitacoes", { animalId })),
+      await createRequest(pedido("/api/solicitacoes", { animalId, orientacaoConfirmada: true })),
     ];
     expect(respostas.map((r) => r.status)).toEqual(respostas.map(() => status));
 
     expect(await toggleFavorite(animalId)).toHaveProperty("error");
-    expect(await createAdoptionRequest(animalId)).toHaveProperty("error");
+    expect(await createAdoptionRequest({ animalId, orientacaoConfirmada: true })).toHaveProperty("error");
     await expect(requireCompletedScreening(perfilId)).rejects.toThrow();
     await expect(getConversationList()).rejects.toThrow();
     nadaFoiTocado();
@@ -285,9 +285,12 @@ describe.each([
 it("conta ativa continua entrando", async () => {
   entrarComo(TipoPerfil.ADOTANTE, { ativo: true });
   vi.mocked(prisma.adotante.findUnique).mockResolvedValue({ triagemConcluida: true } as never);
-  vi.mocked(prisma.animal.findUnique).mockResolvedValue({ status: StatusAnimal.ADOTADO } as never);
+  vi.mocked(prisma.animal.findUnique).mockResolvedValue({
+    status: StatusAnimal.DISPONIVEL,
+  } as never);
   expect(await toggleFavorite(animalId)).toEqual({ favorited: true });
-  expect(await createAdoptionRequest(animalId)).toEqual({
+  vi.mocked(prisma.animal.findUnique).mockResolvedValue({ status: StatusAnimal.ADOTADO } as never);
+  expect(await createAdoptionRequest({ animalId, orientacaoConfirmada: true })).toEqual({
     error: "Animal indisponível para adoção",
   });
 

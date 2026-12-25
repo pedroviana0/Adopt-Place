@@ -40,7 +40,7 @@ export async function POST(
     return errorResponse(
       404,
       "REGISTRATION_TYPE_NOT_FOUND",
-      "Tipo de cadastro nao encontrado.",
+      "Tipo de cadastro não encontrado.",
     );
   }
 
@@ -48,7 +48,7 @@ export async function POST(
   try {
     body = await request.json();
   } catch {
-    return errorResponse(400, "VALIDATION_ERROR", "JSON invalido.");
+    return errorResponse(400, "VALIDATION_ERROR", "JSON inválido.");
   }
 
   const schema =
@@ -88,9 +88,9 @@ export async function POST(
   } catch (error) {
     if (error instanceof RegistrationConflictError) {
       const messages = {
-        EMAIL_ALREADY_EXISTS: "E-mail ja cadastrado.",
-        CPF_ALREADY_EXISTS: "CPF ja cadastrado.",
-        CNPJ_ALREADY_EXISTS: "CNPJ ja cadastrado.",
+        EMAIL_ALREADY_EXISTS: "E-mail já cadastrado.",
+        CPF_ALREADY_EXISTS: "CPF já cadastrado.",
+        CNPJ_ALREADY_EXISTS: "CNPJ já cadastrado.",
       } as const;
       return errorResponse(409, error.code, messages[error.code], { [error.field]: [messages[error.code]] });
     }

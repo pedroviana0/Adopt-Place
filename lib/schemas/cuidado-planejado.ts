@@ -26,7 +26,7 @@ export const agendaSituationSchema = z.enum([
 export const consultaPlanejadaSchema = z.object({
   animalId: idSchema,
   dataHoraPlanejada: futureDateSchema,
-  titulo: requiredTextSchema.max(160, "O titulo deve ter no maximo 160 caracteres."),
+  titulo: requiredTextSchema.max(160, "O título deve ter no máximo 160 caracteres."),
   observacoes: optionalTextSchema,
   localProfissional: optionalTextSchema.pipe(z.string().max(200, "O local ou profissional deve ter no máximo 200 caracteres.").optional()),
 }).strict();

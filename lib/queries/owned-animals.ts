@@ -45,6 +45,7 @@ export const ownedAnimalDetailSelect = {
   ...ownedAnimalSummarySelect,
   descricao: true,
   criadoEm: true,
+  idadeMinimaConfirmadaEm: true,
   fotos: {
     orderBy: [{ principal: "desc" as const }, { ordem: "asc" as const }],
     select: {
@@ -149,6 +150,7 @@ export function toOwnedAnimalDetailDTO(animal: OwnedAnimalDetailRecord) {
     ...toOwnedAnimalDTO(animal),
     descricao: animal.descricao,
     criadoEm: animal.criadoEm.toISOString(),
+    idadeMinimaConfirmada: Boolean(animal.idadeMinimaConfirmadaEm),
     fotos: animal.fotos.map((foto) => ({
       ...foto,
       criadoEm: foto.criadoEm.toISOString(),

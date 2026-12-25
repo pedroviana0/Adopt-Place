@@ -27,13 +27,13 @@ export async function GET(_request: Request, routeContext: RouteContext) {
 
   const id = await validatedId(routeContext);
   if (!id) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   const larTemporario = await getFosterHomeDetail(id, current.context.responsavelId);
   return larTemporario
     ? NextResponse.json({ larTemporario })
-    : responsibleApiError(404, "NOT_FOUND", "Lar temporario nao encontrado");
+    : responsibleApiError(404, "NOT_FOUND", "Lar temporário não encontrado");
 }
 
 export async function PATCH(request: Request, routeContext: RouteContext) {
@@ -42,7 +42,7 @@ export async function PATCH(request: Request, routeContext: RouteContext) {
 
   const id = await validatedId(routeContext);
   if (!id) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   const json = await readJson(request);
@@ -70,7 +70,7 @@ export async function DELETE(_request: Request, routeContext: RouteContext) {
 
   const id = await validatedId(routeContext);
   if (!id) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return responsibleApiError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   const result = await deleteFosterHome(id, current.context);

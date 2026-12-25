@@ -12,7 +12,7 @@ export const emailSchema = z
 export const passwordSchema = z
   .string()
   .min(8, "A senha deve ter pelo menos 8 caracteres.")
-  .max(128, "A senha deve ter no maximo 128 caracteres.");
+  .max(128, "A senha deve ter no máximo 128 caracteres.");
 
 export const adminPasswordSchema = passwordSchema.min(
   12,
@@ -92,7 +92,7 @@ export const dateSchema = z.coerce.date({
 
 export const pastOrTodayDateSchema = dateSchema.refine(
   (date) => date <= new Date(),
-  "A data nao pode ser futura.",
+  "A data não pode ser futura.",
 );
 
 export const paginationSchema = z.object({

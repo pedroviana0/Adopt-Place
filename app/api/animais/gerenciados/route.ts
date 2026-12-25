@@ -24,14 +24,14 @@ export async function GET(request: Request) {
     return responsibleApiError(
       400,
       "VALIDATION_ERROR",
-      "Filtros invalidos",
+      "Filtros inválidos",
       filters.error.flatten().fieldErrors,
     );
   }
   // Lar temporario e so de organizacao (spec 009, D6).
   if (filters.data.lt && current.context.tipoPerfil !== TipoPerfil.ORGANIZACAO) {
-    return responsibleApiError(400, "VALIDATION_ERROR", "Filtros invalidos", {
-      lt: ["Filtro de lar temporario disponivel so para organizacoes."],
+    return responsibleApiError(400, "VALIDATION_ERROR", "Filtros inválidos", {
+      lt: ["Filtro de lar temporário disponível só para organizações."],
     });
   }
 

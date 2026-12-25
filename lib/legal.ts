@@ -28,7 +28,7 @@ export class LegalDesatualizadoError extends Error {
   readonly code = "TERMS_OUTDATED";
 
   constructor() {
-    super("Os termos mudaram. Leia a versao atual e aceite de novo.");
+    super("Os termos mudaram. Leia a versão atual e aceite de novo.");
     this.name = "LegalDesatualizadoError";
   }
 }

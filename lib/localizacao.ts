@@ -158,16 +158,16 @@ export async function resolverLocalizacaoOuFalhar(entrada: {
     case "resolvida":
       return resolucao.localizacao;
     case "cep_invalido":
-      throw new LocationError("CEP_NOT_FOUND", "CEP nao encontrado.");
+      throw new LocationError("CEP_NOT_FOUND", "CEP não encontrado.");
     case "municipio_desconhecido":
       throw new LocationError(
         "MUNICIPALITY_NOT_FOUND",
-        "Municipio nao encontrado na base.",
+        "Município não encontrado na base.",
       );
     case "indisponivel":
       throw new LocationError(
         "CEP_SERVICE_UNAVAILABLE",
-        "Nao foi possivel consultar o CEP agora. Escolha o municipio para continuar.",
+        "Não foi possível consultar o CEP agora. Escolha o município para continuar.",
       );
   }
 }

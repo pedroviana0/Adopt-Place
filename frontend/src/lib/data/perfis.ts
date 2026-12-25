@@ -1,5 +1,6 @@
 import type { PublicAnimalSummary } from "./animais";
 import { apiRequest } from "./api";
+import type { AcessoAdotante } from "./solicitacoes";
 import {
   profileCatalogFilterSchema,
   type ProfileCatalogFilters,
@@ -97,8 +98,11 @@ export interface PublicAdopterProfile {
 
 export interface RestrictedAdopterProfile extends Omit<PublicAdopterProfile, "access"> {
   access: "RESTRICTED";
-  enderecoAnalise: { endereco: string; cep: string | null; cidade: string; estado: string };
-  triagem: Record<string, string | number | boolean | null>;
+  acesso: AcessoAdotante;
+  /** Só em COMPLETO. */
+  enderecoAnalise: { endereco: string; cep: string | null; cidade: string; estado: string } | null;
+  /** `null` em EXPIRADO. */
+  triagem: Record<string, string | number | boolean | null> | null;
 }
 
 export type AdopterProfile = PublicAdopterProfile | RestrictedAdopterProfile;

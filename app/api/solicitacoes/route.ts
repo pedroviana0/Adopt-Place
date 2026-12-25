@@ -17,7 +17,9 @@ import {
   getAdopterRequests,
   toAdopterRequestDTO,
 } from "@/lib/queries/adopter-requests";
+import { animalDeResponsavelAtivoWhere } from "@/lib/responsavel-ativo";
 import { adoptionRequestSchema } from "@/lib/schemas/solicitacao";
+import { travarAnimal } from "@/lib/trava-do-animal";
 
 export async function GET() {
   const current = await requireActiveAdopter();
@@ -39,7 +41,7 @@ export async function POST(request: Request) {
   try {
     body = await request.json();
   } catch {
-    return apiError(400, "VALIDATION_ERROR", "JSON invalido.");
+    return apiError(400, "VALIDATION_ERROR", "JSON inválido.");
   }
 
   const parsed = adoptionRequestSchema.safeParse(body);
@@ -64,12 +66,12 @@ export async function POST(request: Request) {
     return apiError(
       409,
       "SCREENING_REQUIRED",
-      "Conclua a triagem antes de solicitar adocao.",
+      "Conclua a triagem antes de solicitar adoção.",
     );
   }
 
   const animal = await prisma.animal.findUnique({
-    where: { id: parsed.data.animalId },
+    where: { id: parsed.data.animalId, ...animalDeResponsavelAtivoWhere },
     select: {
       status: true,
       nome: true,
@@ -78,13 +80,9 @@ export async function POST(request: Request) {
     },
   });
 
-  if (animal?.status !== StatusAnimal.DISPONIVEL) {
-    return apiError(
-      409,
-      "ANIMAL_UNAVAILABLE",
-      "Animal indisponivel para adocao.",
-    );
-  }
+  const indisponivel = () =>
+    apiError(409, "ANIMAL_UNAVAILABLE", "Animal indisponível para adoção.");
+  if (animal?.status !== StatusAnimal.DISPONIVEL) return indisponivel();
 
   const activeRequest = await prisma.solicitacaoAdocao.findFirst({
     where: {
@@ -101,19 +99,27 @@ export async function POST(request: Request) {
     return apiError(
       409,
       "ACTIVE_REQUEST_EXISTS",
-      "Voce ja tem uma solicitacao ativa para este animal.",
+      "Você já tem uma solicitação ativa para este animal.",
     );
   }
 
   try {
-    const created = await prisma.solicitacaoAdocao.create({
-      data: {
-        adotanteId: current.adotanteId,
-        animalId: parsed.data.animalId,
-        status: StatusSolicitacao.EM_ANALISE,
-      },
-      select: adopterRequestSelect,
-    });
+    // Com o animal travado: a aprovacao de outro pedido ou ja o tirou da vitrine,
+    // ou espera e recusa este junto.
+    const created = await prisma.$transaction(async (tx) =>
+      (await travarAnimal(tx, parsed.data.animalId, StatusAnimal.DISPONIVEL))
+        ? tx.solicitacaoAdocao.create({
+            data: {
+              adotanteId: current.adotanteId,
+              animalId: parsed.data.animalId,
+              status: StatusSolicitacao.EM_ANALISE,
+              orientacaoConfirmadaEm: new Date(),
+            },
+            select: adopterRequestSelect,
+          })
+        : null,
+    );
+    if (!created) return indisponivel();
 
     // Avisa o responsável pelo animal que há uma nova solicitação.
     const donoUsuarioId =
@@ -144,7 +150,7 @@ export async function POST(request: Request) {
       return apiError(
         409,
         "REQUEST_ALREADY_EXISTS",
-        "Ja existe uma solicitacao para este animal.",
+        "Já existe uma solicitação para este animal.",
       );
     }
     throw error;

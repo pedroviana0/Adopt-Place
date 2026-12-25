@@ -47,7 +47,7 @@ export async function GET(request: Request, context: RouteContext) {
 
   const parsedId = idSchema.safeParse((await context.params).id);
   if (!parsedId.success) {
-    return fileError(400, "VALIDATION_ERROR", "Identificador invalido");
+    return fileError(400, "VALIDATION_ERROR", "Identificador inválido");
   }
 
   const document = await getHealthDocumentFile(parsedId.data, current.context);
@@ -76,6 +76,6 @@ export async function GET(request: Request, context: RouteContext) {
   } catch (error) {
     if (!(error instanceof StorageError)) throw error;
     console.error("Falha ao abrir documento de saude", parsedId.data, error.message);
-    return fileError(502, "STORAGE_ERROR", "Nao foi possivel abrir o arquivo agora");
+    return fileError(502, "STORAGE_ERROR", "Não foi possível abrir o arquivo agora");
   }
 }

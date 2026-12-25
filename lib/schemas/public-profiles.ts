@@ -1,5 +1,6 @@
 import { Porte, Sexo } from "@prisma/client";
 import { z } from "zod";
+import type { AcessoAdotante } from "@/lib/acesso-adotante";
 import { normalizarNomeMunicipio } from "@/lib/municipios";
 
 type SearchParamValue = string | string[] | undefined;
@@ -36,8 +37,11 @@ export type PublicAdopterProfileDTO = {
 
 export type RestrictedAdopterProfileDTO = Omit<PublicAdopterProfileDTO, "access"> & {
   access: "RESTRICTED";
-  enderecoAnalise: { endereco: string; cep: string | null; cidade: string; estado: string };
-  triagem: Record<string, string | number | boolean | null>;
+  acesso: AcessoAdotante;
+  /** So em COMPLETO. */
+  enderecoAnalise: { endereco: string; cep: string | null; cidade: string; estado: string } | null;
+  /** null em EXPIRADO. */
+  triagem: Record<string, string | number | boolean | null> | null;
 };
 
 export type AdopterProfileDTO = PublicAdopterProfileDTO | RestrictedAdopterProfileDTO;

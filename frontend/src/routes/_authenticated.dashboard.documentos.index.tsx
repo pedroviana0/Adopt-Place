@@ -24,6 +24,8 @@ import { fetchAnimaisGerenciados } from "@/lib/data/animais";
 import { TipoDocumentoSaude, tipoDocumentoSaudeLabel } from "@/lib/domain/enums";
 import { AsyncState } from "@/components/app/AsyncState";
 import { ConfirmDestructiveAction } from "@/components/app/ConfirmDestructiveAction";
+import { ErroDoCampo } from "@/components/app/ErroDoCampo";
+import { useErroDeCampo } from "@/lib/use-erro-de-campo";
 import { formatarData } from "@/lib/date";
 
 export const Route = createFileRoute("/_authenticated/dashboard/documentos/")({
@@ -191,6 +193,7 @@ function UploadForm({
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const { formulario, acusar, limpar, marcar, erroDe } = useErroDeCampo();
 
   const clearFile = () => {
     setFile(null);
@@ -199,23 +202,13 @@ function UploadForm({
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!animalId) {
-      toast.error("Selecione o animal");
-      return;
-    }
-    if (!tipo) {
-      toast.error("Selecione o tipo de documento");
-      return;
-    }
-    if (!file) {
-      toast.error("Selecione o arquivo");
-      return;
-    }
+    if (!animalId) return acusar("document-animal", "Selecione o animal.");
+    if (!tipo) return acusar("document-type", "Selecione o tipo de documento.");
+    if (!file) return acusar("doc-file", "Selecione o arquivo.");
     try {
       validateDocumentFile(file);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Arquivo inválido");
-      return;
+      return acusar("doc-file", err instanceof Error ? err.message : "Arquivo inválido");
     }
     setBusy(true);
     try {
@@ -234,15 +227,20 @@ function UploadForm({
   };
 
   return (
-    <form method="post" onSubmit={submit} className="rounded-xl border bg-muted/30 p-4">
+    <form ref={formulario} method="post" onSubmit={submit} className="rounded-xl border bg-muted/30 p-4">
       <p className="mb-3 text-sm font-medium">Enviar documento (imagem ou PDF, até 10 MB)</p>
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <Label htmlFor="document-animal" className="mb-1 block text-xs">
             Animal
           </Label>
-          <Select value={animalId} onValueChange={setAnimalId}>
-            <SelectTrigger id="document-animal">
+          <Select value={animalId} onValueChange={(v) => {
+              setAnimalId(v);
+              // O "" vem do próprio Select ao limpar o formulário, não de uma escolha.
+              if (v) limpar();
+            }}
+          >
+            <SelectTrigger id="document-animal" {...marcar("document-animal")}>
               <SelectValue placeholder="Selecione" />
             </SelectTrigger>
             <SelectContent>
@@ -253,13 +251,18 @@ function UploadForm({
               ))}
             </SelectContent>
           </Select>
+          <ErroDoCampo campo="document-animal" texto={erroDe("document-animal")} />
         </div>
         <div>
           <Label htmlFor="document-type" className="mb-1 block text-xs">
             Tipo
           </Label>
-          <Select value={tipo} onValueChange={setTipo}>
-            <SelectTrigger id="document-type">
+          <Select value={tipo} onValueChange={(v) => {
+              setTipo(v);
+              if (v) limpar();
+            }}
+          >
+            <SelectTrigger id="document-type" {...marcar("document-type")}>
               <SelectValue placeholder="Selecione" />
             </SelectTrigger>
             <SelectContent>
@@ -270,6 +273,7 @@ function UploadForm({
               ))}
             </SelectContent>
           </Select>
+          <ErroDoCampo campo="document-type" texto={erroDe("document-type")} />
         </div>
         <div className="sm:col-span-2">
           <Label htmlFor="doc-file" className="mb-1 block text-xs">
@@ -280,11 +284,15 @@ function UploadForm({
             id="doc-file"
             type="file"
             accept={HEALTH_DOCUMENT_ACCEPT}
-            className="sr-only"
-            aria-describedby="doc-file-help doc-file-status"
-            onChange={(e) => setFile(e.target.files?.[0] ?? null)}
+            className="peer sr-only"
+            {...marcar("doc-file", "doc-file-help doc-file-status")}
+            onChange={(e) => {
+              setFile(e.target.files?.[0] ?? null);
+              limpar();
+            }}
           />
-          <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-input bg-background p-3 sm:flex-row sm:items-center">
+          {/* O campo de arquivo é invisível: o foco e o erro dele aparecem nesta caixa. */}
+          <div className="flex min-w-0 flex-col gap-2 rounded-lg border border-input bg-background p-3 peer-focus:ring-2 peer-focus:ring-ring peer-aria-[invalid=true]:border-destructive sm:flex-row sm:items-center">
             <Button
               type="button"
               variant="outline"
@@ -320,6 +328,7 @@ function UploadForm({
               )}
             </div>
           </div>
+          <ErroDoCampo campo="doc-file" texto={erroDe("doc-file")} />
           <p id="doc-file-help" className="mt-1.5 text-xs text-muted-foreground">
             Selecione uma imagem ou um arquivo PDF de até 10 MB.
           </p>

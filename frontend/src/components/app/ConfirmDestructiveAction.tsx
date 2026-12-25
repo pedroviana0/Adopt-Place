@@ -22,6 +22,10 @@ type ConfirmDestructiveActionProps = {
   onConfirm: () => Promise<void>;
   confirmVariant?: "default" | "destructive";
   disabled?: boolean;
+  /** O que a pessoa precisa marcar antes; `podeConfirmar` libera o botão. */
+  children?: ReactNode;
+  podeConfirmar?: boolean;
+  onAbrir?: () => void;
 };
 
 export function ConfirmDestructiveAction({
@@ -34,6 +38,9 @@ export function ConfirmDestructiveAction({
   onConfirm,
   confirmVariant = "destructive",
   disabled = false,
+  children,
+  podeConfirmar = true,
+  onAbrir,
 }: ConfirmDestructiveActionProps) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -59,7 +66,8 @@ export function ConfirmDestructiveAction({
       onOpenChange={(nextOpen) => {
         if (pending) return;
         setOpen(nextOpen);
-        if (!nextOpen) setError(null);
+        if (nextOpen) onAbrir?.();
+        else setError(null);
       }}
     >
       <AlertDialogTrigger asChild disabled={disabled}>
@@ -82,6 +90,7 @@ export function ConfirmDestructiveAction({
             <span className="block">{consequence}</span>
           </AlertDialogDescription>
         </AlertDialogHeader>
+        {children}
         {error && (
           <p role="alert" className="rounded-md bg-destructive/10 p-3 text-sm text-destructive">
             {error}
@@ -91,7 +100,7 @@ export function ConfirmDestructiveAction({
           <AlertDialogCancel ref={cancelButton} disabled={pending}>
             {cancelLabel}
           </AlertDialogCancel>
-          <Button type="button" variant={confirmVariant} disabled={pending} onClick={confirm}>
+          <Button type="button" variant={confirmVariant} disabled={pending || !podeConfirmar} onClick={confirm}>
             {pending && <LoaderCircle className="h-4 w-4 animate-spin" aria-hidden="true" />}
             {pending ? "Processando…" : confirmLabel}
           </Button>

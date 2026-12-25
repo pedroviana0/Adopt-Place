@@ -179,14 +179,14 @@ export async function getOperationalDashboard(
     ...inAnalysis.map((request) => ({
       id: request.id,
       kind: "SOLICITACAO_ANALISE" as const,
-      title: `Analisar solicitacao de ${request.animal.nome}`,
+      title: `Analisar solicitação de ${request.animal.nome}`,
       subtitle: "Aguardando analise",
       href: `/dashboard/solicitacoes/${request.id}`,
     })),
     ...approved.map((request) => ({
       id: request.id,
       kind: "ADOCAO_APROVADA_CONCLUSAO" as const,
-      title: `Concluir adocao de ${request.animal.nome}`,
+      title: `Concluir adoção de ${request.animal.nome}`,
       subtitle: "Aprovada e aguardando conclusao",
       href: `/dashboard/solicitacoes/${request.id}`,
     })),
@@ -203,7 +203,7 @@ export async function getOperationalDashboard(
     ...healthRecords.map((record) => ({
       id: record.id,
       kind: "SAUDE_REGISTRADA" as const,
-      label: `Saude registrada para ${record.animal.nome}`,
+      label: `Saúde registrada para ${record.animal.nome}`,
       occurredAt: record.criadoEm,
       href: `/dashboard/animais/${record.animal.id}/saude`,
     })),
@@ -211,15 +211,15 @@ export async function getOperationalDashboard(
       const received: RecentActivity = {
         id: `received-${request.id}`,
         kind: "SOLICITACAO_RECEBIDA",
-        label: `Solicitacao recebida para ${request.animal.nome}`,
+        label: `Solicitação recebida para ${request.animal.nome}`,
         occurredAt: request.dataSolicitacao,
         href: `/dashboard/solicitacoes/${request.id}`,
       };
       if (request.status === "APROVADA") {
-        return [received, { id: request.id, kind: "SOLICITACAO_APROVADA", label: `Solicitacao aprovada para ${request.animal.nome}`, occurredAt: request.dataAtualizacao, href: `/dashboard/solicitacoes/${request.id}` }];
+        return [received, { id: request.id, kind: "SOLICITACAO_APROVADA", label: `Solicitação aprovada para ${request.animal.nome}`, occurredAt: request.dataAtualizacao, href: `/dashboard/solicitacoes/${request.id}` }];
       }
       if (request.status === "CONCLUIDA") {
-        return [received, { id: request.id, kind: "ADOCAO_CONCLUIDA", label: `Adocao concluida de ${request.animal.nome}`, occurredAt: request.dataAtualizacao, href: `/dashboard/solicitacoes/${request.id}` }];
+        return [received, { id: request.id, kind: "ADOCAO_CONCLUIDA", label: `Adoção concluída de ${request.animal.nome}`, occurredAt: request.dataAtualizacao, href: `/dashboard/solicitacoes/${request.id}` }];
       }
       return [received];
     }),

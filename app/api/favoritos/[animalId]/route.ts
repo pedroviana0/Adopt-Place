@@ -6,6 +6,7 @@ import {
   requireActiveAdopter,
 } from "@/lib/api/adopter-context";
 import { prisma } from "@/lib/prisma";
+import { animalDeResponsavelAtivoWhere } from "@/lib/responsavel-ativo";
 import { toggleFavoriteSchema } from "@/lib/schemas/favorito";
 
 type RouteContext = {
@@ -24,7 +25,7 @@ async function validatedContext(context: RouteContext) {
       response: apiError(
         400,
         "VALIDATION_ERROR",
-        "Identificador do animal invalido.",
+        "Identificador do animal inválido.",
         parsed.error.flatten().fieldErrors,
       ),
     };
@@ -40,7 +41,7 @@ export async function PUT(_request: Request, context: RouteContext) {
   }
 
   const animal = await prisma.animal.findUnique({
-    where: { id: current.animalId },
+    where: { id: current.animalId, ...animalDeResponsavelAtivoWhere },
     select: { status: true },
   });
 
@@ -48,7 +49,7 @@ export async function PUT(_request: Request, context: RouteContext) {
     return apiError(
       404,
       "ANIMAL_NOT_AVAILABLE",
-      "Animal nao disponivel para favoritos.",
+      "Animal não disponível para favoritos.",
     );
   }
 

@@ -2,11 +2,13 @@ import { type Prisma, StatusAnimal } from "@prisma/client";
 
 import { publicHealthRecordWhere } from "@/lib/lar-temporario";
 import { prisma } from "@/lib/prisma";
+import { animalDeResponsavelAtivoWhere } from "@/lib/responsavel-ativo";
 
 // EM_CUIDADOS significa "nao anunciado": para o publico, o animal nao existe
 // (spec 012, contrato 3). Os demais status seguem visiveis, inclusive ADOTADO.
 const publishedAnimalWhere = {
   status: { not: StatusAnimal.EM_CUIDADOS },
+  ...animalDeResponsavelAtivoWhere,
 } satisfies Prisma.AnimalWhereInput;
 
 export async function getPublicAnimalById(id: string) {

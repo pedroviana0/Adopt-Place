@@ -88,7 +88,7 @@ export async function GET(request: Request) {
     return apiError(
       400,
       "VALIDATION_ERROR",
-      "Filtros invalidos.",
+      "Filtros inválidos.",
       filtros.error.flatten().fieldErrors,
     );
   }
@@ -98,7 +98,7 @@ export async function GET(request: Request) {
     return apiError(
       422,
       "LOCATION_REQUIRED",
-      "Informe sua localizacao para ver animais por proximidade.",
+      "Informe sua localização para ver animais por proximidade.",
     );
   }
 

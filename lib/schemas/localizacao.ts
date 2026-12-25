@@ -11,7 +11,7 @@ export const cepSchema = z
   .pipe(
     z
       .string()
-      .regex(/^\d{8}$/, "Informe um CEP com 8 digitos."),
+      .regex(/^\d{8}$/, "Informe um CEP com 8 dígitos."),
   );
 
 /**
@@ -22,4 +22,4 @@ export const cepSchema = z
 export const municipioIdSchema = z
   .string()
   .trim()
-  .regex(/^\d{7}$/, "Codigo de municipio invalido.");
+  .regex(/^\d{7}$/, "Código de município inválido.");

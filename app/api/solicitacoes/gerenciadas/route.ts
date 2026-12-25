@@ -21,7 +21,7 @@ export async function GET(request: Request) {
     return responsibleApiError(
       400,
       "VALIDATION_ERROR",
-      "Filtros invalidos",
+      "Filtros inválidos",
       filters.error.flatten().fieldErrors,
     );
   }

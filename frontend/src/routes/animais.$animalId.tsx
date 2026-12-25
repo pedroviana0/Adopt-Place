@@ -18,6 +18,7 @@ import {
   SESSAO_INDISPONIVEL_MESSAGE,
   sessaoIndisponivel,
 } from "@/lib/data/sessao";
+import { PedirAdocao } from "@/components/app/PedirAdocao";
 import { AvisoTrava } from "@/components/app/conta/AvisoTrava";
 import { toast } from "sonner";
 
@@ -53,7 +54,7 @@ function AnimalDetail() {
   const [trava, setTrava] = useState<Trava | null>(null);
   const [photoFailed, setPhotoFailed] = useState(false);
   const [favSaving, setFavSaving] = useState(false);
-  const [solSaving, setSolSaving] = useState(false);
+  const [orientacaoAberta, setOrientacaoAberta] = useState(false);
 
   const queryClient = useQueryClient();
   const {
@@ -146,14 +147,18 @@ function AnimalDetail() {
     }
   };
 
-  const handleSolicitar = async () => {
+  const handleSolicitar = () => {
     if (!sessao) return requireLogin();
     if (sessao.tipoPerfil !== "ADOTANTE") {
       toast.error("Somente adotantes podem solicitar adoção.");
       return;
     }
-    setSolSaving(true);
     setTrava(null);
+    setOrientacaoAberta(true);
+  };
+
+  // O que se resolve em outro lugar fecha a orientação; o resto aparece dentro dela.
+  const enviarPedido = async () => {
     try {
       await criarSolicitacao(animal.id);
       await queryClient.invalidateQueries({ queryKey: ["minhas-solicitacoes"] });
@@ -162,17 +167,23 @@ function AnimalDetail() {
     } catch (e) {
       // Backend guards: account pending, screening required, unavailable animal, duplicate request.
       const pendencia = travaDoErro(e);
+      const codigo = (e as ApiError).code;
       if (pendencia) {
+        setOrientacaoAberta(false);
         setTrava(pendencia);
         receberTrava(pendencia);
-      } else if ((e as ApiError).code === "SCREENING_REQUIRED") {
+      } else if (codigo === "ANIMAL_UNAVAILABLE") {
+        // Saiu do ar com a página aberta: a nova leitura mostra a situação atual.
+        setOrientacaoAberta(false);
+        toast.error("Este animal não está mais disponível. Seu pedido não foi enviado.");
+        await queryClient.invalidateQueries({ queryKey: ["animal", animalId] });
+        void queryClient.invalidateQueries({ queryKey: ["favoritos"] });
+      } else if (codigo === "SCREENING_REQUIRED") {
         toast.error("Você precisa concluir a triagem antes de solicitar uma adoção.");
         navigate({ to: "/triagem" });
       } else {
-        toast.error(e instanceof Error ? e.message : "Erro ao solicitar");
+        throw e;
       }
-    } finally {
-      setSolSaving(false);
     }
   };
 
@@ -297,10 +308,9 @@ function AnimalDetail() {
                 <Button
                   size="lg"
                   onClick={handleSolicitar}
-                  disabled={solSaving}
                   className="w-full gap-2"
                 >
-                  <Send className="h-4 w-4" /> {solSaving ? "Enviando…" : "Solicitar adoção"}
+                  <Send className="h-4 w-4" /> Solicitar adoção
                 </Button>
               )}
               <Button
@@ -317,6 +327,13 @@ function AnimalDetail() {
           )}
         </div>
       </div>
+
+      <PedirAdocao
+        animal={animal.nome}
+        aberto={orientacaoAberta}
+        onFechar={() => setOrientacaoAberta(false)}
+        onEnviar={enviarPedido}
+      />
 
       {categoriasSaude.length > 0 && (
         <section className="mt-10">

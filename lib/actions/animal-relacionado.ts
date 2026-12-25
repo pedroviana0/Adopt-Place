@@ -25,7 +25,7 @@ type ActionResult = {
 };
 
 function firstValidationError(error: ZodError): string {
-  return error.issues[0]?.message ?? "Dados invalidos.";
+  return error.issues[0]?.message ?? "Dados inválidos.";
 }
 
 async function findAnimal(id: string): Promise<OwnedAnimal | null> {

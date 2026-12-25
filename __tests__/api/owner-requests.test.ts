@@ -105,26 +105,32 @@ describe("owner request HTTP contracts", () => {
       dataSolicitacao: new Date("2026-07-20T12:00:00.000Z"),
       dataAtualizacao: new Date("2026-07-20T12:00:00.000Z"),
       observacoes: null,
+      adotanteId: "adopter-1",
       animal: { id: animalId, nome: "Luna" },
-      adotante: {
-        id: "adopter-1",
-        nomeCompleto: "Ana",
-        telefone: "11999999999",
-        cidade: "Sao Paulo",
-        estado: "SP",
-        triagemConcluida: true,
-      },
+    } as never);
+    vi.mocked(prisma.solicitacaoAdocao.findMany).mockResolvedValue([
+      { status: StatusSolicitacao.EM_ANALISE, decididaEm: null, dataAtualizacao: new Date() },
+    ] as never);
+    vi.mocked(prisma.adotante.findUnique).mockResolvedValue({
+      id: "adopter-1",
+      nomeCompleto: "Ana",
+      telefone: "11999999999",
+      cidade: "Sao Paulo",
+      estado: "SP",
+      triagemConcluida: true,
+      usuario: { ativo: true },
     } as never);
 
     const response = await getOwnerRequest(new Request("http://localhost"), {
       params: Promise.resolve({ id: requestId }),
     });
-    const serialized = JSON.stringify(await response.json());
+    const body = await response.json();
+    const serialized = JSON.stringify(body);
 
     expect(response.status).toBe(200);
     expect(serialized).toContain("triagemConcluida");
     expect(serialized).not.toContain("cpf");
-    expect(serialized).not.toContain("endereco");
+    expect(body.request.adotante).toMatchObject({ acesso: "ANALISE", endereco: null, cep: null });
     expect(serialized).not.toContain("usuarioId");
   });
 

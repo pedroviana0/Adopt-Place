@@ -146,7 +146,7 @@ export async function GET() {
 
   const profile = profileDTO(current.user);
   if (!profile) {
-    return errorResponse(404, "PROFILE_NOT_FOUND", "Perfil nao encontrado.");
+    return errorResponse(404, "PROFILE_NOT_FOUND", "Perfil não encontrado.");
   }
 
   return NextResponse.json({ profile });
@@ -159,7 +159,7 @@ async function parseBody(request: Request): Promise<
     return { body: await request.json() };
   } catch {
     return {
-      response: errorResponse(400, "VALIDATION_ERROR", "JSON invalido."),
+      response: errorResponse(400, "VALIDATION_ERROR", "JSON inválido."),
     };
   }
 }
@@ -241,7 +241,7 @@ export async function PATCH(request: Request) {
 
   const { user } = current;
   if (user.tipoPerfil === TipoPerfil.ADMIN) {
-    return errorResponse(403, "ROLE_NOT_SUPPORTED", "Este perfil nao pode ser editado.");
+    return errorResponse(403, "ROLE_NOT_SUPPORTED", "Este perfil não pode ser editado.");
   }
   const { schema, relacao } = PERFIS[user.tipoPerfil];
   const parsed = schema.safeParse(parsedBody.body);
@@ -301,7 +301,7 @@ export async function PATCH(request: Request) {
 
     const profile = profileDTO(updated);
     if (!profile) {
-      return errorResponse(404, "PROFILE_NOT_FOUND", "Perfil nao encontrado.");
+      return errorResponse(404, "PROFILE_NOT_FOUND", "Perfil não encontrado.");
     }
 
     return NextResponse.json({ profile });
@@ -318,14 +318,14 @@ export async function PATCH(request: Request) {
       error.code === "P2002"
     ) {
       if (String(error.meta?.target ?? "").includes("cnpj")) {
-        return errorResponse(409, "CNPJ_ALREADY_EXISTS", "CNPJ ja cadastrado.", {
-          cnpj: ["CNPJ ja cadastrado."],
+        return errorResponse(409, "CNPJ_ALREADY_EXISTS", "CNPJ já cadastrado.", {
+          cnpj: ["CNPJ já cadastrado."],
         });
       }
       return errorResponse(
         409,
         "EMAIL_ALREADY_EXISTS",
-        "E-mail ja cadastrado.",
+        "E-mail já cadastrado.",
         { email: ["Este e-mail já está cadastrado."] },
       );
     }

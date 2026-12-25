@@ -22,14 +22,19 @@ const animal = {
 };
 
 let gravacoes: unknown[];
+let recusa: object | null;
 let tela: Awaited<ReturnType<typeof montar>>;
 
 beforeEach(async () => {
   gravacoes = [];
+  recusa = null;
   for (const [nome, valor] of Object.entries(navegadorMinimo())) vi.stubGlobal(nome, valor);
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
+      if (init?.method === "PATCH" && recusa) {
+        return new Response(JSON.stringify({ error: recusa }), { status: 409 });
+      }
       if (init?.method === "PATCH") gravacoes.push(JSON.parse(String(init.body)));
       return new Response(JSON.stringify(url.startsWith("/api/catalogos") ? { especies } : { animal }));
     }),
@@ -75,4 +80,18 @@ it("voltar à espécie anterior não mostra a raça de antes: o que se vê é o 
   await vi.waitFor(() => expect(tela.textoDe("animal-breed")).toBe("Siamês"));
   await tela.enviar({});
   expect(gravacoes[1]).toMatchObject({ especieId: "e3", racaId: "r3" });
+});
+
+it("com pedido aprovado, explica no campo, leva aos pedidos e mantém o que foi digitado", async () => {
+  await vi.waitFor(() => tela.escolher(0, "e1"));
+  recusa = { code: "ADOPTION_IN_PROGRESS", message: "Conclua ou desfaça pelo pedido." };
+  await tela.enviar({ "animal-color": "Caramelo" });
+  await vi.waitFor(() => expect(tela.texto()).toContain("Conclua ou desfaça pelo pedido."));
+  await vi.waitFor(() => expect(tela.foco()).toBe("animal-status"));
+  expect(tela.texto()).toContain("Ver os pedidos de adoção (abre em outra aba)");
+
+  recusa = null;
+  await tela.enviar({});
+  expect(gravacoes).toMatchObject([{ cor: "Caramelo" }]);
+  await vi.waitFor(() => expect(tela.texto()).not.toContain("Conclua ou desfaça pelo pedido."));
 });
