@@ -1,7 +1,8 @@
-import { descreverBanco, lerVariavel } from "./ambiente";
+import { lerVariavel } from "./ambiente";
 
 import { writeFileSync } from "node:fs";
 
+import { descreverBanco } from "../../prisma/endereco-do-banco";
 import { comparar, conectar, copiarBanco } from "./banco";
 import { abrirCopia, executar, mostrarComparacao } from "./comum";
 

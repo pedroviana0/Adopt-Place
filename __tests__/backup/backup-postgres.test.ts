@@ -1,7 +1,7 @@
 import type { PrismaClient } from "@prisma/client";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-import { descreverBanco } from "@/scripts/backup/ambiente";
+import { descreverBanco } from "@/prisma/endereco-do-banco";
 import {
   conectar,
   copiarBanco,

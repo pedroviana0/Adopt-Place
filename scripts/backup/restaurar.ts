@@ -1,9 +1,10 @@
-import { descreverBanco, exigirVariavel } from "./ambiente";
+import { exigirVariavel } from "./ambiente";
 
 import { execFileSync } from "node:child_process";
 import { readdirSync } from "node:fs";
 import { join } from "node:path";
 
+import { descreverBanco } from "../../prisma/endereco-do-banco";
 import { conectar, examinarDestino, restaurarBanco } from "./banco";
 import { abrirCopia, executar, mostrarComparacao } from "./comum";
 
