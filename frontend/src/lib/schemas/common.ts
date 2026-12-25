@@ -47,3 +47,20 @@ export const personNameSchema = z.string().trim()
   .refine((value) => /[A-Za-zÀ-ÖØ-öø-ÿ]{2}/u.test(value) && !/\d/u.test(value), "Informe um nome válido, sem números.");
 export const addressSchema = z.string().trim().min(3, "Informe um endereço válido.")
   .max(200, "O endereço deve ter no máximo 200 caracteres.");
+
+/**
+ * Campo de número inteiro: em branco é ausência; o que não for só dígitos vira NaN, que o
+ * schema recusa. `Number("1.000")` daria 1, sem avisar quem quis dizer mil.
+ */
+export const numeroOpcional = (valor: unknown) => {
+  const texto = String(valor ?? "").trim();
+  if (texto === "") return undefined;
+  return /^\d+$/.test(texto) ? Number(texto) : Number.NaN;
+};
+
+const INTEIRO = "Informe um número inteiro.";
+export const capacidadeSchema = z
+  .number({ invalid_type_error: INTEIRO })
+  .int(INTEIRO)
+  .min(0, INTEIRO)
+  .max(10000, "Informe no máximo 10.000.");

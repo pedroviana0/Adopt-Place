@@ -18,7 +18,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { uploadProfileImage, validateProfileImage } from "@/lib/data/profile-image-upload";
 import { mascaraCnpj, mascaraCpf } from "@/lib/documento-pessoal";
-import { addressSchema, personNameSchema, phoneSchema } from "@/lib/schemas/common";
+import {
+  addressSchema,
+  capacidadeSchema,
+  numeroOpcional,
+  personNameSchema,
+  phoneSchema,
+} from "@/lib/schemas/common";
 
 export const Route = createFileRoute("/_authenticated/dashboard/perfil")({
   head: () => ({
@@ -42,7 +48,7 @@ const orgSchema = z.object({
   cidade: z.string().trim().min(2, "Informe a cidade").max(80),
   estado: z.string().trim().length(2, "UF com 2 letras"),
   instagram: z.string().trim().max(120, "O Instagram deve ter no máximo 120 caracteres."),
-  capacidadeMaxima: z.number().finite().int("Informe um número inteiro.").min(0).max(10000, "Informe no máximo 10.000.").nullable().optional(),
+  capacidadeMaxima: capacidadeSchema.nullable().optional(),
   descricao: descriptionField,
 });
 type OrgForm = z.infer<typeof orgSchema>;
@@ -53,7 +59,7 @@ const acoSchema = z.object({
   endereco: addressSchema,
   cidade: z.string().trim().min(2, "Informe a cidade").max(80),
   estado: z.string().trim().length(2, "UF com 2 letras"),
-  capacidadeAtual: z.coerce.number().finite().int("Informe um número inteiro.").min(0).max(10000, "Informe no máximo 10.000."),
+  capacidadeAtual: capacidadeSchema,
   descricao: descriptionField,
 });
 type AcoForm = z.infer<typeof acoSchema>;
@@ -277,12 +283,9 @@ function OrgProfile({ perfil }: { perfil: PerfilDTO }) {
           >
             <Input
               id="capacidadeMaxima"
-              type="number"
-              min={0}
-              max={10000}
-              step={1}
+              inputMode="numeric"
               {...form.register("capacidadeMaxima", {
-                setValueAs: (v) => (v === "" || v == null ? null : Number(v)),
+                setValueAs: (v) => numeroOpcional(v) ?? null,
               })}
             />
           </Field>
@@ -382,11 +385,10 @@ function AcoProfile({ perfil }: { perfil: PerfilDTO }) {
           >
             <Input
               id="capacidadeAtual"
-              type="number"
-              min={0}
-              max={10000}
-              step={1}
-              {...form.register("capacidadeAtual")}
+              inputMode="numeric"
+              {...form.register("capacidadeAtual", {
+                setValueAs: (v) => numeroOpcional(v) ?? 0,
+              })}
             />
           </Field>
           <Field id="telefone" label="Telefone" error={form.formState.errors.telefone?.message}>

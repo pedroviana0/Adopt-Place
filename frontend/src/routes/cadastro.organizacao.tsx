@@ -10,13 +10,14 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { codigoDoErro, versoesLegaisQuery } from "@/lib/data/conta";
+import { numeroOpcional } from "@/lib/schemas/common";
 import {
   ACEITES_VAZIOS,
   cadastroOrganizacaoSchema,
   type CadastroOrganizacaoForm,
   type CadastroOrganizacaoInput,
 } from "@/lib/schemas/cadastro";
-import { cadastrarOrganizacao, type ApiError } from "@/lib/data/usuarios";
+import { cadastrarOrganizacao, contaFoiCriada, type ApiError } from "@/lib/data/usuarios";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/cadastro/organizacao")({
@@ -45,6 +46,11 @@ function Page() {
       toast.success("Organização cadastrada!");
       navigate({ to: "/dashboard" });
     } catch (error) {
+      if (contaFoiCriada(error)) {
+        toast.warning((error as Error).message);
+        navigate({ to: "/login", search: { next: "/dashboard" } });
+        return;
+      }
       if (codigoDoErro(error) === "TERMS_OUTDATED") {
         f.setValue("aceitaTermos", false);
         f.setValue("cientePrivacidade", false);
@@ -126,7 +132,7 @@ function Page() {
               <Input id="responsavelNome" maxLength={120} autoComplete="name" aria-invalid={Boolean(f.formState.errors.responsavelNome)} {...f.register("responsavelNome")} />
             </CadastroField>
             <CadastroField label="Capacidade máxima (opcional)" htmlFor="capacidadeMaxima" error={f.formState.errors.capacidadeMaxima?.message} hint="Quantidade máxima de animais sob cuidado simultâneo.">
-              <Input id="capacidadeMaxima" type="number" min={0} max={10000} step={1} aria-invalid={Boolean(f.formState.errors.capacidadeMaxima)} {...f.register("capacidadeMaxima", { setValueAs: (v) => (v === "" || v == null ? undefined : Number(v)) })} />
+              <Input id="capacidadeMaxima" inputMode="numeric" aria-invalid={Boolean(f.formState.errors.capacidadeMaxima)} {...f.register("capacidadeMaxima", { setValueAs: numeroOpcional })} />
             </CadastroField>
           </div>
         </CadastroSection>

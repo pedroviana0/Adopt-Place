@@ -68,6 +68,24 @@ const comVersoes = (versoes: VersoesLegais) => ({
   versaoPrivacidade: versoes.privacidade,
 });
 
+const CONTA_CRIADA = "CONTA_CRIADA";
+
+/** A conta já existe: falhar daqui em diante não pode soar como cadastro recusado. */
+async function entrarAposCadastro(email: string, senha: string): Promise<void> {
+  try {
+    await login(email, senha);
+  } catch (causa) {
+    const erro: ApiError = new Error(
+      "Sua conta foi criada, mas não conseguimos entrar agora. Entre com seu e-mail e senha.",
+      { cause: causa },
+    );
+    erro.code = CONTA_CRIADA;
+    throw erro;
+  }
+}
+
+export const contaFoiCriada = (erro: unknown) => (erro as ApiError | null)?.code === CONTA_CRIADA;
+
 export async function cadastrarAdotante(
   input: CadastroAdotanteInput,
   versoes: VersoesLegais,
@@ -82,7 +100,7 @@ export async function cadastrarAdotante(
       ...(instagram ? { instagram } : {}),
     },
   });
-  await login(input.email, senha);
+  await entrarAposCadastro(input.email, senha);
 }
 
 export async function cadastrarOrganizacao(
@@ -94,7 +112,7 @@ export async function cadastrarOrganizacao(
     method: "POST",
     json: { ...rest, ...comVersoes(versoes), password: senha },
   });
-  await login(input.email, senha);
+  await entrarAposCadastro(input.email, senha);
 }
 
 export async function cadastrarAcolhedor(
@@ -106,7 +124,7 @@ export async function cadastrarAcolhedor(
     method: "POST",
     json: { ...rest, ...comVersoes(versoes), password: senha },
   });
-  await login(input.email, senha);
+  await entrarAposCadastro(input.email, senha);
 }
 
 // ---- Profile: GET/PATCH /api/perfil (role inferred from session) ----

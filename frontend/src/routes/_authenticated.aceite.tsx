@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -10,7 +10,7 @@ import { AsyncState } from "@/components/app/AsyncState";
 import { MarcacoesLegais } from "@/components/app/conta/MarcacoesLegais";
 import { MensagemConta } from "@/components/app/conta/MensagemConta";
 import { PaginaConta } from "@/components/app/conta/PaginaConta";
-import { caminhoInterno } from "@/lib/caminho-interno";
+import { destinoDoLogin } from "@/lib/caminho-interno";
 import { adiarAceite, codigoDoErro, registrarAceite, versoesLegaisQuery } from "@/lib/data/conta";
 import { useSessao } from "@/lib/data/hooks";
 import { revalidarSessao } from "@/lib/data/sessao";
@@ -29,8 +29,8 @@ export const Route = createFileRoute("/_authenticated/aceite")({
 
 function Page() {
   const sessao = useSessao();
-  const navigate = useNavigate();
-  const destino = caminhoInterno(Route.useSearch().next);
+  const router = useRouter();
+  const destino = destinoDoLogin(Route.useSearch().next);
   const versoes = useQuery(versoesLegaisQuery);
   const [erro, setErro] = useState<string | null>(null);
   const f = useForm<AceitesInput>({
@@ -41,7 +41,7 @@ function Page() {
   if (!sessao) return null;
   const seguir = () => {
     adiarAceite(sessao.usuarioId);
-    navigate({ to: destino, replace: true });
+    router.history.replace(destino);
   };
 
   // Quem acabou de aceitar já está saindo da tela: nada de trocar o conteúdo no caminho.

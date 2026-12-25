@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
-import { caminhoInterno } from "../../frontend/src/lib/caminho-interno";
+import { caminhoInterno, destinoDoLogin } from "../../frontend/src/lib/caminho-interno";
 import {
   adiarAceite,
   confirmarEmail,
@@ -27,6 +27,7 @@ import {
   atualizarPerfil,
   cadastrarAdotante,
   cadastrarOrganizacao,
+  contaFoiCriada,
 } from "../../frontend/src/lib/data/usuarios";
 import {
   ACEITES_VAZIOS,
@@ -259,6 +260,34 @@ describe("token e destino", () => {
   });
 });
 
+describe("destino depois do login", () => {
+  it.each([
+    "/dashboard",
+    "/dashboard/animais?status=ADOTADO&tratamento=1",
+    "/logins",
+    "/animais/login",
+  ])("aceita %s", (destino) => expect(destinoDoLogin(destino)).toBe(destino));
+
+  it.each([
+    undefined,
+    7,
+    "",
+    "dashboard",
+    "https://fora.example",
+    "//fora.example",
+    "/\\fora.example",
+    "/a\\b",
+    "/\t/fora.example",
+    "/login",
+    "/login/",
+    "/LOGIN",
+    "/%6Cogin",
+    "/x/../login",
+    "/login?next=/login",
+    "/%",
+  ])("recusa %j", (destino) => expect(destinoDoLogin(destino)).toBe("/"));
+});
+
 describe("sessão", () => {
   const sessao = (extra: object) => ({
     user: { id: "u1", email: "a@b.co", tipoPerfil: "ADOTANTE", ativo: true, ...extra },
@@ -296,10 +325,37 @@ describe("sessão", () => {
           return new Response(JSON.stringify({ csrfToken: "x", url: "http://localhost/" }));
         }
         if (status === 0) throw new TypeError("rede");
-        return new Response(JSON.stringify(corpo), { status });
+        return new Response(typeof corpo === "string" ? corpo : JSON.stringify(corpo), { status });
       }),
     );
   }
+
+  it("resposta 200 que não é JSON também é falha, e não 'sem sessão'", async () => {
+    rotas(200, "<html>manutenção</html>");
+    await logout();
+    await expect(login("a@b.co", "x")).rejects.toThrow("Tente de novo");
+    expect(sessaoIndisponivel()).toBe(true);
+  });
+
+  it("entrar com outra conta e falhar não deixa a anterior na tela", async () => {
+    rotas(200, sessao({}));
+    await login("a@b.co", "x");
+    expect(getSessao()?.usuarioId).toBe("u1");
+    rotas(500);
+    await expect(login("b@b.co", "x")).rejects.toThrow("Tente de novo");
+    expect(getSessao()).toBeNull();
+    expect(sessaoIndisponivel()).toBe(true);
+  });
+
+  it("conta criada sem conseguir entrar diz isso, e não 'tente de novo'", async () => {
+    rotas(500);
+    const erro = await cadastrarOrganizacao(
+      { email: "o@b.co", senha: "x" } as never,
+      { termos: "1", privacidade: "1" } as never,
+    ).catch((e: unknown) => e);
+    expect(contaFoiCriada(erro)).toBe(true);
+    expect((erro as Error).message).toContain("Sua conta foi criada");
+  });
 
   it.each([500, 502, 0])("falha %s não vira 'sem sessão' e aceita nova tentativa", async (status) => {
     rotas(status);

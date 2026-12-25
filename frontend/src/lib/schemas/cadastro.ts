@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { addressSchema, cnpjSchema, cpfSchema, emailSchema, passwordSchema, personNameSchema, phoneSchema } from "./common";
+import { capacidadeSchema, addressSchema, cnpjSchema, cpfSchema, emailSchema, passwordSchema, personNameSchema, phoneSchema } from "./common";
 
 const cepSchema = z
   .string()
@@ -47,7 +47,7 @@ const organizacaoBase = z.object({
   cep: cepSchema,
   municipioId: z.string().optional(),
   responsavelNome: personNameSchema,
-  capacidadeMaxima: z.number().finite().int("Informe um número inteiro.").min(0).max(10000, "Informe no máximo 10.000.").optional(),
+  capacidadeMaxima: capacidadeSchema.optional(),
   ...aceites,
 });
 
