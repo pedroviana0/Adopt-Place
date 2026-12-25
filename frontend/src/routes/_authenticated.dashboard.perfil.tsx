@@ -42,7 +42,7 @@ const orgSchema = z.object({
   cidade: z.string().trim().min(2, "Informe a cidade").max(80),
   estado: z.string().trim().length(2, "UF com 2 letras"),
   instagram: z.string().trim().max(120, "O Instagram deve ter no máximo 120 caracteres."),
-  capacidadeMaxima: z.number().finite().int("Informe um número inteiro.").min(0).max(10000, "Informe no máximo 10.000.").nullable().optional(),
+  capacidadeMaxima: z.number().finite().int("Informe um número inteiro.").min(0, "Informe zero ou mais.").max(10000, "Informe no máximo 10.000.").nullable().optional(),
   descricao: descriptionField,
 });
 type OrgForm = z.infer<typeof orgSchema>;
@@ -53,7 +53,7 @@ const acoSchema = z.object({
   endereco: addressSchema,
   cidade: z.string().trim().min(2, "Informe a cidade").max(80),
   estado: z.string().trim().length(2, "UF com 2 letras"),
-  capacidadeAtual: z.coerce.number().finite().int("Informe um número inteiro.").min(0).max(10000, "Informe no máximo 10.000."),
+  capacidadeAtual: z.coerce.number().finite().int("Informe um número inteiro.").min(0, "Informe zero ou mais.").max(10000, "Informe no máximo 10.000."),
   descricao: descriptionField,
 });
 type AcoForm = z.infer<typeof acoSchema>;

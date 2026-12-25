@@ -19,7 +19,7 @@ import {
   cadastroAdotanteSchema,
   type CadastroAdotanteInput,
 } from "@/lib/schemas/cadastro";
-import { cadastrarAdotante, type ApiError } from "@/lib/data/usuarios";
+import { cadastrarAdotante, contaFoiCriada, type ApiError } from "@/lib/data/usuarios";
 import { toast } from "sonner";
 
 export const Route = createFileRoute("/cadastro/adotante")({
@@ -42,6 +42,11 @@ function Page() {
       toast.success("Cadastro concluído! Vamos para a triagem.");
       navigate({ to: "/triagem" });
     } catch (error) {
+      if (contaFoiCriada(error)) {
+        toast.warning((error as Error).message);
+        navigate({ to: "/login", search: { next: "/triagem" } });
+        return;
+      }
       if (codigoDoErro(error) === "TERMS_OUTDATED") {
         f.setValue("aceitaTermos", false);
         f.setValue("cientePrivacidade", false);

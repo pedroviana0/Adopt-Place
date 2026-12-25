@@ -47,7 +47,7 @@ const organizacaoBase = z.object({
   cep: cepSchema,
   municipioId: z.string().optional(),
   responsavelNome: personNameSchema,
-  capacidadeMaxima: z.number().finite().int("Informe um número inteiro.").min(0).max(10000, "Informe no máximo 10.000.").optional(),
+  capacidadeMaxima: z.number({ invalid_type_error: "Informe um número inteiro." }).finite().int("Informe um número inteiro.").min(0, "Informe zero ou mais.").max(10000, "Informe no máximo 10.000.").optional(),
   ...aceites,
 });
 
