@@ -75,8 +75,9 @@ export function PedidoEnviado({ onOutro }: { onOutro: () => void }) {
   return (
     <PaginaConta icon={MailCheck} title="Confira seu e-mail">
       <p role="status" className="leading-relaxed text-muted-foreground">
-        Se houver uma conta com o e-mail informado, enviamos um link para criar uma nova senha. Ele
-        vale por 1 hora. Se não aparecer, olhe o spam.
+        Se houver uma conta com o e-mail informado, o link para criar uma nova senha deve chegar em
+        alguns minutos e vale por 1 hora. Use sempre o mais recente: os anteriores deixam de valer. Se
+        não aparecer, olhe o spam.
       </p>
       <Button asChild className="min-h-11 w-full">
         <Link to="/login">Voltar para o login</Link>
