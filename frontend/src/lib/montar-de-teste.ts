@@ -190,7 +190,7 @@ export async function montar(component: ComponentType, path: string, url: string
     await new Promise((pronto) => setTimeout(pronto, 20));
   };
   /** Preenche os campos pelo nome e envia o formulário da tela. */
-  const enviar = async (valores: Record<string, string>) => {
+  const enviar = async (valores: Record<string, string | number>) => {
     const nos = todos(caixa);
     for (const [name, value] of Object.entries(valores)) {
       const campo = nos.find((n) => propsDe(n).name === name)!;
@@ -208,8 +208,16 @@ export async function montar(component: ComponentType, path: string, url: string
   /** O que está escrito no elemento com este `id`. */
   const textoDe = (id: string) =>
     todos(caixa).find((n) => n.getAttribute("id") === id)?.textContent ?? null;
-  const tocar = (rotulo: string) =>
-    propsDe(todos(caixa).find((n) => n.nodeName === "BUTTON" && n.textContent === rotulo)!).onClick({});
+  /** Clica no botão pelo texto ou pelo `id`. */
+  const tocar = (alvo: string) =>
+    propsDe(
+      todos(caixa).find(
+        (n) => n.nodeName === "BUTTON" && (n.textContent === alvo || n.getAttribute("id") === alvo),
+      )!,
+    ).onClick({ isPropagationStopped: () => false, stopPropagation() {} });
+  /** Se a opção com este `id` está marcada. */
+  const marcado = (id: string) =>
+    todos(caixa).find((n) => n.getAttribute("id") === id)?.getAttribute("aria-checked") === "true";
   const foco = () => documento.activeElement?.getAttribute("id") ?? null;
-  return { client, router, enviar, escolher, textoDe, tocar, foco, texto: () => caixa.textContent, desmontar };
+  return { client, router, enviar, escolher, textoDe, tocar, marcado, foco, texto: () => caixa.textContent, desmontar };
 }

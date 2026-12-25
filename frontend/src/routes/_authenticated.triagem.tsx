@@ -20,6 +20,7 @@ import { focarPrimeiroErro } from "@/lib/focar-erro";
 import { useSessao } from "@/lib/data/hooks";
 import { fetchTriagem, salvarTriagem, type ApiError } from "@/lib/data/usuarios";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { TipoMoradia } from "@/lib/domain/enums";
 import { AsyncState } from "@/components/app/AsyncState";
 import { CheckCircle2, ClipboardCheck, HeartHandshake, Home, ShieldCheck } from "lucide-react";
@@ -42,6 +43,10 @@ export const Route = createFileRoute("/_authenticated/triagem")({
   }),
   component: TriagemPage,
 });
+
+type PerguntaSimOuNao = {
+  [K in keyof TriagemInput]-?: NonNullable<TriagemInput[K]> extends boolean ? K : never;
+}[keyof TriagemInput];
 
 function TriagemPage() {
   const sessao = useSessao();
@@ -67,38 +72,42 @@ function TriagemPage() {
   useEffect(() => {
     const t = triagem.data as Record<string, unknown> | undefined;
     if (!t) return;
+    // Sem resposta salva fica sem marcar: a tela não responde "Não" por quem adota.
+    const resposta = (valor: unknown) => (typeof valor === "boolean" ? valor : null);
     reset({
       motivoAdocao: (t.motivoAdocao as string) ?? "",
       tipoAnimalDesejado: (t.tipoAnimalDesejado as string) ?? "",
-      podeArcarCustosVet: (t.podeArcarCustosVet as boolean) ?? false,
-      adocaoParaPresente: (t.adocaoParaPresente as boolean) ?? false,
+      podeArcarCustosVet: resposta(t.podeArcarCustosVet),
+      adocaoParaPresente: resposta(t.adocaoParaPresente),
       adocaoParaPresenteDetalhe: (t.adocaoParaPresenteDetalhe as string) ?? "",
       // Sem resposta salva fica vazio: quem adota escolhe, a tela não responde por ela.
       tipoMoradia: (t.tipoMoradia ?? "") as TipoMoradia,
-      moradiaPropria: (t.moradiaPropria as boolean) ?? false,
-      numAdultosCasa: (t.numAdultosCasa as number) ?? 1,
-      temCriancas: (t.temCriancas as boolean) ?? false,
+      moradiaPropria: resposta(t.moradiaPropria),
+      numAdultosCasa: (t.numAdultosCasa ?? null) as number,
+      temCriancas: resposta(t.temCriancas),
       criancasFaixaEtaria: (t.criancasFaixaEtaria as string) ?? "",
       // backend column carries a historical typo (todosConordamAdocao)
-      todosConcordamAdocao: (t.todosConordamAdocao as boolean) ?? false,
-      janelasTeladas: (t.janelasTeladas as boolean) ?? false,
+      todosConcordamAdocao: resposta(t.todosConordamAdocao),
+      // A tela não pergunta; volta como veio, para o reenvio não apagar o que está gravado.
+      condominioPermiteAnimal: (t.condominioPermiteAnimal as string) ?? "",
+      janelasTeladas: resposta(t.janelasTeladas),
       acessoRua: (t.acessoRua as string) ?? "",
-      murosSeguros: (t.murosSeguros as boolean) ?? false,
+      murosSeguros: resposta(t.murosSeguros),
       horasSozinho: (t.horasSozinho as string) ?? "",
       responsavelViagem: (t.responsavelViagem as string) ?? "",
       planoEmGravidez: (t.planoEmGravidez as string) ?? "",
-      alergicosNaCasa: (t.alergicosNaCasa as boolean) ?? false,
+      alergicosNaCasa: resposta(t.alergicosNaCasa),
       alergicosNaCasaDetalhe: (t.alergicosNaCasaDetalhe as string) ?? "",
       planoMudanca: (t.planoMudanca as string) ?? "",
       historicoDevolucao: (t.historicoDevolucao as string) ?? "",
       historicoPercaDescuido: (t.historicoPercaDescuido as string) ?? "",
-      cienteLongevidade: (t.cienteLongevidade as boolean) ?? false,
-      permiteVisitaProtetor: (t.permiteVisitaProtetor as boolean) ?? false,
+      cienteLongevidade: resposta(t.cienteLongevidade),
+      permiteVisitaProtetor: resposta(t.permiteVisitaProtetor),
       // backend column carries a historical typo (ciendeNaoRepassar)
-      cienteNaoRepassar: (t.ciendeNaoRepassar as boolean) ?? false,
-      teveAnimaisAntes: (t.teveAnimaisAntes as boolean) ?? false,
+      cienteNaoRepassar: resposta(t.ciendeNaoRepassar),
+      teveAnimaisAntes: resposta(t.teveAnimaisAntes),
       animaisAnterioresDescricao: (t.animaisAnterioresDescricao as string) ?? "",
-      temOutrosAnimais: (t.temOutrosAnimais as boolean) ?? false,
+      temOutrosAnimais: resposta(t.temOutrosAnimais),
       outrosAnimaisDescricao: (t.outrosAnimaisDescricao as string) ?? "",
     });
   }, [triagem.data, reset]);
@@ -142,26 +151,45 @@ function TriagemPage() {
     }
   };
 
-  const bool = (name: keyof TriagemInput, label: string) => (
-    <fieldset className="flex flex-col gap-3 rounded-xl border border-border bg-surface-subtle p-4 transition-colors focus-within:border-primary/60 sm:flex-row sm:items-center sm:justify-between">
-      <legend className="px-1 text-sm font-medium">{label}</legend>
-      <RadioGroup
-        className="flex gap-4"
-        aria-label={label}
-        value={form.watch(name) === true ? "sim" : form.watch(name) === false ? "nao" : ""}
-        onValueChange={(v) => form.setValue(name, v === ("sim" as never))}
+  const bool = (name: PerguntaSimOuNao, label: string, opcional = false) => {
+    const valor = form.watch(name);
+    const erro = form.formState.errors[name]?.message;
+    return (
+      <fieldset
+        className={cn(
+          "flex flex-col gap-3 rounded-xl border bg-surface-subtle p-4 transition-colors sm:flex-row sm:items-center sm:justify-between",
+          erro ? "border-destructive" : "border-border focus-within:border-primary/60",
+        )}
       >
-        <div className="flex items-center gap-1">
-          <RadioGroupItem value="sim" id={`${name}-s`} />
-          <Label htmlFor={`${name}-s`}>Sim</Label>
+        <legend className="px-1 text-sm font-medium">
+          {label}
+          {opcional && <span className="font-normal text-muted-foreground"> (opcional)</span>}
+        </legend>
+        <div>
+          <RadioGroup
+            id={name}
+            className="flex gap-4"
+            aria-label={label}
+            aria-required={!opcional}
+            aria-invalid={Boolean(erro)}
+            aria-describedby={erro ? `${name}-error` : undefined}
+            value={valor === true ? "sim" : valor === false ? "nao" : ""}
+            onValueChange={(v) => form.setValue(name, v === "sim", { shouldValidate: true })}
+          >
+            <div className="flex items-center gap-1">
+              <RadioGroupItem value="sim" id={`${name}-s`} />
+              <Label htmlFor={`${name}-s`}>Sim</Label>
+            </div>
+            <div className="flex items-center gap-1">
+              <RadioGroupItem value="nao" id={`${name}-n`} />
+              <Label htmlFor={`${name}-n`}>Não</Label>
+            </div>
+          </RadioGroup>
+          <FieldError id={`${name}-error`} message={erro} />
         </div>
-        <div className="flex items-center gap-1">
-          <RadioGroupItem value="nao" id={`${name}-n`} />
-          <Label htmlFor={`${name}-n`}>Não</Label>
-        </div>
-      </RadioGroup>
-    </fieldset>
-  );
+      </fieldset>
+    );
+  };
 
   if (triagem.isLoading) {
     return (
@@ -302,6 +330,8 @@ function TriagemPage() {
                 <Input
                   id="numAdultosCasa"
                   type="number"
+                  inputMode="numeric"
+                  aria-required
                   min={1}
                   aria-invalid={Boolean(form.formState.errors.numAdultosCasa)}
                   aria-describedby={
@@ -322,8 +352,8 @@ function TriagemPage() {
             {bool("temCriancas", "Há crianças na casa?")}
             {form.watch("temCriancas") && <ConditionalField form={form} name="criancasFaixaEtaria" label="Faixa etária das crianças" />}
             {bool("todosConcordamAdocao", "Todos concordam com a adoção?")}
-            {bool("janelasTeladas", "Janelas teladas / com proteção?")}
-            {bool("murosSeguros", "Muros e portões seguros?")}
+            {bool("janelasTeladas", "Janelas teladas / com proteção?", true)}
+            {bool("murosSeguros", "Muros e portões seguros?", true)}
             {bool("alergicosNaCasa", "Alguém alérgico na casa?")}
             {form.watch("alergicosNaCasa") && <ConditionalField form={form} name="alergicosNaCasaDetalhe" label="Detalhes sobre a alergia e os cuidados" />}
           </FormSection>
