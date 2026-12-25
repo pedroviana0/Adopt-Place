@@ -1,5 +1,6 @@
-import { descreverBanco, exigirVariavel, lerVariavel } from "./ambiente";
+import { exigirVariavel, lerVariavel } from "./ambiente";
 
+import { descreverBanco } from "../../prisma/endereco-do-banco";
 import { executar } from "./comum";
 
 // npm run backup:host

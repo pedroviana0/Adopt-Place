@@ -1,6 +1,6 @@
 import { spawn } from "node:child_process";
 
-import { descreverBanco } from "../../../prisma/endereco-do-banco";
+import { descreverBancoComSchema } from "../../../prisma/endereco-do-banco";
 
 /*
  * Apoio dos testes que ESCREVEM num Postgres de verdade. So rodam em banco
@@ -19,7 +19,7 @@ const HOSTS_LOCAIS = ["localhost", "127.0.0.1", "[::1]"];
 export function ehLocal(url: string | undefined): boolean {
   try {
     // Recusa `?host=`, que levaria a conexao para outro servidor.
-    descreverBanco(url);
+    descreverBancoComSchema(url);
     return HOSTS_LOCAIS.includes(new URL(url ?? "").hostname);
   } catch {
     return false;

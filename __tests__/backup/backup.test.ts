@@ -4,7 +4,6 @@ import { join } from "node:path";
 
 import { describe, expect, it, vi } from "vitest";
 
-import { descreverBanco } from "@/scripts/backup/ambiente";
 import { listarArquivos, type ArquivoRemoto } from "@/scripts/backup/arquivos";
 import { comparar, resumir, type CopiaBanco } from "@/scripts/backup/banco";
 import { cifrar, decifrar, lerChave } from "@/scripts/backup/cifra";
@@ -120,49 +119,10 @@ describe("ambiente dos scripts", () => {
     expect(codigo).toMatch(/^import \{[^}]+\} from "\.\/ambiente";/);
   });
 
-  it("nunca mostra usuário nem senha do banco", () => {
-    expect(descreverBanco("postgresql://usuario:segredo@host:5432/base?sslmode=require")).toBe(
-      "host:5432/base",
-    );
-  });
-
-  it.each([
-    "postgresql://usuario:12/segredo@host/base",
-    "postgresql://usuario:12#segredo@host/base",
-    "postgresql://usuario:12?segredo@host/base",
-    "postgresql://usuario:a@segredo/b@host/base",
-    "postgresql://usuario:a@segredo/b?c@host/base",
-    "postgresql://usuario:a@segredo/b#c@host/base",
-    "postgresql://usuario:a@segredo@host/base",
-    "postgresql://usuario:segredo/x@host/base",
-    "postgresql://host/base",
-    "postgresql://usuario:segredo@host",
-    "usuario:segredo@host/base",
-    "mysql://usuario:segredo@host/base",
-    "segredo",
-    "postgresql://usuario:x@host/base?host=segredo",
-    "postgresql://usuario:x@host/base?sslmode=require&port=1&schema=segredo",
-    "postgresql://usuario:x@host/base?segredo",
-  ])("recusa endereço ambíguo sem repetir nada dele: %s", (url) => {
-    let mensagem = "";
-    try {
-      mensagem = `ACEITOU ${descreverBanco(url)}`;
-    } catch (erro) {
-      mensagem = (erro as Error).message;
-    }
-    expect(mensagem).toMatch(/^Endereco do banco invalido/);
-    expect(mensagem).not.toContain("segredo");
-  });
-
-  it("aceita os parâmetros usados com o Neon", () => {
-    expect(
-      descreverBanco(
-        "postgresql://usuario:x@host/base?sslmode=require&channel_binding=require&connect_timeout=15&pgbouncer=true",
-      ),
-    ).toBe("host/base");
-  });
-
-  it("aceita senha com caracteres especiais escapados", () => {
-    expect(descreverBanco("postgresql://usuario:a%40b%2Fc@host/base")).toBe("host/base");
+  // A regra com `schema` e so dos scripts da demonstracao.
+  it.each(["host", "criar", "restaurar", "conferir"])("%s.ts usa a regra rígida de endereço", (nome) => {
+    const codigo = readFileSync(join(__dirname, "..", "..", "scripts", "backup", `${nome}.ts`), "utf8");
+    expect(codigo).toContain('import { descreverBanco } from "../../prisma/endereco-do-banco";');
+    expect(codigo).not.toContain("descreverBancoComSchema");
   });
 });

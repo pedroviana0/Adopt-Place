@@ -1,6 +1,6 @@
 import type { PrismaClient } from "@prisma/client";
 
-import { descreverBanco } from "./endereco-do-banco";
+import { descreverBancoComSchema } from "./endereco-do-banco";
 
 /*
  * Trava dos scripts que apagam ou criam dado ficticio (spec 012, contratos 5 e
@@ -45,7 +45,7 @@ export async function exigirBancoDemo(
   prisma: PrismaClient,
   env: Partial<NodeJS.ProcessEnv> = process.env,
 ): Promise<void> {
-  const banco = descreverBanco(env.DATABASE_URL);
+  const banco = descreverBancoComSchema(env.DATABASE_URL);
   const ambiente = await prisma.configuracaoAmbiente.findUnique({
     where: { id: ID_AMBIENTE },
     select: { demo: true },

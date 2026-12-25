@@ -19,7 +19,7 @@ import { normalizarNomeMunicipio } from "../lib/municipios";
 import { ANIMAIS_DEMO, SENINHA, type AnimalDemo } from "./demo-animais";
 import { createDemoBanca } from "./demo-banca";
 import { exigirBancoDemo, lerAutorizacaoDoSeed, SeedRecusadoError } from "./demo-guard";
-import { descreverBanco } from "./endereco-do-banco";
+import { descreverBancoComSchema } from "./endereco-do-banco";
 import { seedMunicipios } from "./seed-municipios";
 
 const prisma = new PrismaClient();
@@ -424,7 +424,7 @@ async function createSeninha(
 async function main(): Promise<void> {
   // Tudo que pode recusar o seed vem antes da primeira escrita.
   const senha = lerAutorizacaoDoSeed(process.env);
-  console.log(`Banco: ${descreverBanco(process.env.DATABASE_URL)}`);
+  console.log(`Banco: ${descreverBancoComSchema(process.env.DATABASE_URL)}`);
   await exigirBancoDemo(prisma);
 
   // Municipios sao dado de referencia: ficam fora do clearTestData e sao
